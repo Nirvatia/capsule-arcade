@@ -316,7 +316,13 @@ const set = (r: number, c: number, t: string) => {
 	pending.add(r + ',' + c);
 };
 const perim = (r: number, c: number) => r <= 0 || c <= 0 || r >= gh() - 1 || c >= gw() - 1;
-const locked = (t: string) => LAIR_SET.has(t) || t === 'PM' || t === 'FT' || t === 'EX' || t === 'CN';
+/** What a brush cannot paint over: the lair and the two tiles every maze must have (the start and
+ *  the fruit move by placing them elsewhere). The station's hatch and console are optional: a brush
+ *  paints over them, and a click with their own tool on them takes them away. */
+const locked = (t: string) => LAIR_SET.has(t) || t === 'PM' || t === 'FT';
+const SINGLES = new Set(['PM', 'FT', 'EX', 'CN']);
+/** What a removed single leaves: the hatch is in the hull's wall, the console on a corridor. */
+const leftBy = (t: string) => (t === 'EX' ? 'WL' : 'DT');
 function brush(r: number, c: number, t: string): void {
 	const pts: Cell[] = [[r, c]];
 	if (mirror && gw() - 1 - c !== c) pts.push([r, gw() - 1 - c]);
@@ -329,8 +335,14 @@ function placeSingle(r: number, c: number, t: string): void {
 		if (t === 'EX') toast('Люк ставится в стену корпуса (верхний или нижний ряд)');
 		return;
 	}
-	if (LAIR_SET.has(grid[r][c])) return;
-	for (const [a, b] of findAll(grid, t)) set(a, b, t === 'EX' ? 'WL' : 'DT');
+	const here = grid[r][c];
+	if ((here === 'EX' || here === 'CN') && here === t) {
+		set(r, c, leftBy(t));
+		toast(t === 'EX' ? 'Люк убран' : 'Пульт убран');
+		return;
+	}
+	if (LAIR_SET.has(here) || (SINGLES.has(here) && here !== t)) return;
+	for (const [a, b] of findAll(grid, t)) set(a, b, leftBy(t));
 	set(r, c, t);
 }
 function placeLair(r: number, c: number): void {
