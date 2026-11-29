@@ -15,6 +15,7 @@ import type { RenderQuality } from '../../common/renderQuality';
 import type { GridLayout } from '../../maze/GridView';
 import { createB7Scene } from './b7Scene';
 import { B7Lacquer } from './b7Lacquer';
+import { B7Props, IDLE_PROPS, type PropsState } from './b7Props';
 import { B7Lamps } from './b7Lamps';
 
 export type B7Phase = 1 | 2 | 3;
@@ -46,6 +47,9 @@ export class B7World {
 	private readonly hive: B7Lacquer;
 	/** The lamps' light on the maze (the walls' lacquer reflects them). */
 	private readonly lamps: B7Lamps;
+	/** The station's props (the food, the cells, the vents, the hatch, the console, the beacons). */
+	private readonly props: B7Props;
+	private propsState: PropsState = IDLE_PROPS;
 	/** The alarm's light was asked for last frame (the escape's soft light). */
 	private alarm = false;
 	private readonly grain: HTMLCanvasElement;
@@ -61,17 +65,16 @@ export class B7World {
 	private lightMap: HTMLCanvasElement | null = null;
 	private bloom: HTMLCanvasElement | null = null;
 
-	/** `props: false`: without the scene's station props (a page drawing candidates in their place). */
-	constructor(grid: GridMatrix, opts: { readonly props?: boolean } = {}) {
-		// the lair's doors are the hive's (torn apart), not the scene's
-		this.scene = createB7Scene(grid, { lairDoors: false, props: opts.props });
+	constructor(grid: GridMatrix) {
+		// the lair's doors are the hive's (torn apart), not the scene's; the props are `B7Props`'
+		this.scene = createB7Scene(grid, { lairDoors: false, props: false });
+		this.props = new B7Props(this.scene, grid);
 		this.base = this.scene.bakeBaseScene();
 		this.grain = this.scene.buildGrainTile();
 		// the light and the walls' lacquer, baked once with the level
 		this.lamps = new B7Lamps(this.scene, grid);
 		this.hive = new B7Lacquer(this.scene, grid);
 		this.hive.setLight(this.lamps);
-		this.scene.setSporeScale(0.55);
 	}
 
 	setQuality(quality: RenderQuality): void {
@@ -130,6 +133,11 @@ export class B7World {
 	}
 
 	/** The world under the actors: steps 1-11 of the mock-up's frame. */
+	/** What the props show (the level's state), from this frame on. */
+	setProps(state: PropsState): void {
+		this.propsState = state;
+	}
+
 	drawScene(
 		ctx: CanvasRenderingContext2D,
 		time: number,
@@ -167,10 +175,11 @@ export class B7World {
 		s.drawLiveRoofFans(ctx, time, phase);
 		this.lamps.drawFloor(ctx);
 		this.hive.draw(ctx);
-		if (showProps) s.drawEscapeProps(ctx, time, phase);
 		s.drawLairCocoons(ctx, time, phase);
-		s.drawBioSpores(ctx, time, showProps);
-		s.drawLabPowerCellsEU(ctx, time);
+		this.props.draw(ctx, 'body', time, {
+			...this.propsState,
+			show: showProps && this.propsState.show
+		});
 		s.drawAtmosphereFX(ctx, dt, time, phase);
 		ctx.restore();
 	}
@@ -211,14 +220,14 @@ export class B7World {
 		ctx.drawImage(lightMap, 0, 0, this.vw, this.vh);
 		ctx.globalCompositeOperation = 'source-over';
 		const hot = mode === 'alert' || phase === 3;
-		if (this.quality !== 'low') {
-			// the food stays luminous under the light map (the mock-up's emissive lift)
+		{
+			// what shines stays luminous over the light map: the food, the cells, the lamps
 			this.enter(ctx);
-			ctx.globalAlpha = hot ? 0.68 : 0.48;
-			s.drawBioSpores(ctx, time, showProps);
+			this.props.draw(ctx, 'glow', time, {
+				...this.propsState,
+				show: showProps && this.propsState.show
+			});
 			lift?.(ctx);
-			ctx.globalAlpha = hot ? 0.78 : 0.6;
-			s.drawLabPowerCellsEU(ctx, time);
 			ctx.restore();
 		}
 		if (this.quality === 'high') {

@@ -414,6 +414,21 @@ squad, one tactic and one or two goal marks, no more.
   hatch on the axis at the top, the console at the bottom, long straights with blind corners), not
   from breaking the symmetry; vents lead straight across, in mirrored pairs (top to bottom), each
   pair with its mark on both ends; the bulkheads where the zones meet.
+- **The props, in the game (2026-11-29, `render/station/stationProps` placed by `b7/b7Props`; the
+  scene's own spores, cells, grilles, hatch, console and red beacons are off)**: gold food in a faint
+  dark socket and gold power cells (energy: the food charges the hatch); quarantine beacons on the
+  containment's four corners, still, breathing (off, dim amber with the infection, red in the alarm;
+  turning beams drove the owner mad); a blast-door hatch (shut, charged, open with light spilling)
+  and a floor console (idle, waiting, done); the goal as chevrons cascading onto it, a ring on the
+  floor and its name on a pill (the corner brackets are gone); the vents' and tunnels' mouths open
+  and enterable to the eye, the shafts slammed shut one by one at the alarm by striped shutters
+  (sparks, a thud) and a wall from then on; the zone as the hive's lacquer membranes across its
+  doors, a lime outline. The lacquer's front is per pixel, crisp, a thin lime lip (the owner kept it
+  over taking the walls island by island).
+- **The vibration (in place of the lure, 2026-11-29)**: the fire key in the escape sends a wave along
+  the corridors from the hero (15 tiles/s, gone by 30 steps): thin pale violet lines across them;
+  whoever it reaches stands stunned, 2.4 s near to 0.7 s far, violet sparks over it. Two an escape
+  and one more for every 8 food eaten in it; a low hum. The enraged centipedes are 5% smaller.
 - In reserve: doors that slam behind the hero on his own way (a new thing all over the maze, like
   the Port's gates), a survivor led to the hatch.
 

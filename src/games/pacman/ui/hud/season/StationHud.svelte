@@ -3,7 +3,7 @@
 	Above the maze, in the boss bar's place, the station's strip: the hatch's charge and the
 	infection (`StationBar`), the goal line (to the console, then to the hatch). Beside the maze: the score and record, the
 	level, the lives, the hero's three HP as hearts on a steel shelf (the one just lost flashes
-	red), and a dial with the lure in the escape (its ring: the lures left; the fire key throws it). -->
+	red), and a dial with the vibration in the escape (its ring: the waves left; the fire key sends one). -->
 <script lang="ts">
 	import type { HudSnapshot } from '../hudSnapshot';
 	import { t } from '../../i18n';
@@ -21,7 +21,7 @@
 	import type { Dial } from './seasonArt';
 	import { STATION_THEME } from './seasonThemes';
 	import { heartArt } from './hellArt';
-	import { LURE_ART, stationRailArt } from './stationArt';
+	import { WAVE_ART, stationRailArt } from './stationArt';
 	import StationBar from './StationBar.svelte';
 
 	let {
@@ -42,14 +42,14 @@
 	const station = $derived(snap.station);
 	const ms = $derived(snap.profile === 'ms-pacman');
 	const lives = $derived(Math.max(0, snap.lives));
-	/** The dial: the lure in the escape, its ring the lures left. */
+	/** The dial: the vibration in the escape, its ring the waves left. */
 	const ring = $derived({
-		ratio: station && station.escape ? clamp01(station.lures / station.luresMax) : 0,
-		color: '#96e6ff'
+		ratio: station && station.escape ? clamp01(station.waves / station.wavesMax) : 0,
+		color: '#d6c4ff'
 	});
-	const weaponKey = $derived(station && station.escape ? 'lure' : null);
-	const weaponLabel = $derived(weaponKey ? $t('lure') : $t('none'));
-	const weaponValue = $derived(station && station.escape ? `${station.lures}` : '');
+	const weaponKey = $derived(station && station.escape ? 'wave' : null);
+	const weaponLabel = $derived(weaponKey ? $t('wave') : $t('none'));
+	const weaponValue = $derived(station && station.escape ? `${station.waves}` : '');
 	const hearts = $derived(
 		station ? Array.from({ length: station.hpMax }, (_, i) => i < station.hp) : []
 	);
@@ -72,7 +72,7 @@
 		dial: dialArt(theme, dial),
 		knob: knobArt(theme),
 		emblem: emblemArt(theme),
-		weapon: weaponKey ? LURE_ART : '',
+		weapon: weaponKey ? WAVE_ART : '',
 		// the side layout, in the coordinates of the season HUD (the groups are translated)
 		sScore: boardArt(theme, 'score', 28, 46, 210, 88, { seed: 5, posts: false, r: 6, j: 0 }),
 		sRopes: '',

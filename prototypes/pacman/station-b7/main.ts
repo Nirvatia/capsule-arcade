@@ -1,8 +1,8 @@
-// Prototype: the station B-7 as the game draws it (`render/station/b7`: the scene, since v4 the
-// lamps' light and the walls' black lacquer, the soft light of the escape) with the game's
-// quarantine ring, its lure (the cyan flare) and its squad, the centipedes, running the maze; the
-// game's heroes (the orange and the watermelon) walk a corridor. Everything is switched by
-// the buttons on top; a panel shows the squad large.
+// Prototype: the station B-7 as the game draws it (`render/station/b7`: the scene, the lamps' light,
+// the walls' black lacquer, the soft light of the escape, the props of `stationProps`) with the
+// game's zone (the hive's membranes), its vibration and its squad, the centipedes, running the
+// maze; the game's heroes (the orange and the watermelon) walk a corridor, the flashlight on the
+// orange in the alarm. Everything is switched by the buttons on top; «Лист» shows the props large.
 import { GRID_STATION } from '../../../src/games/pacman/config/mazes';
 import type { GhostKind } from '../../../src/games/pacman/logic/actors/GhostModel';
 import type { QuarantineRing } from '../../../src/games/pacman/logic/station/StationSquad';
@@ -14,9 +14,7 @@ import {
 	RailGait,
 	type PretenderOpts
 } from '../../../src/games/pacman/render/station/pretender';
-import { drawRing } from '../../../src/games/pacman/render/station/quarantineRing';
 import { planZone, zoneSpots, type ZoneKind } from '../../../src/games/pacman/logic/station/QuarantineZone';
-import { drawLureFlare, LURE_RGB } from '../../../src/games/pacman/render/station/lureFlare';
 import { CJ_BODY_RATIO } from '../../../src/games/pacman/render/actors/hero/vesselHero';
 import { CinnabarHero } from '../../../src/games/pacman/render/actors/hero/CinnabarHero';
 import { FRUIT_BODY_RATIO, MelonHero, OrangeHero } from '../../../src/games/pacman/render/actors/hero/FruitHero';
@@ -24,17 +22,14 @@ import { GAME_FEEL } from '../../../src/games/pacman/render/actors/HeroView';
 import { drawHeroGlow } from '../../../src/games/pacman/render/station/pretender';
 import type { PretenderState } from '../../../src/games/pacman/render/station/pretender';
 type CandState = PretenderState;
-import * as kit from './kit';
+import * as kit from '../../../src/games/pacman/render/station/stationProps';
 
 
 const view = document.getElementById('view') as HTMLCanvasElement;
 const ctx = view.getContext('2d') as CanvasRenderingContext2D;
 const bar = document.getElementById('bar') as HTMLDivElement;
 const D = Math.min(window.devicePixelRatio || 1, 2);
-const mainWorld = new B7World(GRID_STATION);
-/** «Арт → Новый»: the same scene without its props, the candidates (`kit.ts`) drawn in their place. */
-let bareWorld: B7World | null = null;
-let world = mainWorld;
+const world = new B7World(GRID_STATION);
 const heroView = new CinnabarHero();
 heroView.setFeel(GAME_FEEL);
 // the game's heroes today, the orange and the watermelon, walking the same run toward each other
@@ -42,7 +37,7 @@ const orange = new OrangeHero();
 const melon = new MelonHero();
 orange.setFeel(GAME_FEEL);
 melon.setFeel(GAME_FEEL);
-mainWorld.setQuality('medium');
+world.setQuality('medium');
 
 // The v4 look (the lamps' light, the walls' lacquer, the smaller food, the soft escape) and the
 // centipedes are the game's own since 2026-11-29; the stepper stays on «Мимики → Шагатель» (kept
@@ -58,7 +53,6 @@ const open = (x: number, y: number) => y >= 0 && y < H && x >= 0 && x < W && OPE
 type RingMode = 'cycle' | 'guide' | 'charge' | 'lit' | 'press' | 'torn' | 'off';
 type Pick = 'now' | 'off';
 type Mim = 'now' | 'stepper' | 'off';
-type Lure = 'on' | 'off';
 const st = {
 	inf: 0.65,
 	alarm: false,
@@ -66,10 +60,9 @@ const st = {
 	zoom: 1,
 	mimic: 'now' as Mim,
 	rage: 'off' as Pick,
-	lure: 'off' as Lure,
 	big: false,
 	hero: 'fruit' as 'fruit' | 'red',
-	art: 'now' as 'now' | 'new' | 'sheet',
+	art: 'now' as 'now' | 'sheet',
 	grow: false,
 	wave: false,
 	goal: 'console' as 'console' | 'hatch'
@@ -89,7 +82,6 @@ const NOTES: Record<string, string> = {
 	'mute-soft': 'Лайм в побеге мягче (только в тревоге): насыщенность света ниже, яркость пола та же, тени у стен чуть глубже',
 	'mute-full': 'Лайм в побеге приглушён (только в тревоге): больной свет серо-оливковый, пятна меньше и темнее, тени у стен глубже',
 	'mimic-now': 'Мимики как в игре: степперы',
-	'lure-on': 'Приманка: циановая шашка, как в игре',
 	'ring-cycle': 'Круг, как в игре: контур → зарядка по контуру → горит',
 };
 
@@ -101,23 +93,12 @@ interface Group {
 }
 const GROUPS: Group[] = [
 	{
-		label: 'Арт',
+		label: 'Лист',
 		key: 'art',
 		items: [
-			['Сейчас', 'now'],
-			['Новый', 'new'],
-			['Лист', 'sheet']
-		],
-		after: (v) => {
-			if (v === 'now') world = mainWorld;
-			else {
-				if (!bareWorld) {
-					bareWorld = new B7World(GRID_STATION, { props: false });
-					bareWorld.setQuality('medium');
-				}
-				world = bareWorld;
-			}
-		}
+			['Вкл', 'sheet'],
+			['Выкл', 'now']
+		]
 	},
 	{
 		label: 'Вибрация',
@@ -208,20 +189,6 @@ const GROUPS: Group[] = [
 		}
 	},
 	{
-		label: 'Приманка',
-		key: 'lure',
-		items: [
-			['Шашка', 'on'],
-			['Выкл', 'off']
-		],
-		after: (v) => {
-			if (v !== 'off') {
-				st.alarm = true;
-				st.inf = 1;
-			}
-		}
-	},
-	{
 		label: 'Свет',
 		key: 'alarm',
 		items: [
@@ -279,7 +246,7 @@ function render(): void {
 		st.ring === 'cycle' ? NOTES['ring-cycle'] : '',
 		st.mimic !== 'off' ? NOTES[`mimic-${st.mimic}`] : '',
 		st.rage !== 'off' ? NOTES[`rage-${st.rage}`] : '',
-		st.lure !== 'off' ? NOTES[`lure-${st.lure}`] : ''
+		''
 	].filter(Boolean);
 	note.textContent = lines.join('\n');
 	bar.append(note);
@@ -523,8 +490,10 @@ function sporeAt(S: number, t: number) {
 	return (c: CanvasRenderingContext2D, alpha: number, scale: number) => {
 		c.save();
 		c.globalAlpha *= alpha;
-		c.scale(S / world.scene.TILE, S / world.scene.TILE);
-		world.scene.drawSporeAt(c, 0, 0, scale * (1 + 0.04 * Math.sin(t * 2.0 + Math.PI)));
+		const k = (S / 34) * scale * (1 + 0.06 * Math.sin(t * 2.0 + Math.PI));
+		c.scale(k, k);
+		kit.drawFood(c, 0, 0, 34, t, 'body');
+		kit.drawFood(c, 0, 0, 34, t, 'glow');
 		c.restore();
 	};
 }
@@ -623,7 +592,7 @@ function panel(c: CanvasRenderingContext2D, vw: number, t: number): void {
 		sheet(c, vw, t);
 		return;
 	}
-	if (st.rage === 'off' && st.lure === 'off') return;
+	if (st.rage === 'off') return;
 	const w = 340;
 	const x0 = vw - w - 14;
 	const y0 = 150;
@@ -639,7 +608,7 @@ function panel(c: CanvasRenderingContext2D, vw: number, t: number): void {
 	c.clip();
 	c.font = '12px ui-monospace, monospace';
 	c.fillStyle = '#cfd8d4';
-	if (st.rage !== 'off') {
+	{
 		c.fillText('ярость: → ← ↑ ↓', x0 + 12, y0 + 20);
 		const S = 72;
 		const heads: Array<[number, number]> = [
@@ -655,15 +624,10 @@ function panel(c: CanvasRenderingContext2D, vw: number, t: number): void {
 			drawRage(c, cx, cy, S, KINDS[i], o);
 		});
 	}
-	if (st.lure !== 'off') {
-		c.fillStyle = '#cfd8d4';
-		c.fillText('приманка', x0 + 12, y0 + 318);
-		drawLureFlare(c, x0 + w / 2, y0 + 395, 90, t, 1);
-	}
 	c.restore();
 }
 
-// ------------------------------------------------------------------ the candidates (kit.ts)
+// ------------------------------------------------------------- the props' sheet (`stationProps`)
 
 /** Where the props stand, read from the maze. */
 const KIT = (() => {
@@ -700,30 +664,7 @@ const KIT = (() => {
 	return { food, cells, ports, hatch, console: consoleAt, beacons };
 })();
 
-function drawKit(c: CanvasRenderingContext2D, L: { tileSize: number; offsetX: number; offsetY: number }, t: number, pass: kit.Pass): void {
-	const S = L.tileSize;
-	const cx = (x: number) => L.offsetX + (x + 0.5) * S;
-	const cy = (y: number) => L.offsetY + (y + 0.5) * S;
-	const mode: kit.BeaconMode = st.alarm ? 'red' : st.inf >= 0.35 ? 'amber' : 'off';
-	const hatchState: kit.HatchState = st.alarm ? (st.goal === 'hatch' ? 'open' : 'armed') : 'shut';
-	const consoleState: kit.ConsoleState = st.alarm ? (st.goal === 'console' ? 'armed' : 'done') : 'idle';
-	if (pass === 'glow') c.save();
-	for (const p of KIT.ports) kit.drawPort(c, cx(p.x), cy(p.y), S, t, p.side, p.letter, st.alarm && p.shaft, pass);
-	kit.drawHatch(c, cx(KIT.hatch.x), cy(KIT.hatch.y), S, t, KIT.hatch.side, hatchState, pass);
-	kit.drawConsole(c, cx(KIT.console.x), cy(KIT.console.y), S, t, consoleState, pass);
-	KIT.beacons.forEach(([x, y], i) => kit.drawBeacon(c, cx(x), cy(y), S, t, mode, pass, i * 1.7));
-	for (const [x, y] of KIT.food) kit.drawFood(c, cx(x), cy(y), S, t, pass);
-	KIT.cells.forEach(([x, y], i) => kit.drawCell(c, cx(x), cy(y), S, t, pass, i * 2.3));
-	if (pass === 'glow') {
-		c.restore();
-		if (st.alarm) {
-			const g = st.goal === 'hatch' ? KIT.hatch : KIT.console;
-			kit.drawGoal(c, cx(g.x), cy(g.y), S, t, st.goal === 'hatch' ? 'ЛЮК' : 'ПУЛЬТ', g.y < 3);
-		}
-	}
-}
-
-/** «Арт → Лист»: every candidate large, in its states, on the routine's light floor and on the
+/** «Лист»: every candidate large, in its states, on the routine's light floor and on the
  *  hive's floor. */
 function kitSheet(c: CanvasRenderingContext2D, vw: number, vh: number, t: number): void {
 	const top = Math.ceil(bar.getBoundingClientRect().bottom) + 8;
@@ -743,9 +684,9 @@ function kitSheet(c: CanvasRenderingContext2D, vw: number, vh: number, t: number
 		['Пульт: ждёт', (x, y, p) => kit.drawConsole(c, x, y, S, t, 'idle', p)],
 		['Пульт: жми', (x, y, p) => kit.drawConsole(c, x, y, S, t, 'armed', p)],
 		['Пульт: готово', (x, y, p) => kit.drawConsole(c, x, y, S, t, 'done', p)],
-		['Шахта открыта', (x, y, p) => kit.drawPort(c, x, y, S, t, 'top', 'B', false, p), -0.5],
-		['Шахта закрыта', (x, y, p) => kit.drawPort(c, x, y, S, t, 'top', 'B', true, p), -0.5],
-		['Туннель сбоку', (x, y, p) => kit.drawPort(c, x, y, S, t, 'left', 'A', false, p)],
+		['Шахта открыта', (x, y, p) => kit.drawPort(c, x, y, S, t, 'top', 'B', 0, -1, p), -0.5],
+		['Шахта закрыта', (x, y, p) => kit.drawPort(c, x, y, S, t, 'top', 'B', 1, 9, p), -0.5],
+		['Туннель сбоку', (x, y, p) => kit.drawPort(c, x, y, S, t, 'left', 'A', 0, -1, p)],
 		['Мигалка: будни', (x, y, p) => kit.drawBeacon(c, x, y, S, t, 'off', p)],
 		['Мигалка: заражение', (x, y, p) => kit.drawBeacon(c, x, y, S, t, 'amber', p)],
 		['Мигалка: тревога', (x, y, p) => kit.drawBeacon(c, x, y, S, t, 'red', p)]
@@ -822,7 +763,33 @@ function kitSheet(c: CanvasRenderingContext2D, vw: number, vh: number, t: number
 	kit.drawGoal(c, gx, gy + cellH * 1.1, S, t, 'ПУЛЬТ', false);
 }
 
-let wave: kit.Wave | null = null;
+/** The vibration's prototype stand-in for the game's (`StationRun.sendWave`): a wave every 4 s. */
+const WAVE = { speed: 15, reach: 30, stun: 2.4, stunMin: 0.7 } as const;
+function stepField(x0: number, y0: number): Int32Array {
+	const d = new Int32Array(W * H).fill(-1);
+	if (!open(x0, y0)) return d;
+	d[y0 * W + x0] = 0;
+	const q = [y0 * W + x0];
+	for (let i = 0; i < q.length; i++) {
+		const k = q[i];
+		const x = k % W;
+		const y = (k - x) / W;
+		for (const [dx, dy] of [
+			[1, 0],
+			[-1, 0],
+			[0, 1],
+			[0, -1]
+		]) {
+			const nx = x + dx;
+			const ny = y + dy;
+			if (!open(nx, ny) || d[ny * W + nx] >= 0) continue;
+			d[ny * W + nx] = d[k] + 1;
+			q.push(ny * W + nx);
+		}
+	}
+	return d;
+}
+let wave: { field: Int32Array; t0: number; x: number; y: number } | null = null;
 let waveN = 0;
 function waveTick(t: number): void {
 	if (!st.wave) {
@@ -835,16 +802,16 @@ function waveTick(t: number): void {
 		const h = heroAt(t);
 		const x = Math.floor(h.x);
 		const y = Math.floor(h.y);
-		wave = { field: kit.stepField(open, W, H, x, y), W, H, t0: t, x, y };
+		wave = { field: stepField(x, y), t0: t, x, y };
 	}
 	// whoever the front has passed is stunned, once a wave
-	const r = kit.waveRadius(wave, t);
+	const r = (t - wave.t0) * WAVE.speed;
 	for (const w of runners) {
 		const p = w.hist[0];
 		if (!p || w.stunBy === waveN) continue;
 		const dv = wave.field[Math.floor(p.y) * W + Math.floor(p.x)];
-		if (dv !== Infinity && dv <= r && dv <= kit.WAVE.reach) {
-			w.stun = t + kit.stunFor(dv);
+		if (dv >= 0 && dv <= r && dv <= WAVE.reach) {
+			w.stun = t + Math.max(WAVE.stunMin, WAVE.stun * (1 - dv / WAVE.reach));
 			w.stunBy = waveN;
 		}
 	}
@@ -872,15 +839,6 @@ function frame(now: number): void {
 	}
 	const sc = world.scene;
 	const lights = [];
-	if (st.lure !== 'off') {
-		lights.push({
-			x: sc.MAZE_X + (lx + 0.5) * 34,
-			y: sc.MAZE_Y + (ly + 0.5) * 34,
-			r: 34 * 3.2,
-			rgb: LURE_RGB,
-			alpha: 0.8 + 0.15 * Math.sin(t * 5)
-		});
-	}
 	if (st.alarm) {
 		// the hero's flashlight in the escape, as the game's (StationLevelRenderer: FLASHLIGHT): a
 		// round pool on him and a brighter core
@@ -891,24 +849,34 @@ function frame(now: number): void {
 		lights.push({ x: fx, y: fy, r: 34 * 1.6, rgb: '236, 242, 230', alpha: 0.95 });
 	}
 	sc.setExtraLights(lights);
+	world.setProps({
+		infection: st.inf,
+		alarm: st.alarm,
+		hatch: st.alarm ? (st.goal === 'hatch' ? 'open' : 'armed') : 'shut',
+		console: st.alarm ? (st.goal === 'console' ? 'armed' : 'done') : 'idle',
+		shut: () => (st.alarm ? { k: 1, since: 9 } : { k: 0, since: -1 }),
+		present: () => true,
+		show: true
+	});
 	if (st.grow) st.inf = Math.min(1, (t / 60) % 1.08);
 	waveTick(t);
 	world.drawScene(ctx, t, dt, st.inf, true);
 	const hero = heroAt(t);
-	if (st.art !== 'now') drawKit(ctx, world.layout, t, 'body');
 	world.drawLight(ctx, t, st.inf, st.alarm ? 'alert' : 'quarantine', true);
 	const L = world.layout;
 	const S = L.tileSize;
-	if (st.art !== 'now') drawKit(ctx, L, t, 'glow');
-	if (wave) kit.drawVibration(ctx, L, wave, t);
+	if (st.alarm) {
+		const g = st.goal === 'hatch' ? KIT.hatch : KIT.console;
+		kit.drawGoal(ctx, L.offsetX + (g.x + 0.5) * S, L.offsetY + (g.y + 0.5) * S, S, t, st.goal === 'hatch' ? 'ЛЮК' : 'ПУЛЬТ', g.y < 3);
+	}
+	if (wave) kit.drawVibration(ctx, L, wave.field, W, H, wave.x, wave.y, (t - wave.t0) * WAVE.speed, WAVE.reach);
 	const ph = ringPhase(t);
 	if (ph) {
 		ring.lit = ph.lit;
 		ring.broken = !!ph.broken;
 		const thin = ring.seals.find((x) => x.weak) ?? null;
 		const ringLook = { guide: ph.guide, charge: ph.charge, lit: ph.lit ? 1 : 0, pressed: ph.press ? thin : null, press: ph.press ?? 0 };
-		if (st.art === 'now') drawRing(ctx, L, ring, ringLook, t);
-		else kit.drawHiveZone(ctx, L, ring, ringLook, t);
+		kit.drawHiveZone(ctx, L, ring, ringLook, t);
 		for (const p of ring.posts) {
 			const g = new RailGait();
 			drawPretender(ctx, L.offsetX + (p.x + 0.5) * S, L.offsetY + (p.y + 0.5) * S, S, p.kind, ph.lit ? 'hunt' : 'tell', look(g, 0, 1, t));
@@ -950,7 +918,6 @@ function frame(now: number): void {
 			view.draw(ctx);
 		}
 	}
-	if (st.lure !== 'off') drawLureFlare(ctx, L.offsetX + (lx + 0.5) * S, L.offsetY + (ly + 0.5) * S, S, t, 1);
 	world.drawGrain(ctx, t);
 	ctx.setTransform(Dv, 0, 0, Dv, 0, 0);
 	if (st.art === 'sheet') kitSheet(ctx, vw, vh, t);

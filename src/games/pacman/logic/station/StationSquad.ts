@@ -213,8 +213,6 @@ export class StationSquad implements SquadGuide {
 		lane: (x: number, y: number) => boolean;
 		soft?: (x: number, y: number) => boolean;
 	} | null = null;
-	/** The escape's lure: while it glows, the enraged run to it instead of at him. */
-	lure: GhostTile | null = null;
 	leader: GhostKind | null = null;
 	readonly trail: GhostTile[] = [];
 	private last: SquadTactic | null = null;
@@ -246,7 +244,6 @@ export class StationSquad implements SquadGuide {
 		this.chasing = false;
 		this.ahead = null;
 		this.rage = null;
-		this.lure = null;
 	}
 
 	/**
@@ -336,13 +333,6 @@ export class StationSquad implements SquadGuide {
 		}
 		this.foreseen = this.foresee();
 		if (this.chasing) {
-			// at the lure they stop and sniff at it (not back and forth round it) till it dies
-			if (this.rage && this.lure) {
-				for (const g of this.hunters()) {
-					const d = Math.abs(g.tile.x - this.lure.x) + Math.abs(g.tile.y - this.lure.y);
-					if (d <= 1) ghosts.freeze(g.kind, 0.25);
-				}
-			}
 			this.followLeader();
 			if (!this.rage) this.updateIntercept(dt);
 			return events;
@@ -1083,7 +1073,6 @@ export class StationSquad implements SquadGuide {
 	}
 
 	private chaseStep(ghost: GhostModel): GhostDirection | null {
-		if (this.rage && this.lure) return this.stepTo(ghost, this.lure);
 		if (this.rage) {
 			// in a rage: the even ones at him, the odd ones at his way ahead
 			const order = this.hunters().sort((a, b) => a.kind.localeCompare(b.kind));
@@ -1141,8 +1130,8 @@ export class StationSquad implements SquadGuide {
 	private stepTo(ghost: GhostModel, goal: GhostTile): GhostDirection | null {
 		if (ghost.tile.x === goal.x && ghost.tile.y === goal.y) return null;
 		const isGoal = (x: number, y: number) => x === goal.x && y === goal.y;
-		// the lure's closed ground is kept off while there is another way; with none (it stands in a
-		// corridor on his way) it crosses, and does not freeze in his path
+		// the closed ground (`rage.soft`) is kept off while there is another way; with none it
+		// crosses, and does not freeze in his path
 		for (const soft of [true, false]) {
 			const route =
 				shortestRoute(this.ways(soft), { tile: ghost.tile, facing: ghost.facing }, isGoal, 80) ??

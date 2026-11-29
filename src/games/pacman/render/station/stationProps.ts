@@ -1,23 +1,24 @@
-// Candidates (2026-11-29) for the station's props in the v4 look (the lamps' light, the black
-// lacquer, the hive's lime), the owner's list:
-//   the food and the power cell  gold energy (the food charges the hatch), a dark socket round a
-//                                bright core so it reads on the light act-I floor and on the lime;
-//   the quarantine beacons       real fixtures on the containment's four corners: off in the
-//                                routine, a dim amber with the infection, a slow red breath in the
-//                                alarm; no turning, no beams (the owner: they drove him mad);
-//   the hatch and the console    a blast door in the hull (shut, charged, open with light spilling
-//                                out) and a floor terminal (idle, waiting, done);
-//   the goal                     a cascade of chevrons over the goal and a ring on the floor, the
-//                                goal's name on a small pill (in place of the four corner brackets);
-//   the vent shafts              an open duct mouth you can see into (depth, ribs, a light at its
-//                                far end, green lights), its letter; shut in the escape by a
-//                                hazard-striped shutter with red lights;
-//   the zone                     the hive's own: lacquer membranes across the doors (grown from the
-//                                walls in the tell, a cracked thin one, torn flaps), a lime outline.
-// Screen space: (x, y) a tile's centre, S the tile in px. `body` is drawn under the scene's light,
-// `glow` over it (what shines).
+// The station's props in the v4 look (the lamps' light, the black lacquer, the hive's lime): the
+// owner's picks of 2026-11-29 from the `station-b7` page (it showed them as candidates first).
+//   the food and the power cell  gold energy (the food charges the hatch): a small core in a faint
+//                                dark socket, so it reads on the light floor and on the lime;
+//   the quarantine beacons       fixtures on the containment's four corners: off in the routine, a
+//                                dim amber with the infection, a slow red breath in the alarm; no
+//                                turning, no beams (the owner: they drove him mad);
+//   the hatch and the console    a blast door in the hull (shut, charged, open, light spilling out)
+//                                and a floor terminal (idle, waiting, done);
+//   the goal                     chevrons cascading onto it, a ring on the floor, its name on a pill
+//                                (in place of the four corner brackets);
+//   the vents and tunnels        an open mouth you see into (depth, ribs, a light at its far end,
+//                                green lamps, its letter); a shaft slammed shut in the alarm by a
+//                                hazard-striped shutter with red lamps, sparks as it lands;
+//   the zone                     the hive's own: lacquer membranes across its doors, a lime outline;
+//   the vibration                a wave along the corridors, thin pale violet lines, and the stunned
+//                                one's sparks (violet: the lime's opposite).
+// Screen or stage space alike: (x, y) a tile's centre, S the tile. `body` goes under the scene's
+// light, `glow` over it (what shines).
 
-import type { QuarantineRing, RingSeal } from '../../../src/games/pacman/logic/station/StationSquad';
+import type { QuarantineRing, RingSeal } from '../../logic/station/StationSquad';
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -100,7 +101,15 @@ export function drawFood(c: Ctx, x: number, y: number, S: number, t: number, pas
 
 /** A power cell: a steel collar with three clamps round a glass dome of hot gold plasma; it
  *  pulses, and a spark runs round it now and then. */
-export function drawCell(c: Ctx, x: number, y: number, S: number, t: number, pass: Pass, seed = 0): void {
+export function drawCell(
+	c: Ctx,
+	x: number,
+	y: number,
+	S: number,
+	t: number,
+	pass: Pass,
+	seed = 0
+): void {
 	const u = S / 34;
 	const p = 0.5 + 0.5 * Math.sin(t * 3.1 + seed);
 	const R = 11.5 * u;
@@ -191,9 +200,19 @@ export type Side = 'top' | 'bottom' | 'left' | 'right';
 /** Turns the canonical drawing (an opening in the top wall, facing down into the maze). */
 function facing(c: Ctx, x: number, y: number, side: Side): void {
 	c.translate(x, y);
-	c.rotate(side === 'top' ? 0 : side === 'bottom' ? Math.PI : side === 'left' ? -Math.PI / 2 : Math.PI / 2);
+	c.rotate(
+		side === 'top' ? 0 : side === 'bottom' ? Math.PI : side === 'left' ? -Math.PI / 2 : Math.PI / 2
+	);
 }
-function letterPlate(c: Ctx, x: number, y: number, S: number, side: Side, letter: string, lit: string): void {
+function letterPlate(
+	c: Ctx,
+	x: number,
+	y: number,
+	S: number,
+	side: Side,
+	letter: string,
+	lit: string
+): void {
 	// the plate sits on the hull beside the mouth, away from the maze
 	const o = 0.36 * S;
 	const px = side === 'left' ? x - o * 0.15 : side === 'right' ? x + o * 0.15 : x;
@@ -220,7 +239,9 @@ export function drawPort(
 	t: number,
 	side: Side,
 	letter: string,
-	shut: boolean,
+	/** The shutter's fall, 0 open .. 1 shut, and the time since it landed (s; -1 not yet). */
+	shut: number,
+	since: number,
 	pass: Pass
 ): void {
 	const w = 0.4 * S;
@@ -278,8 +299,13 @@ export function drawPort(
 		c.lineTo(-w - 0.055 * S, top - 0.055 * S);
 		c.lineTo(w + 0.055 * S, top - 0.055 * S);
 		c.stroke();
-		if (shut) {
-			// the shutter: a slab with hazard stripes along its lower edge and a seam
+		if (shut > 0) {
+			// the shutter: a slab falling from the hull's side, hazard stripes on its leading edge
+			c.save();
+			c.beginPath();
+			c.rect(-w, top, w * 2, bot - top);
+			c.clip();
+			c.translate(0, -(bot - top) * (1 - shut));
 			const g = c.createLinearGradient(0, top, 0, bot);
 			g.addColorStop(0, '#59656a');
 			g.addColorStop(1, '#353e41');
@@ -295,23 +321,25 @@ export function drawPort(
 			c.strokeRect(-w, top, w * 2, bot - top);
 			bolt(c, -w * 0.7, top + 0.1 * S, 0.035 * S);
 			bolt(c, w * 0.7, top + 0.1 * S, 0.035 * S);
-		} else {
+			c.restore();
+		}
+		if (shut < 1) {
 			// a thin threshold plate, hazard-edged: the floor goes on in
 			hazard(c, -w, bot - 0.06 * S, w * 2, 0.06 * S, 0.06 * S, 0.85);
 		}
 		c.restore();
-		letterPlate(c, x, y, S, side, letter, shut ? '#ff8a7a' : '#e8f4ee');
+		letterPlate(c, x, y, S, side, letter, shut > 0 ? '#ff8a7a' : '#e8f4ee');
 		return;
 	}
 	// the glow: a light at the far end (the way goes on), the mouth's two lamps
-	if (!shut) {
-		const f = 0.75 + 0.25 * Math.sin(t * 1.3 + x);
+	if (shut < 1) {
+		const f = (0.75 + 0.25 * Math.sin(t * 1.3 + x)) * (1 - shut);
 		glowDot(c, 0, top + 0.06 * S, 0.42 * S, '210, 236, 255', 0.42 * f);
 		c.fillStyle = rgba('230, 244, 255', 0.6 * f);
 		c.fillRect(-w * 0.5, top, w, 0.05 * S);
 	}
-	const lamp = shut ? RED : OK;
-	const blink = shut ? 0.55 + 0.45 * (Math.sin(t * 6) > 0 ? 1 : 0.25) : 0.9;
+	const lamp = shut > 0 ? RED : OK;
+	const blink = shut > 0 ? 0.55 + 0.45 * (Math.sin(t * 6) > 0 ? 1 : 0.25) : 0.9;
 	for (const sx of [-1, 1]) {
 		const lx = sx * (w + 0.11 * S);
 		const ly = bot - 0.12 * S;
@@ -321,12 +349,36 @@ export function drawPort(
 		c.arc(lx, ly, 0.045 * S, 0, TAU);
 		c.fill();
 	}
+	if (since >= 0 && since < 0.45) {
+		// it landed: sparks thrown along the sill, a puff of light
+		const k = since / 0.45;
+		glowDot(c, 0, bot, 0.5 * S, '255, 220, 150', 0.6 * (1 - k));
+		for (let i = 0; i < 7; i++) {
+			const a = Math.PI * (0.15 + (0.7 * i) / 6);
+			const d = (0.15 + 0.7 * k) * S * (0.6 + (0.4 * ((i * 37) % 5)) / 5);
+			const sx = Math.cos(a) * d * (i % 2 ? 1 : -1);
+			const sy = bot + Math.sin(a) * d * 0.5;
+			c.fillStyle = rgba('255, 236, 180', 1 - k);
+			c.beginPath();
+			c.arc(sx, sy, 0.025 * S, 0, TAU);
+			c.fill();
+		}
+	}
 	c.restore();
 }
 
 export type HatchState = 'shut' | 'armed' | 'open';
 /** The exit hatch: a blast door in the hull, two leaves meeting in the middle. */
-export function drawHatch(c: Ctx, x: number, y: number, S: number, t: number, side: Side, state: HatchState, pass: Pass): void {
+export function drawHatch(
+	c: Ctx,
+	x: number,
+	y: number,
+	S: number,
+	t: number,
+	side: Side,
+	state: HatchState,
+	pass: Pass
+): void {
 	const w = 0.46 * S;
 	const top = -0.46 * S;
 	const bot = 0.5 * S;
@@ -393,7 +445,8 @@ export function drawHatch(c: Ctx, x: number, y: number, S: number, t: number, si
 		// chase lights running down both jambs
 		for (let k = 0; k < 6; k++) {
 			const f = (t * 1.6 + k / 6) % 1;
-			for (const sx of [-1, 1]) glowDot(c, sx * (w - 0.02 * S), top + f * (bot - top), 0.09 * S, AMBER, 0.85 * (1 - f));
+			for (const sx of [-1, 1])
+				glowDot(c, sx * (w - 0.02 * S), top + f * (bot - top), 0.09 * S, AMBER, 0.85 * (1 - f));
 		}
 	}
 	if (state === 'open') {
@@ -414,7 +467,15 @@ export function drawHatch(c: Ctx, x: number, y: number, S: number, t: number, si
 
 export type ConsoleState = 'idle' | 'armed' | 'done';
 /** The console: a terminal standing on the floor, its screen tilted to the player. */
-export function drawConsole(c: Ctx, x: number, y: number, S: number, t: number, state: ConsoleState, pass: Pass): void {
+export function drawConsole(
+	c: Ctx,
+	x: number,
+	y: number,
+	S: number,
+	t: number,
+	state: ConsoleState,
+	pass: Pass
+): void {
 	const w = 0.74 * S;
 	const h = 0.56 * S;
 	const sw = 0.54 * S;
@@ -459,10 +520,23 @@ export function drawConsole(c: Ctx, x: number, y: number, S: number, t: number, 
 	const col = state === 'armed' ? GUIDE : state === 'done' ? OK : '120, 190, 200';
 	const p = state === 'armed' ? 0.75 + 0.25 * Math.sin(t * 5) : 0.8 + 0.2 * Math.sin(t * 1.5);
 	const a = state === 'idle' ? 0.35 : 0.95;
-	glowDot(c, x, sy, (state === 'armed' ? 1.0 : 0.55) * S, col, (state === 'idle' ? 0.12 : 0.45) * p);
+	glowDot(
+		c,
+		x,
+		sy,
+		(state === 'armed' ? 1.0 : 0.55) * S,
+		col,
+		(state === 'idle' ? 0.12 : 0.45) * p
+	);
 	c.fillStyle = rgba(col, a * 0.85 * p);
 	c.beginPath();
-	c.roundRect(x - sw / 2 + 0.03 * S, sy - sh / 2 + 0.03 * S, sw - 0.06 * S, sh - 0.06 * S, 0.02 * S);
+	c.roundRect(
+		x - sw / 2 + 0.03 * S,
+		sy - sh / 2 + 0.03 * S,
+		sw - 0.06 * S,
+		sh - 0.06 * S,
+		0.02 * S
+	);
 	c.fill();
 	// what the screen shows: lines (idle), a pulse bar (waiting), a tick (done)
 	c.fillStyle = 'rgba(4, 10, 10, 0.75)';
@@ -485,7 +559,15 @@ export function drawConsole(c: Ctx, x: number, y: number, S: number, t: number, 
 
 /** The goal: chevrons cascading down onto it (up when it is at the top of the maze), a ring
  *  spreading on the floor under it, the goal's name on a small pill. */
-export function drawGoal(c: Ctx, x: number, y: number, S: number, t: number, label: string, fromBelow: boolean): void {
+export function drawGoal(
+	c: Ctx,
+	x: number,
+	y: number,
+	S: number,
+	t: number,
+	label: string,
+	fromBelow: boolean
+): void {
 	const dir = fromBelow ? -1 : 1;
 	// the floor's ring
 	for (let i = 0; i < 2; i++) {
@@ -541,7 +623,16 @@ export function drawGoal(c: Ctx, x: number, y: number, S: number, t: number, lab
 
 export type BeaconMode = 'off' | 'amber' | 'red';
 /** A quarantine beacon on a wall tile: a bolted housing and a glass dome that glows. */
-export function drawBeacon(c: Ctx, x: number, y: number, S: number, t: number, mode: BeaconMode, pass: Pass, seed = 0): void {
+export function drawBeacon(
+	c: Ctx,
+	x: number,
+	y: number,
+	S: number,
+	t: number,
+	mode: BeaconMode,
+	pass: Pass,
+	seed = 0
+): void {
 	const R = 0.26 * S;
 	const rgb = mode === 'red' ? RED : AMBER;
 	if (pass === 'body') {
@@ -618,7 +709,15 @@ export interface ZoneLayout {
 /** A membrane across a door: a thick skin of black lacquer grown from both walls (half each,
  *  `grow` 0..1), bulging outward, lime veins running in from the walls and a lime rim; the thin one
  *  cracked with light leaking, flickering; torn: two ragged flaps curled back to the walls. */
-function membrane(c: Ctx, S: number, t: number, grow: number, weak: boolean, push: number, torn: boolean): void {
+function membrane(
+	c: Ctx,
+	S: number,
+	t: number,
+	grow: number,
+	weak: boolean,
+	push: number,
+	torn: boolean
+): void {
 	// canonical: the door's edge along x (-S/2..S/2) at y = 0, the outside toward +y
 	const half = S * 0.54;
 	const th = 0.16 * S;
@@ -674,7 +773,12 @@ function membrane(c: Ctx, S: number, t: number, grow: number, weak: boolean, pus
 		for (const k of [-0.45, 0.1, 0.6]) {
 			c.beginPath();
 			c.moveTo(x0, k * th);
-			c.quadraticCurveTo((x0 + x1) / 2, k * th + bulge * 0.4, x1 * 0.6 + x0 * 0.4 - sx * 0.04 * S, k * th * 0.5 + bulge * 0.5);
+			c.quadraticCurveTo(
+				(x0 + x1) / 2,
+				k * th + bulge * 0.4,
+				x1 * 0.6 + x0 * 0.4 - sx * 0.04 * S,
+				k * th * 0.5 + bulge * 0.5
+			);
 			c.stroke();
 		}
 		if (!full) glowDot(c, x1, bulge * 0.3, 0.16 * S, LIME, 0.7);
@@ -713,7 +817,13 @@ function membrane(c: Ctx, S: number, t: number, grow: number, weak: boolean, pus
 
 /** The zone in the hive's look: the tiles a little sick, a lime outline (dashed and faint while it
  *  is told), a membrane across every door. */
-export function drawHiveZone(c: Ctx, L: ZoneLayout, ring: QuarantineRing, look: ZoneLook, t: number): void {
+export function drawHiveZone(
+	c: Ctx,
+	L: ZoneLayout,
+	ring: QuarantineRing,
+	look: ZoneLook,
+	t: number
+): void {
 	const S = L.tileSize;
 	const px = (x: number) => L.offsetX + x * S;
 	const py = (y: number) => L.offsetY + y * S;
@@ -771,7 +881,8 @@ export function drawHiveZone(c: Ctx, L: ZoneLayout, ring: QuarantineRing, look: 
 		c.translate(ex, ey);
 		// canonical outside is +y: turn (0, 1) onto (dx, dy)
 		c.rotate(Math.atan2(s.dy, s.dx) - Math.PI / 2);
-		const pressed = look.pressed && look.pressed.x === s.x && look.pressed.y === s.y ? look.press : 0;
+		const pressed =
+			look.pressed && look.pressed.x === s.x && look.pressed.y === s.y ? look.press : 0;
 		membrane(c, S, t, grow, s.weak, pressed, s.weak && ring.broken);
 		c.restore();
 	}
@@ -779,66 +890,41 @@ export function drawHiveZone(c: Ctx, L: ZoneLayout, ring: QuarantineRing, look: 
 
 // -------------------------------------------------------------------------- the vibration
 
-/** The vibration (a candidate in place of the lure, 2026-11-29): the hero sends a wave along the
- *  corridors (not a circle through the walls); a thin pale violet line across each corridor and two
- *  ripples after it, fading toward its reach; whoever it reaches is stunned, shorter the farther.
- *  Violet: the lime's opposite, clear on it and on the alarm's red. */
-export const WAVE = { speed: 15, reach: 30, rgb: '214, 196, 255', stun: 2.4, stunMin: 0.7 } as const;
+/** The vibration's colour: a pale violet, its lines' white core. */
+const WAVE_RGB = '214, 196, 255';
 
-/** Steps from (x0, y0) along the open tiles (Infinity elsewhere). */
-export function stepField(open: (x: number, y: number) => boolean, W: number, H: number, x0: number, y0: number): Float32Array {
-	const d = new Float32Array(W * H).fill(Infinity);
-	if (!open(x0, y0)) return d;
-	d[y0 * W + x0] = 0;
-	const q = [y0 * W + x0];
-	for (let i = 0; i < q.length; i++) {
-		const k = q[i];
-		const x = k % W;
-		const y = (k - x) / W;
-		for (const [dx, dy] of [
-			[1, 0],
-			[-1, 0],
-			[0, 1],
-			[0, -1]
-		]) {
-			const nx = x + dx;
-			const ny = y + dy;
-			if (nx < 0 || ny < 0 || nx >= W || ny >= H || !open(nx, ny) || d[ny * W + nx] !== Infinity) continue;
-			d[ny * W + nx] = d[k] + 1;
-			q.push(ny * W + nx);
-		}
-	}
-	return d;
-}
-
-export interface Wave {
-	readonly field: Float32Array;
-	readonly W: number;
-	readonly H: number;
-	readonly t0: number;
-	readonly x: number;
-	readonly y: number;
-}
-
-/** How far the wave has run, tiles. */
-export const waveRadius = (w: Wave, t: number) => (t - w.t0) * WAVE.speed;
-/** How long the wave stuns one it reaches at `d` steps. */
-export const stunFor = (d: number) => Math.max(WAVE.stunMin, WAVE.stun * (1 - d / WAVE.reach));
-
-export function drawVibration(c: Ctx, L: ZoneLayout, w: Wave, t: number): void {
-	const r = waveRadius(w, t);
-	if (r > WAVE.reach + 2) return;
+/** The wave from (x0, y0), `r` steps out along the corridors (`d`: each tile's steps, -1 off them),
+ *  fading by `reach`. */
+export function drawVibration(
+	c: Ctx,
+	L: ZoneLayout,
+	d: Int32Array,
+	W: number,
+	H: number,
+	x0: number,
+	y0: number,
+	r: number,
+	reach: number
+): void {
+	if (r > reach + 2) return;
 	const S = L.tileSize;
-	const { field: d, W, H } = w;
 	c.save();
 	c.globalCompositeOperation = 'lighter';
 	c.lineCap = 'round';
 	// the burst at the hero
-	if (r < 1.5) glowDot(c, L.offsetX + (w.x + 0.5) * S, L.offsetY + (w.y + 0.5) * S, (0.6 + r) * S, WAVE.rgb, 0.35 * (1 - r / 1.5));
+	if (r < 1.5)
+		glowDot(
+			c,
+			L.offsetX + (x0 + 0.5) * S,
+			L.offsetY + (y0 + 0.5) * S,
+			(0.6 + r) * S,
+			WAVE_RGB,
+			0.35 * (1 - r / 1.5)
+		);
 	for (let y = 0; y < H; y++)
 		for (let x = 0; x < W; x++) {
 			const dv = d[y * W + x];
-			if (dv === Infinity || dv === 0 || dv < r - 2.4 || dv > r + 0.6) continue;
+			if (dv <= 0 || dv < r - 2.4 || dv > r + 0.6) continue;
 			// outward: from the neighbour one step nearer the hero
 			let ox = 0;
 			let oy = 0;
@@ -848,7 +934,13 @@ export function drawVibration(c: Ctx, L: ZoneLayout, w: Wave, t: number): void {
 				[0, 1],
 				[0, -1]
 			])
-				if (d[(y - dy) * W + (x - dx)] === dv - 1 && x - dx >= 0 && x - dx < W) {
+				if (
+					x - dx >= 0 &&
+					x - dx < W &&
+					y - dy >= 0 &&
+					y - dy < H &&
+					d[(y - dy) * W + (x - dx)] === dv - 1
+				) {
 					ox = dx;
 					oy = dy;
 					break;
@@ -859,7 +951,7 @@ export function drawVibration(c: Ctx, L: ZoneLayout, w: Wave, t: number): void {
 				const rk = r - k * 0.8;
 				const local = rk - dv;
 				if (local < -0.5 || local > 0.5) continue;
-				const fade = Math.max(0, 1 - rk / WAVE.reach) * (1 - k * 0.38);
+				const fade = Math.max(0, 1 - rk / reach) * (1 - k * 0.38);
 				if (fade <= 0) continue;
 				const px = cx + ox * local * S;
 				const py = cy + oy * local * S;
@@ -871,7 +963,7 @@ export function drawVibration(c: Ctx, L: ZoneLayout, w: Wave, t: number): void {
 				c.moveTo(px - hx, py - hy);
 				c.lineTo(px + hx, py + hy);
 				c.stroke();
-				c.strokeStyle = rgba(k === 0 ? '236, 226, 255' : WAVE.rgb, 0.85 * fade);
+				c.strokeStyle = rgba(k === 0 ? '236, 226, 255' : WAVE_RGB, 0.85 * fade);
 				c.lineWidth = (k === 0 ? 0.055 : 0.035) * S;
 				c.beginPath();
 				c.moveTo(px - hx, py - hy);
@@ -891,7 +983,7 @@ export function drawStun(c: Ctx, x: number, y: number, S: number, t: number, lef
 		const ang = t * 6 + (k / 3) * TAU;
 		const sx = x + Math.cos(ang) * 0.32 * S;
 		const sy = y - 0.55 * S + Math.sin(ang) * 0.1 * S;
-		glowDot(c, sx, sy, 0.12 * S, WAVE.rgb, 0.8 * a);
+		glowDot(c, sx, sy, 0.12 * S, WAVE_RGB, 0.8 * a);
 		c.fillStyle = rgba('250, 246, 255', a);
 		c.beginPath();
 		c.arc(sx, sy, 0.03 * S, 0, TAU);

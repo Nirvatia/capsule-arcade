@@ -64,7 +64,7 @@ export class EscapeRush {
 	/**
 	 * Moves them `speed` tiles a second: even ones at the hero, odd ones at his way `cut` steps
 	 * on. `lane` marks tiles none may step on; `soft` tiles they keep off while they have another
-	 * way (the lure's closed ground: his way and round him), and cross when they have none, so one
+	 * way (a closed ground passed in, `soft`), and cross when they have none, so one
 	 * standing in a corridor on his way when it glows goes on and does not stand in his path.
 	 */
 	update(

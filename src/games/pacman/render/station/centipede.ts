@@ -386,6 +386,8 @@ function drawCrawler(
 
 /** Its size against the stepper's (the owner: 1.1, then 1.15, then 0.95 twice). */
 export const CENTIPEDE_SCALE = 1.1 * 1.15 * 0.95 * 0.95;
+/** The enraged one's size against the calm one's. */
+export const RAGE_SHRINK = 0.05;
 
 /** How many segments at an infection (1 at the start, 4 from three quarters); 4 in the escape. */
 export function centipedeSegments(infection: number, escaping: boolean): number {
@@ -405,8 +407,9 @@ export function drawCentipede(
 	trail: ReadonlyArray<{ x: number; y: number }>,
 	segments: number
 ): void {
-	const Sk = S * CENTIPEDE_SCALE;
 	const m = moodOf(kind, o);
+	// the enraged a little smaller (the owner, 2026-11-29: 5%), easing in with the rage
+	const Sk = S * CENTIPEDE_SCALE * (1 - RAGE_SHRINK * m.heat);
 	c.save();
 	c.translate(x, y);
 	c.scale(Sk, Sk);

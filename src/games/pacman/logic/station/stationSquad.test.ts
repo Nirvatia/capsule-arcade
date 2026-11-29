@@ -520,18 +520,6 @@ describe('the squad on its way', () => {
 		expect(asked).toBeGreaterThan(100);
 		expect(turnedBack).toBe(0);
 	});
-
-	it('in the escape, stops at the lure instead of running back and forth round it', () => {
-		const s = station();
-		release(s);
-		const squad = new StationSquad(s.world, 1);
-		s.ghosts.setSquadGuide(squad);
-		squad.chase(s.ghosts, null, null, { lane: () => false });
-		const g = s.ghosts.list.find((x) => x.state === 'active')!;
-		squad.lure = { x: g.tile.x, y: g.tile.y };
-		squad.update(1 / 60, s.ghosts, { x: 12, y: 24 }, null);
-		expect(s.ghosts.frozenFor(g.kind)).toBeGreaterThan(0);
-	});
 });
 
 describe('the escape', () => {

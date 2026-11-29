@@ -10,6 +10,7 @@ import type { GridLayout } from '../maze/GridView';
 import type { LevelRenderer, PreviewFrame, RenderFrame, WorldPreview } from '../RenderFrame';
 import type { SharedLayers } from '../SharedLayers';
 import { B7World } from './b7/B7World';
+import { IDLE_PROPS } from './b7/b7Props';
 import type { B7Light } from './b7/B7World';
 import {
 	RailGait,
@@ -21,9 +22,8 @@ import {
 } from './pretender';
 import type { PretenderOpts, PretenderState } from './pretender';
 import { KIND_COLOR, drawDoor, drawLane, drawShaft } from './squadMarks';
-import { drawRing } from './quarantineRing';
-import { drawLureFlare, LURE_RGB } from './lureFlare';
-import { drawGoalMark } from './goalMark';
+import { drawFood, drawGoal, drawHiveZone, drawStun, drawVibration } from './stationProps';
+import type { ConsoleState, HatchState, Pass } from './stationProps';
 import { t as translate } from '../../ui/i18n';
 import type { I18nKey } from '../../ui/i18n';
 
@@ -95,25 +95,24 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 		const escaping = run?.escape.state === 'running';
 		const infection = clear ? 1 : (run?.infection ?? 0);
 		const light: B7Light = escaping ? 'alert' : 'quarantine';
-		scene.setPresent((x, y) => !progress.isCollected(x, y));
 		const player = level.player;
 		const hero = player && !clear ? player.position : null;
-		const lure = run && !clear ? run.lure : null;
-		const lureLights = lure
-			? [
-					{
-						x: scene.MAZE_X + (lure.x + 0.5) * 34,
-						y: scene.MAZE_Y + (lure.y + 0.5) * 34,
-						r: 34 * 3.2,
-						rgb: LURE_RGB,
-						alpha: 0.8 + 0.15 * Math.sin(time * 5)
-					}
-				]
-			: [];
+		const es = run?.escape.state;
+		const hatch: HatchState = es === 'running' ? 'open' : es === 'armed' ? 'armed' : 'shut';
+		const consoleState: ConsoleState =
+			es === 'running' ? 'done' : es === 'armed' ? 'armed' : 'idle';
+		world.setProps({
+			infection,
+			alarm: escaping,
+			hatch: clear ? 'open' : hatch,
+			console: clear ? 'done' : consoleState,
+			shut: (i) => run?.shaftShut(i) ?? { k: 0, since: -1 },
+			present: (x, y) => !progress.isCollected(x, y),
+			show: true
+		});
 		scene.setExtraLights(
 			escaping && hero
 				? [
-						...lureLights,
 						{
 							x: scene.MAZE_X + hero.x * 34,
 							y: scene.MAZE_Y + hero.y * 34,
@@ -129,21 +128,36 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 							alpha: 0.6
 						}
 					]
-				: lureLights
+				: []
 		);
 
 		this.segments = centipedeSegments(infection, escaping);
 		world.drawScene(ctx, time, dt, infection, true);
-		// the lurkers lie with the food, under the same light
-		const disguises = (c: CanvasRenderingContext2D) => {
-			if (run && !clear) this.drawDisguises(c, run, hero, time, frame.season.grid);
+		// the lurkers lie with the food: their bodies under the same light, their glow over it
+		const disguises = (pass: Pass) => (c: CanvasRenderingContext2D) => {
+			if (run && !clear) this.drawDisguises(c, run, hero, time, frame.season.grid, pass);
 		};
 		world.enter(ctx);
-		disguises(ctx);
+		disguises('body')(ctx);
 		ctx.restore();
-		world.drawLight(ctx, time, infection, light, true, disguises);
+		world.drawLight(ctx, time, infection, light, true, disguises('glow'));
 
 		if (run && !clear) this.drawPlays(ctx, run, layout, time, escaping);
+		if (run?.wave && !clear) {
+			const w = run.wave;
+			const cols = frame.season.grid[0].length;
+			drawVibration(
+				ctx,
+				layout,
+				w.field,
+				cols,
+				frame.season.grid.length,
+				w.x,
+				w.y,
+				w.r,
+				RUN_TUNE.waveReach
+			);
+		}
 		if (run && !clear) this.drawGoal(ctx, run, sx, sy, S, time);
 		const ghosts: readonly GhostModel[] = clear || !run ? [] : (level.ghosts?.list ?? []);
 		for (const g of ghosts)
@@ -155,12 +169,11 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 				const gait = this.gait(`rush${rn.id}`);
 				const dx = Math.sign(rn.nx - rn.x);
 				const dy = dx ? 0 : Math.sign(rn.ny - rn.y);
-				const st: PretenderState = rn.stun > 0 ? 'fright' : 'rage';
+				const st: PretenderState = rn.stun > 0 ? 'hunt' : 'rage';
 				gait.update(dt, p.x, p.y, dx || dy ? dx : gait.faceX, dy, st === 'rage');
-				ctx.save();
-				if (rn.stun > 0) ctx.globalAlpha = 0.55;
 				drawPretender(ctx, sx(p.x), sy(p.y), S, kind, st, this.look(gait, dx, dy, time));
-				ctx.restore();
+				const daze = run.dazed.get(`rush${rn.id}`) ?? 0;
+				if (daze > 0) drawStun(ctx, sx(p.x), sy(p.y), S, time, daze);
 			});
 		}
 		if (state !== 'death' && !clear) {
@@ -172,15 +185,6 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 			}
 		}
 		if (run && !clear) {
-			if (lure)
-				drawLureFlare(
-					ctx,
-					sx(lure.x + 0.5),
-					sy(lure.y + 0.5),
-					S,
-					time,
-					Math.min(1, lure.left / 0.6)
-				);
 			this.drawPulse(ctx, run, hero, sx, sy, S);
 			this.drawHurt(ctx, run, frame.width, frame.height);
 			this.drawWords(ctx, run, sx, sy, S);
@@ -201,7 +205,7 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 		const world = this.previewWorld.world;
 		world.resize(frame.width, frame.height, frame.pixelRatio);
 		const time = performance.now() / 1000;
-		world.scene.setPresent(() => true);
+		world.setProps(IDLE_PROPS);
 		world.scene.setExtraLights([]);
 		world.drawScene(frame.ctx, time, frame.dt, 0, true);
 		world.drawLight(frame.ctx, time, 0, 'quarantine', true);
@@ -227,7 +231,8 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 		run: StationRun,
 		hero: { x: number; y: number } | null,
 		time: number,
-		grid: GridMatrix
+		grid: GridMatrix,
+		pass: Pass
 	): void {
 		const T = 34;
 		const scene = this.world?.world.scene;
@@ -255,18 +260,27 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 			const jy = tell.tremble ? Math.cos(time * 27) * tell.tremble : 0;
 			const x = scene.MAZE_X + (at.x + 0.5 + tell.dx + jx) * T;
 			const y = scene.MAZE_Y + (at.y + 0.5 + tell.dy + jy) * T;
-			// a soft shadow, larger than the spore's own crisp one
-			c.save();
-			c.fillStyle = `rgba(0,0,0,${0.55 * tell.shadow})`;
-			c.beginPath();
-			c.ellipse(x + 2.4, y + 3.2, 7.2, 5.4, 0, 0, Math.PI * 2);
-			c.fill();
-			c.restore();
+			if (pass === 'body') {
+				// a soft shadow, larger than the food's own faint socket
+				c.save();
+				c.fillStyle = `rgba(0,0,0,${0.55 * tell.shadow})`;
+				c.beginPath();
+				c.ellipse(x + 2.4, y + 3.2, 7.2, 5.4, 0, 0, Math.PI * 2);
+				c.fill();
+				c.restore();
+			}
 			// the food breathes together; it breathes half a breath apart
-			scene.drawSporeAt(c, x, y, 1 + 0.04 * Math.sin(time * 2.0 + Math.PI * 2 * tell.breath));
-			// its gold eye opens for a moment, turned toward him
-			const him = hero ?? { x: at.x, y: at.y + 1 };
-			drawLurkerEye(c, x, y, tell.eyes, him.x - at.x, him.y - at.y);
+			const b = 1 + 0.06 * Math.sin(time * 2.0 + Math.PI * 2 * tell.breath);
+			c.save();
+			c.translate(x, y);
+			c.scale(b, b);
+			drawFood(c, 0, 0, T, time, pass);
+			c.restore();
+			if (pass === 'glow') {
+				// its gold eye opens for a moment, turned toward him
+				const him = hero ?? { x: at.x, y: at.y + 1 };
+				drawLurkerEye(c, x, y, tell.eyes, him.x - at.x, him.y - at.y);
+			}
 		}
 	}
 
@@ -316,7 +330,7 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 				? ring.posts.reduce((sum, p) => sum + p.charge, 0) / ring.posts.length
 				: 0;
 			const thin = ring.seals.find((x) => x.weak) ?? null;
-			drawRing(
+			drawHiveZone(
 				ctx,
 				layout,
 				ring,
@@ -364,13 +378,12 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 		const st = pretenderStateFor({ state: g.state, escaping, tell: squad.phase === 'tell' });
 		const gait = this.gait(g.kind);
 		gait.update(dt, p.x, p.y, dx || dy ? dx : gait.faceX, dy, st === 'rage');
-		const scene = this.world?.world.scene;
 		const spore = (c: CanvasRenderingContext2D, alpha: number, scale: number) => {
-			if (!scene) return;
 			c.save();
 			c.globalAlpha *= alpha;
-			c.scale(S / 34, S / 34);
-			scene.drawSporeAt(c, 0, 0, scale);
+			c.scale((S / 34) * scale, (S / 34) * scale);
+			drawFood(c, 0, 0, 34, time, 'body');
+			drawFood(c, 0, 0, 34, time, 'glow');
 			c.restore();
 		};
 		const look = { ...this.look(gait, dx, dy, time), spore };
@@ -407,10 +420,13 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 			ctx.restore();
 			return;
 		}
+		// stunned by the vibration: it stands, its own colours, sparks over it
+		const daze = run.dazed.get(g.kind) ?? 0;
 		ctx.save();
 		if (squad.harmless(g.kind)) ctx.globalAlpha = 0.7;
-		drawPretender(ctx, sx(p.x), sy(p.y), S, g.kind, st, look);
+		drawPretender(ctx, sx(p.x), sy(p.y), S, g.kind, daze > 0 && st === 'rage' ? 'hunt' : st, look);
 		ctx.restore();
+		if (daze > 0) drawStun(ctx, sx(p.x), sy(p.y), S, time, daze);
 	}
 
 	private gait(key: string): RailGait {
@@ -480,7 +496,7 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 	}
 
 	/** The goal's mark, held until it is reached (the words fade, it does not): the console once
-	 *  the hatch is charged, then the hatch (`goalMark`), named in the player's language. */
+	 *  the hatch is charged, then the hatch (`stationProps.drawGoal`), named in the player's language. */
 	private drawGoal(
 		ctx: CanvasRenderingContext2D,
 		run: StationRun,
@@ -492,7 +508,7 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 		const goal = escapeGoal(run.escape.state);
 		if (!goal) return;
 		const at = run.layout[goal];
-		drawGoalMark(ctx, goal, sx(at.x + 0.5), sy(at.y + 0.5), S, time, at.y < 3, this.word(goal));
+		drawGoal(ctx, sx(at.x + 0.5), sy(at.y + 0.5), S, time, this.word(goal), at.y < 3);
 	}
 
 	/** The damage: the screen's edges pulse red for a moment after a hit. */

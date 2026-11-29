@@ -2,7 +2,8 @@
  * The station's sound effects (DESIGN.md §7a, OST.md), synthesised with WebAudio, placeholders
  * until real samples: a sting for each play's tell (the fence's rising hum, the ambush's wet
  * clicks, the vent's hiss), the lurker's fold and its grab, a hit, the power cell's charge and
- * crack, the hatch charged, the alarm (a klaxon over a falling bass), the lure's sonar ping, the
+ * crack, the hatch charged, the alarm (a klaxon over a falling bass), the vibration's low hum, a
+ * shaft's shutter slamming, the
  * way out, and the food: a soft wet pop on two pitches by turns (the station's own chomp). The AudioContext is created on the
  * first sound, after the player has pressed a key.
  */
@@ -16,7 +17,8 @@ export type StationSound =
 	| 'power'
 	| 'armed'
 	| 'alarm'
-	| 'lure'
+	| 'wave'
+	| 'shutter'
 	| 'out'
 	| 'eat';
 
@@ -86,10 +88,17 @@ export class StationSynth {
 				this.tone('sine', 130, 34, t, 1.2, 0.45);
 				this.noise(t, 0.9, 'lowpass', 1200, 150, 0.12);
 				break;
-			case 'lure':
-				// a sonar ping and its echo
-				this.tone('sine', 1250, 1150, t, 0.9, 0.18);
-				this.tone('sine', 1250, 1150, t + 0.32, 0.7, 0.06);
+			case 'wave':
+				// a low hum going out and fading, a soft shimmer over it
+				this.tone('sine', 72, 54, t, 1.6, 0.22);
+				this.tone('triangle', 144, 110, t, 1.2, 0.07, 600);
+				this.noise(t, 0.6, 'bandpass', 900, 300, 0.03);
+				break;
+			case 'shutter':
+				// a heavy shutter landing: a thud and a short metal ring
+				this.tone('sine', 120, 48, t, 0.25, 0.22);
+				this.noise(t, 0.12, 'lowpass', 1400, 400, 0.12);
+				this.tone('triangle', 820, 760, t + 0.01, 0.35, 0.025);
 				break;
 			case 'eat': {
 				// a soft wet pop: a short falling blip and a breath of noise, two pitches by turns

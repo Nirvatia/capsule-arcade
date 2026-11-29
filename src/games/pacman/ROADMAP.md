@@ -449,6 +449,13 @@ centipede`, 1.14 × the stepper, 1-4 segments by the infection, 4 in the escape)
          («Вибрация»): a wave from the hero along the corridors (BFS steps, not a circle through the
          walls), a thin pale violet line across each corridor and two ripples, fading by 30 steps;
          whoever it reaches stands stunned (2.4 s near, 0.7 s far) with violet sparks over its head.
+         **Into the game (2026-11-29)**: the approved props (`stationProps`, `b7Props`), the
+         vibration in place of the lure (two an escape, one more per 8 food; `StationRun.sendWave`,
+         the HUD's dial PULSE), the shafts slamming one by one at the alarm with a thud (a wall
+         from the moment each lands), the wave's hum, the enraged centipedes 5% smaller. The lure,
+         the goal's brackets and the steel-shutter zone are gone (`lureFlare`, `goalMark`,
+         `quarantineRing`). Checked live in the dev game (the station entered, the escape forced,
+         a wave sent). Next: the acts, the top deck's bulkheads, the relay.
          Then the props into the game, the acts, the bulkheads and the relay (their art with them).
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
          the station's HUD; both heroes' station look (a prototype first); the hatch, the doors

@@ -1,6 +1,6 @@
 // The marks of the squad's plays (DESIGN.md §7a), from the squad prototype: the vent's eyes in
 // the shaft, the phantom's guttering light, the herders' claims, and the escape's route lights,
-// doors and breakthrough lane (the fence's ring: `quarantineRing`).
+// doors and breakthrough lane (the zone's membranes: `stationProps`).
 import type { GhostKind } from '../../logic/actors/GhostModel';
 import type { Door } from '../../logic/station/StationEscape';
 

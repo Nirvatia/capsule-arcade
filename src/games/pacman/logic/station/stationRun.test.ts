@@ -65,34 +65,6 @@ describe('the station level', () => {
 		expect(s.run.end).toBe('taken');
 	});
 
-	it('throws the lure in the escape far from him and off his way, and the squad runs to it', () => {
-		const s = level();
-		const { progress, player, season } = s.session;
-		const rows = season.grid;
-		for (let y = 0; y < rows.length; y += 1)
-			for (let x = 0; x < rows[y].length; x += 1) if (rows[y][x] === 'DT') progress.collectAt(x, y);
-		s.run.update(1 / 60, false);
-		player.placeAt(s.run.layout.console);
-		for (let t = 0; t < 1; t += 1 / 60) {
-			s.session.ghosts.list.forEach((g) => s.session.ghosts.freeze(g.kind, 1));
-			s.run.update(1 / 60, false);
-		}
-		expect(s.run.escape.state).toBe('running');
-		s.run.update(1 / 60, true);
-		const lure = s.run.lure;
-		expect(lure).not.toBeNull();
-		expect(s.run.lures).toBe(RUN_TUNE.lures - 1);
-		const hero = { x: Math.floor(player.position.x), y: Math.floor(player.position.y) };
-		expect(Math.abs(lure!.x - hero.x) + Math.abs(lure!.y - hero.y)).toBeGreaterThanOrEqual(4);
-		for (const t of s.run.escape.route)
-			expect(Math.abs(t.x - lure!.x) + Math.abs(t.y - lure!.y)).toBeGreaterThanOrEqual(
-				RUN_TUNE.lureOff
-			);
-		expect(s.run.squad.lure).toEqual({ x: lure!.x, y: lure!.y });
-		// one at a time
-		expect(s.run.throwLure()).toBe(false);
-	});
-
 	it('reads its console, exit and breakout doors from the matrix; none come out by the exit', () => {
 		const layout = stationLayout(GRID_STATION);
 		expect(layout.console).toEqual({ x: 12, y: 22 });
@@ -138,6 +110,13 @@ describe('the station level', () => {
 			for (let x = 0; x < rows[y].length; x += 1) if (rows[y][x] === 'DT') progress.collectAt(x, y);
 		s.run.update(1 / 60, false);
 		expect(s.run.escape.state).toBe('armed');
+		// they slam one by one: none yet, then all within a couple of seconds
+		expect(s.run.shaftShut(0).k).toBe(0);
+		expect(grid.isTeleport(shaft.x, shaft.y)).toBe(true);
+		for (let t = 0; t < 2.5; t += 1 / 60) {
+			s.session.ghosts.list.forEach((g) => s.session.ghosts.freeze(g.kind, 1));
+			s.run.update(1 / 60, false);
+		}
 		for (const p of s.run.layout.shafts) {
 			expect(grid.isPlayerWalkable(p.x, p.y)).toBe(false);
 			expect(grid.isGhostWalkable(p.x, p.y, false)).toBe(false);
@@ -194,15 +173,17 @@ describe('the station level', () => {
 	});
 });
 
-describe('the lure in the escape', () => {
-	/** The run in the escape, the hero at the console, the squad let out. */
-	function escaping() {
+describe('the vibration in the escape', () => {
+	/** The run in the escape, the hero at the console, the squad let out; `leave` food not eaten. */
+	function escaping(leave = 0) {
 		const s = level();
 		const { progress, player, season } = s.session;
 		const rows = season.grid;
 		for (let t = 0; t < 12; t += 1 / 60) s.session.ghosts.update(1 / 60);
+		const food: Array<[number, number]> = [];
 		for (let y = 0; y < rows.length; y += 1)
-			for (let x = 0; x < rows[y].length; x += 1) if (rows[y][x] === 'DT') progress.collectAt(x, y);
+			for (let x = 0; x < rows[y].length; x += 1) if (rows[y][x] === 'DT') food.push([x, y]);
+		for (const [x, y] of food.slice(0, food.length - leave)) progress.collectAt(x, y);
 		s.run.update(1 / 60, false);
 		player.placeAt(s.run.layout.console);
 		for (let t = 0; t < 8 && s.run.escape.state !== 'running'; t += 1 / 60)
@@ -215,33 +196,64 @@ describe('the lure in the escape', () => {
 		return s;
 	}
 
-	it('does not leave one standing frozen in a corridor on his way when it glows', () => {
+	it('runs along the corridors from him and stuns whom it reaches, shorter the farther', () => {
 		const s = escaping();
-		const rows = s.session.season.grid;
-		const walk = (x: number, y: number) =>
-			rows[y]?.[x] !== undefined && rows[y][x] !== 'WL' && rows[y][x] !== 'ES';
-		// the corridor tiles of his way: two ways on and no more
-		const corridor = s.run.escape.route.filter(
-			(t, i) =>
-				i >= 3 &&
-				[
-					[1, 0],
-					[-1, 0],
-					[0, 1],
-					[0, -1]
-				].filter(([dx, dy]) => walk(t.x + dx, t.y + dy)).length === 2
-		);
-		expect(corridor.length).toBeGreaterThan(0);
-		const spot = corridor[0];
-		const runner = { id: 99, x: spot.x, y: spot.y, nx: spot.x, ny: spot.y, t: 0, stun: 0 };
+		const { player, ghosts } = s.session;
+		player.placeAt(s.run.layout.console);
+		const hero = { x: Math.floor(player.position.x), y: Math.floor(player.position.y) };
+		// one of the squad a few steps down a corridor, one far off; a breakout at his side
+		const near = ghosts.list[0];
+		const far = ghosts.list[1];
+		const W = s.session.season.grid[0].length;
+		expect(s.run.sendWave()).toBe(true);
+		const field = s.run.wave!.field;
+		const at = (d: number) => {
+			for (let i = 0; i < field.length; i++)
+				if (field[i] === d) return { x: i % W, y: Math.floor(i / W) };
+			throw new Error(`no tile ${d} steps away`);
+		};
+		ghosts.thawAll();
+		near.setState('enraged');
+		far.setState('enraged');
+		near.teleportTo(at(3));
+		far.teleportTo(at(24));
+		const runner = { id: 77, x: hero.x, y: hero.y, nx: hero.x, ny: hero.y, t: 0, stun: 0 };
 		s.run.rush.runners.push(runner);
-		expect(s.run.throwLure()).toBe(true);
-		for (let t = 0; t < 2; t += 1 / 60) {
-			s.session.player.placeAt(s.run.layout.console);
+		expect(s.run.waves).toBe(RUN_TUNE.waves - 1);
+		// one at a time
+		expect(s.run.sendWave()).toBe(false);
+		s.run.update(1 / 60, false);
+		expect(runner.stun).toBeGreaterThan(RUN_TUNE.waveStun * 0.9);
+		for (let t = 0; t < 2.2; t += 1 / 60) {
+			player.placeAt(s.run.layout.console);
+			near.teleportTo(at(3));
+			far.teleportTo(at(24));
 			s.run.update(1 / 60, false);
+			if (s.run.dazed.has(near.kind) && s.run.dazed.has(far.kind)) break;
 		}
-		expect(
-			runner.x !== spot.x || runner.y !== spot.y || runner.nx !== spot.x || runner.ny !== spot.y
-		).toBe(true);
+		expect(s.run.dazed.get(near.kind)).toBeGreaterThan(s.run.dazed.get(far.kind)!);
+		expect(ghosts.frozenFor(near.kind)).toBeGreaterThan(0);
+		expect(ghosts.frozenFor(far.kind)).toBeGreaterThan(0);
+		// it dies out at its reach
+		for (let t = 0; t < 3; t += 1 / 60) s.run.update(1 / 60, false);
+		expect(s.run.wave).toBeNull();
+	});
+
+	it('gives two waves an escape and one more for every few food eaten in it', () => {
+		const s = escaping(RUN_TUNE.waveFood + 2);
+		expect(s.run.waves).toBe(RUN_TUNE.waves);
+		// the food left: eat waveFood of it
+		const { progress, season } = s.session;
+		const rows = season.grid;
+		let eaten = 0;
+		for (let y = 0; y < rows.length && eaten < RUN_TUNE.waveFood; y += 1)
+			for (let x = 0; x < rows[y].length && eaten < RUN_TUNE.waveFood; x += 1)
+				if (rows[y][x] === 'DT' && !progress.isCollected(x, y)) {
+					progress.collectAt(x, y);
+					eaten += 1;
+				}
+		expect(eaten).toBe(RUN_TUNE.waveFood);
+		s.run.update(1 / 60, false);
+		expect(s.run.waves).toBe(RUN_TUNE.waves + 1);
 	});
 });

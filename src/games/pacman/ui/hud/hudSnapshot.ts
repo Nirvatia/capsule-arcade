@@ -59,12 +59,12 @@ export interface HudStation {
 	/** The hatch's charge and the infection, 0..1. */
 	readonly charge: number;
 	readonly infection: number;
-	/** The escape is on: the alarm, the lures. */
+	/** The escape is on: the alarm, the vibration's waves left (two, and more for the food). */
 	readonly escape: boolean;
 	/** Where he has to go now: the console once charged, then the hatch (the HUD's goal line). */
 	readonly goal: 'console' | 'hatch' | null;
-	readonly lures: number;
-	readonly luresMax: number;
+	readonly waves: number;
+	readonly wavesMax: number;
 }
 
 /** Everything the HUD and the screens show, read once per frame. Plain data. */
@@ -171,8 +171,8 @@ export function buildHudSnapshot(
 				infection: run.infection,
 				escape: run.escape.state === 'running',
 				goal: escapeGoal(run.escape.state),
-				lures: run.lures,
-				luresMax: RUN_TUNE.lures
+				waves: run.waves,
+				wavesMax: RUN_TUNE.waves
 			}
 		: null;
 	const secret = level.secretMode;
