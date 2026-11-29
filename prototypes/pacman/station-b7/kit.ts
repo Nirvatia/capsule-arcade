@@ -2,9 +2,9 @@
 // lacquer, the hive's lime), the owner's list:
 //   the food and the power cell  gold energy (the food charges the hatch), a dark socket round a
 //                                bright core so it reads on the light act-I floor and on the lime;
-//   the quarantine beacons       real fixtures on the walls (the containment's corners, the hull),
-//                                off in the routine, amber with the infection, red in the alarm;
-//                                the light comes from them, not from the air;
+//   the quarantine beacons       real fixtures on the containment's four corners: off in the
+//                                routine, a dim amber with the infection, a slow red breath in the
+//                                alarm; no turning, no beams (the owner: they drove him mad);
 //   the hatch and the console    a blast door in the hull (shut, charged, open with light spilling
 //                                out) and a floor terminal (idle, waiting, done);
 //   the goal                     a cascade of chevrons over the goal and a ring on the floor, the
@@ -76,29 +76,25 @@ function hazard(c: Ctx, x: number, y: number, w: number, h: number, step: number
 
 // ------------------------------------------------------------------------- the food and the cell
 
-/** A food pellet: a gold core in a dark socket, a white glint, a small glow (breathes a little). */
+/** A food pellet: a small gold core in a faint dark socket, a faint glow (the owner: the first
+ *  one, larger and brighter, was noise). */
 export function drawFood(c: Ctx, x: number, y: number, S: number, t: number, pass: Pass): void {
 	const u = S / 34;
-	const b = 1 + 0.06 * Math.sin(t * 2.2 + x * 0.05 + y * 0.07);
 	if (pass === 'body') {
-		c.fillStyle = 'rgba(4, 6, 6, 0.6)';
+		c.fillStyle = 'rgba(4, 6, 6, 0.45)';
 		c.beginPath();
-		c.arc(x, y + 0.5 * u, 4.2 * u, 0, TAU);
+		c.arc(x, y + 0.4 * u, 3.2 * u, 0, TAU);
 		c.fill();
 		return;
 	}
-	glowDot(c, x, y, 8.5 * u * b, GOLD, 0.34);
-	const g = c.createRadialGradient(x - 1 * u, y - 1 * u, 0.3 * u, x, y, 3.3 * u);
-	g.addColorStop(0, '#fffbe6');
-	g.addColorStop(0.55, '#ffd76a');
-	g.addColorStop(1, '#d08a18');
+	glowDot(c, x, y, 5.2 * u, GOLD, 0.16);
+	const g = c.createRadialGradient(x - 0.7 * u, y - 0.7 * u, 0.2 * u, x, y, 2.3 * u);
+	g.addColorStop(0, '#fff1c8');
+	g.addColorStop(0.6, '#e8b850');
+	g.addColorStop(1, '#a8700f');
 	c.fillStyle = g;
 	c.beginPath();
-	c.arc(x, y, 3.3 * u * b, 0, TAU);
-	c.fill();
-	c.fillStyle = 'rgba(255, 255, 255, 0.9)';
-	c.beginPath();
-	c.arc(x - 1.1 * u, y - 1.2 * u, 0.9 * u, 0, TAU);
+	c.arc(x, y, 2.3 * u, 0, TAU);
 	c.fill();
 }
 
@@ -544,11 +540,9 @@ export function drawGoal(c: Ctx, x: number, y: number, S: number, t: number, lab
 // --------------------------------------------------------------------------- the beacons
 
 export type BeaconMode = 'off' | 'amber' | 'red';
-/** A quarantine beacon on a wall tile: a bolted housing, a glass dome, a reflector turning in it. */
+/** A quarantine beacon on a wall tile: a bolted housing and a glass dome that glows. */
 export function drawBeacon(c: Ctx, x: number, y: number, S: number, t: number, mode: BeaconMode, pass: Pass, seed = 0): void {
 	const R = 0.26 * S;
-	const spin = mode === 'red' ? 2.6 : 1.3;
-	const a = t * spin + seed;
 	const rgb = mode === 'red' ? RED : AMBER;
 	if (pass === 'body') {
 		c.fillStyle = 'rgba(0, 0, 0, 0.5)';
@@ -587,30 +581,22 @@ export function drawBeacon(c: Ctx, x: number, y: number, S: number, t: number, m
 		c.fill();
 		return;
 	}
-	// two beams sweeping the floor from the dome
-	const len = (mode === 'red' ? 4.2 : 3.2) * S;
-	const beam = mode === 'red' ? 0.3 : 0.2;
-	for (const d of [0, Math.PI]) {
-		const b = a + d;
-		const g = c.createRadialGradient(x, y, R * 0.5, x, y, len);
-		g.addColorStop(0, rgba(rgb, beam));
-		g.addColorStop(1, rgba(rgb, 0));
-		c.fillStyle = g;
-		c.beginPath();
-		c.moveTo(x, y);
-		c.arc(x, y, len, b - 0.22, b + 0.22);
-		c.closePath();
-		c.fill();
-	}
-	glowDot(c, x, y, R * 3.2, rgb, mode === 'red' ? 0.5 : 0.35);
-	// the dome lit, the reflector's bright face toward the beam
-	const g = c.createRadialGradient(x + Math.cos(a) * R * 0.3, y + Math.sin(a) * R * 0.3, 0, x, y, R * 0.85);
-	g.addColorStop(0, '#fff2d8');
-	g.addColorStop(0.4, rgba(rgb, 1));
-	g.addColorStop(1, rgba(rgb, 0.6));
+	// no turning, no beams (the owner: they drove him mad): the dome breathes, slowly, and lights a
+	// small pool round its wall
+	const br = 0.5 + 0.5 * Math.sin(t * (mode === 'red' ? 4.5 : 2) + seed);
+	const k = mode === 'red' ? 0.55 + 0.45 * br : 0.6 + 0.25 * br;
+	glowDot(c, x, y, R * (mode === 'red' ? 4.2 : 3.2), rgb, (mode === 'red' ? 0.32 : 0.2) * k);
+	const g = c.createRadialGradient(x - R * 0.2, y - R * 0.25, 0, x, y, R * 0.85);
+	g.addColorStop(0, rgba('255, 236, 210', 0.9 * k));
+	g.addColorStop(0.45, rgba(rgb, 0.95 * k));
+	g.addColorStop(1, rgba(rgb, 0.45 * k));
 	c.fillStyle = g;
 	c.beginPath();
 	c.arc(x, y, R * 0.85, 0, TAU);
+	c.fill();
+	c.fillStyle = 'rgba(255, 255, 255, 0.35)';
+	c.beginPath();
+	c.ellipse(x - R * 0.3, y - R * 0.35, R * 0.26, R * 0.13, -0.7, 0, TAU);
 	c.fill();
 }
 

@@ -377,13 +377,11 @@ function drawCrawler(
 		tube(0.15, m.p.base, -0.01);
 		tube(0.05, m.p.light, -0.045);
 	}
-	const order = [...segs].sort((a, b) => a.y - b.y);
-	const before = order.filter((s) => s.y <= 0.12);
-	const after = order.filter((s) => s.y > 0.12);
-	for (const s of before) segment(c, kind, m, s, ph, px);
+	// the segments by depth among themselves, the head always over them (the owner, 2026-11-29: run
+	// upward, the rage's swollen segments drawn in front hid the head)
+	for (const s of [...segs].sort((a, b) => a.y - b.y)) segment(c, kind, m, s, ph, px);
 	const hb = Math.max(0, Math.sin(ph)) * 0.025;
 	head(c, kind, m, px, 0.94, hb + m.tell * 0.09 + m.heat * Math.abs(Math.sin(t * 14)) * 0.04);
-	for (const s of after) segment(c, kind, m, s, ph, px);
 }
 
 /** Its size against the stepper's (the owner: 1.1, then 1.15, then 0.95 twice). */

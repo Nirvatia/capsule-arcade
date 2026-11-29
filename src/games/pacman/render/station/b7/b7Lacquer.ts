@@ -7,9 +7,12 @@
 // ragged front (every wall by 98%), its lime only on that front, swelling with the heartbeat over
 // the light. Measured on the prototype: the walls' noise (L* minus its 7 px blur) 2.5 at 50%,
 // against 7.1 for the veins.
-// Cost: the mass lit at full is baked once (`full`) and copied into the standing canvas tile by
-// tile as the front reaches each wall tile (as the hive did: one drawImage per tile that changed);
-// a lamp failing re-lights the box it reaches.
+// The front (2026-11-29, the owner: cut at the tiles' edges it looked clumsy) is per pixel: each
+// lacquer pixel has its own arrival, from the lair's distance smoothed across the tiles and an
+// organic noise, so the coat spreads on a ragged, soft edge with the lime on it.
+// Cost: the mass lit at full is baked once (`full`); the pixels are sorted by arrival once, and
+// each frame only those the front crossed are written (a handful), then put back tile by tile; a
+// lamp failing re-lights the box it reaches.
 import type { createB7Scene } from './b7Scene';
 import { bakeLair, drawLairAt, heartbeat } from './b7Hive';
 import { chamfer, type LampField } from './b7Lamps';
@@ -25,7 +28,12 @@ const PLATE_INSET = 2.6;
 /** The front's lime and its width on the infection; a tile fades in over this much infection. */
 const SICK: readonly [number, number, number] = [176, 236, 112];
 const FRONT = 0.035;
-const FADE = 0.015;
+/** The edge's softness: the coat comes in over this much infection a pixel (three steps). */
+const EDGE = 0.004;
+/** A pixel's steps on the infection, after its arrival: the coat in (3), the lime out (3). */
+const STEPS = [-2 * EDGE, -EDGE, 0, FRONT / 3, (2 * FRONT) / 3, FRONT] as const;
+/** The arrival's sort: bins over 0..1. */
+const BINS = 4096;
 /** The highlight: the sheen's sharpness and strength, the lamp spot's strength. */
 const SPEC = [14, 0.45, 0.38] as const;
 
@@ -62,19 +70,6 @@ function norm3(x: number, y: number, z: number): [number, number, number] {
 	return [x / l, y / l, z / l];
 }
 
-interface WallTile {
-	/** Its rect in the mass canvas, px. */
-	x: number;
-	y: number;
-	w: number;
-	h: number;
-	/** When the front reaches it (0..1 of the infection), its noise included. */
-	arrival: number;
-	/** What is shown of it: the mass's and the front's alpha, quantised. */
-	shownA: number;
-	shownG: number;
-}
-
 export class B7Lacquer {
 	private readonly W: number;
 	private readonly H: number;
@@ -83,13 +78,26 @@ export class B7Lacquer {
 	/** The mass at full: its colour (no lamps) and alpha, its normals. */
 	private readonly rgba: Uint8ClampedArray;
 	private readonly norm: Float32Array;
-	/** The mass lit at full, and its lime; the standing canvases the tiles are copied into. */
+	/** The mass lit at full; the standing canvases the shown pixels are put into. */
 	private readonly fullImg: ImageData;
 	private readonly full: HTMLCanvasElement;
-	private readonly lime: HTMLCanvasElement;
 	private readonly mass: HTMLCanvasElement;
 	private readonly glow: HTMLCanvasElement;
-	private readonly tiles: WallTile[] = [];
+	/** The shown mass and lime, written a pixel at a time and put back by tile. */
+	private readonly massImg: ImageData;
+	private readonly glowImg: ImageData;
+	private readonly limeImg: ImageData;
+	/** Each pixel's arrival (Infinity off the lacquer), its step reached, the pixels by arrival. */
+	private readonly arrival: Float32Array;
+	private readonly step: Uint8Array;
+	private readonly order: Uint32Array;
+	/** How far each step's sweep has got through `order`. */
+	private readonly at = new Uint32Array(STEPS.length);
+	/** The put-back tiles: their size in px, the grid's width, the dirty ones. */
+	private readonly tz: number;
+	private readonly tw: number;
+	private readonly dirty = new Set<number>();
+	private shown = 0;
 	private readonly lair: HTMLCanvasElement;
 	private light: LampField | null = null;
 	private lightShown = -1;
@@ -135,29 +143,12 @@ export class B7Lacquer {
 				const y1 = Math.round(((y + 1) * TILE - (open(x, y + 1) ? PLATE_INSET : 0)) * Z);
 				for (let v = y0; v < y1; v++) for (let u = x0; u < x1; u++) inside[v * W + u] = 1;
 			}
-		// the wall tiles and when the front reaches each, a little noise so it is ragged
+		// every tile's distance (the floor's too), for a smooth field across them
+		const TD = new Float32Array(COLS * ROWS);
 		for (let y = 0; y < ROWS; y++)
 			for (let x = 0; x < COLS; x++) {
-				if (!wall(x, y)) continue;
-				const raw = dist(x, y);
-				const d = Number.isFinite(raw) ? raw : maxD;
-				const x0 = Math.floor(x * TILE * Z);
-				const y0 = Math.floor(y * TILE * Z);
-				this.tiles.push({
-					x: x0,
-					y: y0,
-					w: Math.ceil((x + 1) * TILE * Z) - x0,
-					h: Math.ceil((y + 1) * TILE * Z) - y0,
-					arrival: Math.max(
-						0,
-						Math.min(
-							0.98,
-							(d / Math.max(1, maxD)) * 0.9 + (vnoise(x * 0.77, y * 0.77) - 0.5) * 0.14 + 0.02
-						)
-					),
-					shownA: -1,
-					shownG: -1
-				});
+				const d = wall(x, y) ? dist(x, y) : scene.infectionDistance(x, y);
+				TD[y * COLS + x] = Number.isFinite(d) ? d : maxD;
 			}
 		const dIn = chamfer(inside, W, H, 1);
 		const dOut = chamfer(inside, W, H, 0);
@@ -201,10 +192,55 @@ export class B7Lacquer {
 				limeImg.data[i * 4 + 2] = SICK[2];
 				limeImg.data[i * 4 + 3] = a * 0.8;
 			}
+		// each lacquer pixel's arrival: the tiles' distances blended between their centres, a broad
+		// noise for lobes and a fine one for a lacy edge; then sorted by it (by bins)
+		this.arrival = new Float32Array(W * H).fill(Infinity);
+		const bins = new Uint32Array(BINS + 1);
+		const span = Math.max(1, maxD);
+		for (let v = 0; v < H; v++)
+			for (let u = 0; u < W; u++) {
+				const i = v * W + u;
+				if (!this.rgba[i * 4 + 3]) continue;
+				const sx = u / Z;
+				const sy = v / Z;
+				const fx = Math.max(0, Math.min(COLS - 1.001, sx / TILE - 0.5));
+				const fy = Math.max(0, Math.min(ROWS - 1.001, sy / TILE - 0.5));
+				const x0 = Math.floor(fx);
+				const y0 = Math.floor(fy);
+				const ax = fx - x0;
+				const ay = fy - y0;
+				const d =
+					(TD[y0 * COLS + x0] * (1 - ax) + TD[y0 * COLS + x0 + 1] * ax) * (1 - ay) +
+					(TD[(y0 + 1) * COLS + x0] * (1 - ax) + TD[(y0 + 1) * COLS + x0 + 1] * ax) * ay;
+				const a = Math.max(
+					0,
+					Math.min(
+						0.98,
+						(d / span) * 0.9 +
+							(vnoise(sx * 0.03, sy * 0.03) - 0.5) * 0.12 +
+							(vnoise(sx * 0.16, sy * 0.16) - 0.5) * 0.03 +
+							0.02
+					)
+				);
+				this.arrival[i] = a;
+				// binned by the stored (32-bit) value, as the fill below reads it
+				bins[Math.min(BINS - 1, Math.floor(this.arrival[i] * BINS)) + 1]++;
+			}
+		for (let b = 1; b <= BINS; b++) bins[b] += bins[b - 1];
+		this.order = new Uint32Array(bins[BINS]);
+		const fill = bins.slice(0, BINS);
+		for (let i = 0; i < W * H; i++) {
+			const a = this.arrival[i];
+			if (a !== Infinity) this.order[fill[Math.min(BINS - 1, Math.floor(a * BINS))]++] = i;
+		}
+		this.step = new Uint8Array(W * H);
+		this.massImg = new ImageData(W, H);
+		this.glowImg = new ImageData(W, H);
+		this.limeImg = limeImg;
+		this.tz = Math.ceil(TILE * Z);
+		this.tw = Math.ceil(W / this.tz);
 		this.fullImg = new ImageData(W, H);
 		this.full = canvas(W, H);
-		this.lime = canvas(W, H);
-		ctx2d(this.lime).putImageData(limeImg, 0, 0);
 		this.mass = canvas(W, H);
 		this.glow = canvas(W, H);
 		this.lair = bakeLair(scene);
@@ -262,50 +298,79 @@ export class B7Lacquer {
 		return { u0, v0, u1, v1 };
 	}
 
-	/** The infection: the tiles the front reached copied in (and their lime), the lamps' changes. */
+	/** Writes a pixel's shown mass and lime for its step. */
+	private paint(i: number): void {
+		const k = this.step[i];
+		const m = Math.min(k, 3) / 3;
+		const g = k <= 3 ? m : (STEPS.length - k) / 3;
+		const f = this.fullImg.data;
+		const o = this.massImg.data;
+		o[i * 4] = f[i * 4];
+		o[i * 4 + 1] = f[i * 4 + 1];
+		o[i * 4 + 2] = f[i * 4 + 2];
+		o[i * 4 + 3] = f[i * 4 + 3] * m;
+		const l = this.limeImg.data;
+		const q = this.glowImg.data;
+		q[i * 4] = l[i * 4];
+		q[i * 4 + 1] = l[i * 4 + 1];
+		q[i * 4 + 2] = l[i * 4 + 2];
+		q[i * 4 + 3] = l[i * 4 + 3] * g;
+		const u = i % this.W;
+		const v = (i - u) / this.W;
+		this.dirty.add(Math.floor(v / this.tz) * this.tw + Math.floor(u / this.tz));
+	}
+
+	/** The infection: the pixels the front crossed written in (and their lime), the lamps' changes. */
 	update(infection: number): void {
 		this.inf = infection;
 		const lv = this.light?.version ?? -1;
-		let redo: { u0: number; v0: number; u1: number; v1: number } | null = null;
 		if (lv !== this.lightShown) {
 			const box = this.lightShown < 0 ? null : (this.light?.dirty ?? null);
 			this.lightShown = lv;
-			redo = this.relight(box);
+			const r = this.relight(box);
+			// the shown pixels in the box take the new light
+			for (let v = r.v0; v < r.v1; v++)
+				for (let u = r.u0; u < r.u1; u++) {
+					const i = v * this.W + u;
+					if (this.step[i]) this.paint(i);
+				}
 		}
+		if (infection < this.shown) {
+			// back (the mock-up's buttons): start over
+			this.step.fill(0);
+			this.at.fill(0);
+			this.massImg.data.fill(0);
+			this.glowImg.data.fill(0);
+			for (let k = 0; k < this.tw * Math.ceil(this.H / this.tz); k++) this.dirty.add(k);
+		}
+		this.shown = infection;
+		const N = this.order.length;
+		for (let j = 0; j < STEPS.length; j++) {
+			let p = this.at[j];
+			while (p < N) {
+				const i = this.order[p];
+				if (this.arrival[i] + STEPS[j] > infection) break;
+				if (this.step[i] < j + 1) {
+					this.step[i] = j + 1;
+					this.paint(i);
+				}
+				p++;
+			}
+			this.at[j] = p;
+		}
+		if (!this.dirty.size) return;
 		const mg = ctx2d(this.mass);
 		const gg = ctx2d(this.glow);
-		for (const t of this.tiles) {
-			const a = Math.round(Math.max(0, Math.min(1, (infection - t.arrival) / FADE)) * 16) / 16;
-			const front =
-				a > 0 && infection < 0.985
-					? Math.round(Math.max(0, 1 - (infection - t.arrival) / FRONT) * 16) / 16
-					: 0;
-			const relit =
-				!!redo &&
-				a > 0 &&
-				t.x < redo.u1 &&
-				t.x + t.w > redo.u0 &&
-				t.y < redo.v1 &&
-				t.y + t.h > redo.v0;
-			if (a !== t.shownA || relit) {
-				t.shownA = a;
-				mg.clearRect(t.x, t.y, t.w, t.h);
-				if (a > 0) {
-					mg.globalAlpha = a;
-					mg.drawImage(this.full, t.x, t.y, t.w, t.h, t.x, t.y, t.w, t.h);
-					mg.globalAlpha = 1;
-				}
-			}
-			if (front !== t.shownG) {
-				t.shownG = front;
-				gg.clearRect(t.x, t.y, t.w, t.h);
-				if (front > 0) {
-					gg.globalAlpha = front;
-					gg.drawImage(this.lime, t.x, t.y, t.w, t.h, t.x, t.y, t.w, t.h);
-					gg.globalAlpha = 1;
-				}
-			}
+		for (const k of this.dirty) {
+			const u0 = (k % this.tw) * this.tz;
+			const v0 = Math.floor(k / this.tw) * this.tz;
+			const w = Math.min(this.tz, this.W - u0);
+			const h = Math.min(this.tz, this.H - v0);
+			if (w <= 0 || h <= 0) continue;
+			mg.putImageData(this.massImg, 0, 0, u0, v0, w, h);
+			gg.putImageData(this.glowImg, 0, 0, u0, v0, w, h);
 		}
+		this.dirty.clear();
 	}
 
 	/** In place of the hive's veins and flesh: the lacquer, then the lair (stage space, under the light). */

@@ -661,14 +661,12 @@ const KIT = (() => {
 			if (['LE', 'LT', 'BY', 'IY', 'PY', 'CE'].includes(tk))
 				lair = { x0: Math.min(lair.x0, x), y0: Math.min(lair.y0, y), x1: Math.max(lair.x1, x), y1: Math.max(lair.y1, y) };
 		}
-	// the containment's beacons on its wall's four corners, two on the hull halfway down
+	// the containment's beacons on its wall's four corners
 	const beacons: Array<[number, number]> = [
 		[lair.x0 - 1, lair.y0],
 		[lair.x1 + 1, lair.y0],
 		[lair.x0 - 1, lair.y1 + 1],
-		[lair.x1 + 1, lair.y1 + 1],
-		[1, Math.floor(H / 2)],
-		[W - 2, Math.floor(H / 2)]
+		[lair.x1 + 1, lair.y1 + 1]
 	].filter(([x, y]) => at(x, y) === 'WL') as Array<[number, number]>;
 	return { food, cells, ports, hatch, console: consoleAt, beacons };
 })();

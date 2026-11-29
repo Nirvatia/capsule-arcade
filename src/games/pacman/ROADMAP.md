@@ -430,8 +430,15 @@ centipede`, 1.14 × the stepper, 1-4 segments by the infection, 4 in the escape)
          quarantine beacons as real fixtures (the containment's corners, the hull; off, amber, red);
          a blast-door hatch and a floor console with their states; chevrons for the goal (in place of
          the corner brackets); open duct mouths with depth, shut by a striped shutter; the zone as
-         the hive's membranes. Await the owner; then the acts, the bulkheads and the relay (their
-         art with them).
+         the hive's membranes. The owner liked them all (2026-11-29) but: the beacons (turning,
+         beams) drove him mad: now still, four on the containment's corners, a slow breath (dim
+         amber, red in the alarm); the food was noise: now smaller and dimmer. Fixed in the game: the
+         lacquer's front is per pixel (it was cut at the tiles' edges; an organic edge with the lime
+         on it now; only the pixels it crosses are written); the centipede's head is always over its
+         segments (the rage's swollen ones hid it running upward). Open: the walls in the alarm
+         (measured: the floor falls from L* 22-28 to 11 while the walls stay at 2-5, so their
+         difference halves, 17-19 to 8.5).
+         Then the props into the game, the acts, the bulkheads and the relay (their art with them).
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
          the station's HUD; both heroes' station look (a prototype first); the hatch, the doors
          and the route's art; the caught transition and the world turn; sound; a performance
