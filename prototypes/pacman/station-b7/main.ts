@@ -24,13 +24,17 @@ import { GAME_FEEL } from '../../../src/games/pacman/render/actors/HeroView';
 import { drawHeroGlow } from '../../../src/games/pacman/render/station/pretender';
 import type { PretenderState } from '../../../src/games/pacman/render/station/pretender';
 type CandState = PretenderState;
+import * as kit from './kit';
 
 
 const view = document.getElementById('view') as HTMLCanvasElement;
 const ctx = view.getContext('2d') as CanvasRenderingContext2D;
 const bar = document.getElementById('bar') as HTMLDivElement;
 const D = Math.min(window.devicePixelRatio || 1, 2);
-const world = new B7World(GRID_STATION);
+const mainWorld = new B7World(GRID_STATION);
+/** «Арт → Новый»: the same scene without its props, the candidates (`kit.ts`) drawn in their place. */
+let bareWorld: B7World | null = null;
+let world = mainWorld;
 const heroView = new CinnabarHero();
 heroView.setFeel(GAME_FEEL);
 // the game's heroes today, the orange and the watermelon, walking the same run toward each other
@@ -38,7 +42,7 @@ const orange = new OrangeHero();
 const melon = new MelonHero();
 orange.setFeel(GAME_FEEL);
 melon.setFeel(GAME_FEEL);
-world.setQuality('medium');
+mainWorld.setQuality('medium');
 
 // The v4 look (the lamps' light, the walls' lacquer, the smaller food, the soft escape) and the
 // centipedes are the game's own since 2026-11-29; the stepper stays on «Мимики → Шагатель» (kept
@@ -64,7 +68,9 @@ const st = {
 	rage: 'off' as Pick,
 	lure: 'off' as Lure,
 	big: false,
-	hero: 'fruit' as 'fruit' | 'red'
+	hero: 'fruit' as 'fruit' | 'red',
+	art: 'now' as 'now' | 'new' | 'sheet',
+	goal: 'console' as 'console' | 'hatch'
 };
 
 const NOTES: Record<string, string> = {
@@ -92,6 +98,36 @@ interface Group {
 	after?: (v: string | number | boolean) => void;
 }
 const GROUPS: Group[] = [
+	{
+		label: 'Арт',
+		key: 'art',
+		items: [
+			['Сейчас', 'now'],
+			['Новый', 'new'],
+			['Лист', 'sheet']
+		],
+		after: (v) => {
+			if (v === 'now') world = mainWorld;
+			else {
+				if (!bareWorld) {
+					bareWorld = new B7World(GRID_STATION, { props: false });
+					bareWorld.setQuality('medium');
+				}
+				world = bareWorld;
+			}
+		}
+	},
+	{
+		label: 'Цель',
+		key: 'goal',
+		items: [
+			['Пульт', 'console'],
+			['Люк', 'hatch']
+		],
+		after: () => {
+			st.alarm = true;
+		}
+	},
 	{
 		label: 'Круг',
 		key: 'ring',
@@ -598,6 +634,167 @@ function panel(c: CanvasRenderingContext2D, vw: number, t: number): void {
 	c.restore();
 }
 
+// ------------------------------------------------------------------ the candidates (kit.ts)
+
+/** Where the props stand, read from the maze. */
+const KIT = (() => {
+	const at = (x: number, y: number) => grid[y]?.[x] ?? 'ES';
+	const sideOf = (x: number, y: number): kit.Side | null =>
+		y === 1 ? 'top' : y === H - 2 ? 'bottom' : x === 1 ? 'left' : x === W - 2 ? 'right' : null;
+	const food: Array<[number, number]> = [];
+	const cells: Array<[number, number]> = [];
+	const ports: Array<{ x: number; y: number; side: kit.Side; letter: string; shaft: boolean }> = [];
+	let hatch = { x: 0, y: 0, side: 'top' as kit.Side };
+	let consoleAt = { x: 0, y: 0 };
+	let lair = { x0: W, y0: H, x1: 0, y1: 0 };
+	for (let y = 0; y < H; y++)
+		for (let x = 0; x < W; x++) {
+			const tk = at(x, y);
+			if (tk === 'DT') food.push([x, y]);
+			else if (tk === 'EU') cells.push([x, y]);
+			else if (tk === 'EX') hatch = { x, y, side: sideOf(x, y) ?? 'top' };
+			else if (tk === 'CN') consoleAt = { x, y };
+			else if (/^0[A-Z]$/.test(tk)) {
+				const side = sideOf(x, y);
+				if (side) ports.push({ x, y, side, letter: tk[1], shaft: side === 'top' || side === 'bottom' });
+			}
+			if (['LE', 'LT', 'BY', 'IY', 'PY', 'CE'].includes(tk))
+				lair = { x0: Math.min(lair.x0, x), y0: Math.min(lair.y0, y), x1: Math.max(lair.x1, x), y1: Math.max(lair.y1, y) };
+		}
+	// the containment's beacons on its wall's four corners, two on the hull halfway down
+	const beacons: Array<[number, number]> = [
+		[lair.x0 - 1, lair.y0],
+		[lair.x1 + 1, lair.y0],
+		[lair.x0 - 1, lair.y1 + 1],
+		[lair.x1 + 1, lair.y1 + 1],
+		[1, Math.floor(H / 2)],
+		[W - 2, Math.floor(H / 2)]
+	].filter(([x, y]) => at(x, y) === 'WL') as Array<[number, number]>;
+	return { food, cells, ports, hatch, console: consoleAt, beacons };
+})();
+
+function drawKit(c: CanvasRenderingContext2D, L: { tileSize: number; offsetX: number; offsetY: number }, t: number, pass: kit.Pass): void {
+	const S = L.tileSize;
+	const cx = (x: number) => L.offsetX + (x + 0.5) * S;
+	const cy = (y: number) => L.offsetY + (y + 0.5) * S;
+	const mode: kit.BeaconMode = st.alarm ? 'red' : st.inf >= 0.35 ? 'amber' : 'off';
+	const hatchState: kit.HatchState = st.alarm ? (st.goal === 'hatch' ? 'open' : 'armed') : 'shut';
+	const consoleState: kit.ConsoleState = st.alarm ? (st.goal === 'console' ? 'armed' : 'done') : 'idle';
+	if (pass === 'glow') c.save();
+	for (const p of KIT.ports) kit.drawPort(c, cx(p.x), cy(p.y), S, t, p.side, p.letter, st.alarm && p.shaft, pass);
+	kit.drawHatch(c, cx(KIT.hatch.x), cy(KIT.hatch.y), S, t, KIT.hatch.side, hatchState, pass);
+	kit.drawConsole(c, cx(KIT.console.x), cy(KIT.console.y), S, t, consoleState, pass);
+	KIT.beacons.forEach(([x, y], i) => kit.drawBeacon(c, cx(x), cy(y), S, t, mode, pass, i * 1.7));
+	for (const [x, y] of KIT.food) kit.drawFood(c, cx(x), cy(y), S, t, pass);
+	KIT.cells.forEach(([x, y], i) => kit.drawCell(c, cx(x), cy(y), S, t, pass, i * 2.3));
+	if (pass === 'glow') {
+		c.restore();
+		if (st.alarm) {
+			const g = st.goal === 'hatch' ? KIT.hatch : KIT.console;
+			kit.drawGoal(c, cx(g.x), cy(g.y), S, t, st.goal === 'hatch' ? 'ЛЮК' : 'ПУЛЬТ', g.y < 3);
+		}
+	}
+}
+
+/** «Арт → Лист»: every candidate large, in its states, on the routine's light floor and on the
+ *  hive's floor. */
+function kitSheet(c: CanvasRenderingContext2D, vw: number, vh: number, t: number): void {
+	const top = Math.ceil(bar.getBoundingClientRect().bottom) + 8;
+	c.fillStyle = 'rgba(8, 11, 12, 0.96)';
+	c.fillRect(0, top, vw, vh - top);
+	const S = Math.min(64, (vw - 40) / 15);
+	const cellW = S * 2.4;
+	const cellH = S * 2.5;
+	const floors = ['#8e9a97', '#4b5236'];
+	type Item = [string, (x: number, y: number, pass: kit.Pass) => void, number?];
+	const items: Item[] = [
+		['Еда', (x, y, p) => kit.drawFood(c, x, y, S, t, p)],
+		['Энерджайзер', (x, y, p) => kit.drawCell(c, x, y, S, t, p)],
+		['Люк: закрыт', (x, y, p) => kit.drawHatch(c, x, y, S, t, 'top', 'shut', p), -0.5],
+		['Люк: заряжен', (x, y, p) => kit.drawHatch(c, x, y, S, t, 'top', 'armed', p), -0.5],
+		['Люк: открыт', (x, y, p) => kit.drawHatch(c, x, y, S, t, 'top', 'open', p), -0.5],
+		['Пульт: ждёт', (x, y, p) => kit.drawConsole(c, x, y, S, t, 'idle', p)],
+		['Пульт: жми', (x, y, p) => kit.drawConsole(c, x, y, S, t, 'armed', p)],
+		['Пульт: готово', (x, y, p) => kit.drawConsole(c, x, y, S, t, 'done', p)],
+		['Шахта открыта', (x, y, p) => kit.drawPort(c, x, y, S, t, 'top', 'B', false, p), -0.5],
+		['Шахта закрыта', (x, y, p) => kit.drawPort(c, x, y, S, t, 'top', 'B', true, p), -0.5],
+		['Туннель сбоку', (x, y, p) => kit.drawPort(c, x, y, S, t, 'left', 'A', false, p)],
+		['Мигалка: будни', (x, y, p) => kit.drawBeacon(c, x, y, S, t, 'off', p)],
+		['Мигалка: заражение', (x, y, p) => kit.drawBeacon(c, x, y, S, t, 'amber', p)],
+		['Мигалка: тревога', (x, y, p) => kit.drawBeacon(c, x, y, S, t, 'red', p)]
+	];
+	const perRow = Math.max(1, Math.floor((vw - 20) / cellW));
+	c.font = '12px system-ui, sans-serif';
+	c.textAlign = 'center';
+	items.forEach(([name, draw, dy], i) => {
+		for (let f = 0; f < 2; f++) {
+			const k = i * 2 + f;
+			const col = k % perRow;
+			const row = Math.floor(k / perRow);
+			const x0 = 10 + col * cellW;
+			const y0 = top + 10 + row * cellH;
+			c.save();
+			c.beginPath();
+			c.rect(x0 + 3, y0 + 3, cellW - 6, cellH - 22);
+			c.clip();
+			c.fillStyle = floors[f];
+			c.fillRect(x0, y0, cellW, cellH);
+			const x = x0 + cellW / 2;
+			const y = y0 + (cellH - 18) / 2 + (dy ?? 0) * S * 0.6;
+			draw(x, y, 'body');
+			draw(x, y, 'glow');
+			c.restore();
+			c.fillStyle = '#c9d4d0';
+			c.fillText(name + (f ? ' · улей' : ''), x0 + cellW / 2, y0 + cellH - 6);
+		}
+	});
+	// the zone's membrane on a door, in its states (a corridor across the cell, the door mid-way)
+	const zs: Array<[string, kit.ZoneLook, boolean, boolean]> = [
+		['Зона: растёт', { guide: 1, charge: 0.55, lit: 0, pressed: null, press: 0 }, false, false],
+		['Зона: закрыта', { guide: 0, charge: 1, lit: 1, pressed: null, press: 0 }, false, false],
+		['Зона: тонкая', { guide: 0, charge: 1, lit: 1, pressed: null, press: 0 }, true, false],
+		['Зона: давит', { guide: 0, charge: 1, lit: 1, pressed: { x: 1, y: 2, dx: 0, dy: 1, weak: true }, press: 0.9 }, true, false],
+		['Зона: разрыв', { guide: 0, charge: 1, lit: 1, pressed: null, press: 0 }, true, true]
+	];
+	const zRow = Math.ceil((items.length * 2) / perRow);
+	zs.forEach(([name, look, weak, broken], i) => {
+		const x0 = 10 + i * cellW;
+		const y0 = top + 10 + zRow * cellH;
+		const L = { tileSize: S * 0.9, offsetX: x0 + cellW / 2 - S * 0.9 * 1.5, offsetY: y0 + 4 - S * 0.9 * 0.2 };
+		c.save();
+		c.beginPath();
+		c.rect(x0 + 3, y0 + 3, cellW - 6, cellH - 22);
+		c.clip();
+		c.fillStyle = '#20262a';
+		c.fillRect(x0, y0, cellW, cellH);
+		c.fillStyle = floors[1];
+		c.fillRect(L.offsetX + L.tileSize, y0, L.tileSize, cellH);
+		const r = {
+			zone: new Set([1 * 3 + 1, 0 * 3 + 1]),
+			width: 3,
+			edges: [[1, 1, 0, 1]] as Array<[number, number, number, number]>,
+			posts: [],
+			seals: [{ x: 1, y: 2, dx: 0, dy: 1, weak }],
+			lit: look.lit > 0,
+			push: 0,
+			broken
+		};
+		kit.drawHiveZone(c, L, r, look, t);
+		c.restore();
+		c.fillStyle = '#c9d4d0';
+		c.fillText(name, x0 + cellW / 2, y0 + cellH - 6);
+	});
+	// the goal, on its own
+	const gk = items.length * 2;
+	const gx = 10 + (gk % perRow) * cellW + cellW;
+	const gy = top + 10 + Math.floor(gk / perRow) * cellH;
+	c.fillStyle = floors[0];
+	c.fillRect(gx - cellW + 3, gy + 3, cellW * 2 - 6, cellH * 1.6);
+	kit.drawConsole(c, gx, gy + cellH * 1.1, S, t, 'armed', 'body');
+	kit.drawConsole(c, gx, gy + cellH * 1.1, S, t, 'armed', 'glow');
+	kit.drawGoal(c, gx, gy + cellH * 1.1, S, t, 'ПУЛЬТ', false);
+}
+
 let last = 0;
 function frame(now: number): void {
 	const t = now / 1000;
@@ -636,16 +833,19 @@ function frame(now: number): void {
 	sc.setExtraLights(lights);
 	world.drawScene(ctx, t, dt, st.inf, true);
 	const hero = heroAt(t);
+	if (st.art !== 'now') drawKit(ctx, world.layout, t, 'body');
 	world.drawLight(ctx, t, st.inf, st.alarm ? 'alert' : 'quarantine', true);
 	const L = world.layout;
 	const S = L.tileSize;
+	if (st.art !== 'now') drawKit(ctx, L, t, 'glow');
 	const ph = ringPhase(t);
 	if (ph) {
 		ring.lit = ph.lit;
 		ring.broken = !!ph.broken;
 		const thin = ring.seals.find((x) => x.weak) ?? null;
 		const ringLook = { guide: ph.guide, charge: ph.charge, lit: ph.lit ? 1 : 0, pressed: ph.press ? thin : null, press: ph.press ?? 0 };
-		drawRing(ctx, L, ring, ringLook, t);
+		if (st.art === 'now') drawRing(ctx, L, ring, ringLook, t);
+		else kit.drawHiveZone(ctx, L, ring, ringLook, t);
 		for (const p of ring.posts) {
 			const g = new RailGait();
 			drawPretender(ctx, L.offsetX + (p.x + 0.5) * S, L.offsetY + (p.y + 0.5) * S, S, p.kind, ph.lit ? 'hunt' : 'tell', look(g, 0, 1, t));
@@ -687,7 +887,8 @@ function frame(now: number): void {
 	if (st.lure !== 'off') drawLureFlare(ctx, L.offsetX + (lx + 0.5) * S, L.offsetY + (ly + 0.5) * S, S, t, 1);
 	world.drawGrain(ctx, t);
 	ctx.setTransform(Dv, 0, 0, Dv, 0, 0);
-	panel(ctx, vw, t);
+	if (st.art === 'sheet') kitSheet(ctx, vw, vh, t);
+	else panel(ctx, vw, t);
 	requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

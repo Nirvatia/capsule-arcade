@@ -61,9 +61,10 @@ export class B7World {
 	private lightMap: HTMLCanvasElement | null = null;
 	private bloom: HTMLCanvasElement | null = null;
 
-	constructor(grid: GridMatrix) {
+	/** `props: false`: without the scene's station props (a page drawing candidates in their place). */
+	constructor(grid: GridMatrix, opts: { readonly props?: boolean } = {}) {
 		// the lair's doors are the hive's (torn apart), not the scene's
-		this.scene = createB7Scene(grid, { lairDoors: false });
+		this.scene = createB7Scene(grid, { lairDoors: false, props: opts.props });
 		this.base = this.scene.bakeBaseScene();
 		this.grain = this.scene.buildGrainTile();
 		// the light and the walls' lacquer, baked once with the level

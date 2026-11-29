@@ -416,14 +416,22 @@ centipede`, 1.14 × the stepper, 1-4 segments by the infection, 4 in the escape)
          the owner's play; a real weak GPU; whether the tile-by-tile front (it was per pixel in the
          prototype) reads ragged enough; the old `B7Hive` bake code (veins, flesh, pulse) is unused
          now, delete when he is sure.
-         **The maze, a candidate** (2026-11-29, `config/mazes/grid_station_v4`, validated; on the
-         page «Карта → Кандидат v4»; awaits the owner). The first one broke the owner's maze rules
-         (asymmetric, thick blocks, dead ends); the rules are now written down (`DESIGN.md` §4, "The
-         maze rules") and the candidate redrawn by them: mirrored, thin walls, no dead ends, 259
-         food, the hatch and the console on the axis, the vents straight down in a mirrored pair of
-         pairs (0C column 6, 0D column 18). The owner wants buttons on the prototype pages, no URL
-         flags (`prototypes/pacman/AGENTS.md`). Not wired into the game yet: the mechanics (acts,
-         bulkheads, the relay, the squad by act) wait on the maze.
+         **The maze is the owner's** (2026-11-29, drawn in the owner's maze maker,
+         `prototypes/pacman/maze-maker`; my two candidates broke the rules and are gone; the old maze
+         stays only as the squad's brain-test fixture, `logic/station/stationTestMaze`). Decided with
+         the owner: act I shuts the **top deck** (rows 1-6) behind 4 bulkheads in row 6 (cols 2, 8,
+         16, 22, at the row-7 junctions: no pockets; 78% open, no "Bomberman island"); the relay where
+         I choose (the top deck's right end, far from the hatch); the **vent shafts are shut from the
+         alarm on**, to all and visibly (done: `StationGrid.isShutShaft`, the breakouts leave their
+         mouths out, `stationLayout.shafts/rushDoors`); the lacquer covers the hull too (done: the
+         hull's walls had no distance, which also let the front take every wall at once).
+         **New art, candidates** on `station-b7` («Арт → Новый / Лист», `station-b7/kit.ts`; the
+         scene's `props: false` leaves its own out): gold food and power cells in a dark socket;
+         quarantine beacons as real fixtures (the containment's corners, the hull; off, amber, red);
+         a blast-door hatch and a floor console with their states; chevrons for the goal (in place of
+         the corner brackets); open duct mouths with depth, shut by a striped shutter; the zone as
+         the hive's membranes. Await the owner; then the acts, the bulkheads and the relay (their
+         art with them).
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
          the station's HUD; both heroes' station look (a prototype first); the hatch, the doors
          and the route's art; the caught transition and the world turn; sound; a performance

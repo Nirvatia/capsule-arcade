@@ -10,8 +10,15 @@ import { heartbeat } from './b7Hive';
  *  (the infestation C draws its own torn doors). */
 export function createB7Scene(
 	rows: readonly (readonly string[])[],
-	opts: { readonly lairDoors?: boolean } = {}
+	opts: {
+		readonly lairDoors?: boolean;
+		/** False: the scene leaves out its station props (the food, the power cells, the vents' and
+		 *  the hatch's grilles, the escape's hatch and console, the red beacons), for a page that
+		 *  draws candidates of its own in their place. */
+		readonly props?: boolean;
+	} = {}
 ) {
+	const PROPS = opts.props !== false;
 	// =========================================================================
 	// 1. EXACT 25x27 GRID_STATION LAYOUT (PURE VISUALS — ZERO GAMEPLAY LOGIC)
 	// =========================================================================
@@ -1677,6 +1684,7 @@ export function createB7Scene(
 	// 11. RECESSED AIRLOCK VENTS (0A, 0B, 0C) & SUNKEN CENTRAL LAIR PIT
 	// =========================================================================
 	function paintAirlockVents(g: CanvasRenderingContext2D, rand: () => number) {
+		if (!PROPS) return;
 		for (let y = 0; y < ROWS; y++) {
 			for (let x = 0; x < COLS; x++) {
 				if (!isPort(x, y)) continue;
@@ -3104,6 +3112,7 @@ export function createB7Scene(
 
 	// --- STANDALONE ESCAPE PROPS (NO GREEN FLOOR CABLE!) ---
 	function drawEscapeProps(g: CanvasRenderingContext2D, time: number, phase: number) {
+		if (!PROPS) return;
 		// 1. Round Mechanical Extraction Hatch at (6, 1)
 		{
 			const cx = tcx(HATCH_TILE.x);
@@ -3281,6 +3290,7 @@ export function createB7Scene(
 		sporeScale = k;
 	};
 	function drawBioSpores(g: CanvasRenderingContext2D, time: number, showProps: boolean) {
+		if (!PROPS) return;
 		// Gentle synchronized breathing (±4%, slow ~2.0 rad/s)
 		const breath = 1 + 0.04 * Math.sin(time * 2.0);
 		const w = 24 * breath * sporeScale;
@@ -3317,6 +3327,7 @@ export function createB7Scene(
 	};
 
 	function drawLabPowerCellsEU(g: CanvasRenderingContext2D, time: number) {
+		if (!PROPS) return;
 		const R = 11.0; // ~22px diameter (~64% of 34px tile)
 		const octPath = (cx: number, cy: number, rad: number) => {
 			g.beginPath();
@@ -3825,7 +3836,7 @@ export function createB7Scene(
 							? 0.38
 							: 0.86;
 
-		for (const b of RED_BEACONS) {
+		for (const b of PROPS ? RED_BEACONS : []) {
 			const bx = toX(b.x);
 			const by = toY(b.y);
 			const pulse = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(time * b.speed * 1.35 + b.ph));
