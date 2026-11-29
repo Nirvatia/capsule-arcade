@@ -95,20 +95,57 @@ describe('the station level', () => {
 
 	it('reads its console, exit and breakout doors from the matrix; none come out by the exit', () => {
 		const layout = stationLayout(GRID_STATION);
-		expect(layout.console).toEqual({ x: 12, y: 24 });
-		expect(layout.hatch).toEqual({ x: 6, y: 1 });
+		expect(layout.console).toEqual({ x: 12, y: 22 });
+		expect(layout.hatch).toEqual({ x: 4, y: 1 });
 		// the containment's door first, then the vents' and the side tunnels' mouths
 		expect(layout.doors[0]).toEqual({ x: 12, y: 10 });
 		expect(layout.doors).toEqual(
 			expect.arrayContaining([
-				{ x: 18, y: 2 },
-				{ x: 6, y: 24 },
-				{ x: 2, y: 13 },
-				{ x: 22, y: 13 }
+				{ x: 8, y: 2 },
+				{ x: 16, y: 24 },
+				{ x: 2, y: 11 },
+				{ x: 22, y: 18 }
 			])
 		);
 		for (const d of layout.doors)
 			expect(Math.abs(d.x - layout.hatch.x) + Math.abs(d.y - layout.hatch.y)).toBeGreaterThan(1);
+		// the shafts run top to bottom; the escape's breakouts leave their mouths out
+		expect(layout.shafts).toEqual(
+			expect.arrayContaining([
+				{ x: 8, y: 1 },
+				{ x: 16, y: 1 },
+				{ x: 8, y: 25 },
+				{ x: 16, y: 25 }
+			])
+		);
+		expect(layout.rushDoors).toEqual([
+			{ x: 12, y: 10 },
+			{ x: 2, y: 11 },
+			{ x: 22, y: 11 },
+			{ x: 2, y: 18 },
+			{ x: 22, y: 18 }
+		]);
+	});
+
+	it('shuts the vent shafts from the alarm on, to the hero and the squad alike', () => {
+		const s = level();
+		const { progress, season, grid } = s.session;
+		const shaft = s.run.layout.shafts[0];
+		expect(grid.isPlayerWalkable(shaft.x, shaft.y)).toBe(true);
+		expect(grid.teleportDestination(shaft.x, shaft.y)).toBeDefined();
+		const rows = season.grid;
+		for (let y = 0; y < rows.length; y += 1)
+			for (let x = 0; x < rows[y].length; x += 1) if (rows[y][x] === 'DT') progress.collectAt(x, y);
+		s.run.update(1 / 60, false);
+		expect(s.run.escape.state).toBe('armed');
+		for (const p of s.run.layout.shafts) {
+			expect(grid.isPlayerWalkable(p.x, p.y)).toBe(false);
+			expect(grid.isGhostWalkable(p.x, p.y, false)).toBe(false);
+			expect(grid.isTeleport(p.x, p.y)).toBe(false);
+			expect(grid.teleportDestination(p.x, p.y)).toBeUndefined();
+		}
+		// the side tunnels stay open
+		expect(grid.teleportDestination(1, 11)).toEqual({ x: 23, y: 11 });
 	});
 
 	it('keeps the exit shut until the escape, then opens it to the hero alone; the cells go out', () => {

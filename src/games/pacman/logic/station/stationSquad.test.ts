@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRID_STATION } from '../../config/mazes';
+import { GRID_STATION_1125 as GRID_STATION } from './stationTestMaze';
 import type { PacmanEventMap } from '../../core/Events';
 import { EventBus } from '../../engine/EventBus';
 import { GhostService } from '../actors/GhostService';

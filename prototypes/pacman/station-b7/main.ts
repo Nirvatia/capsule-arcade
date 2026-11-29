@@ -3,18 +3,7 @@
 // quarantine ring, its lure (the cyan flare) and its squad, the centipedes, running the maze; the
 // game's heroes (the orange and the watermelon) walk a corridor. Everything is switched by
 // the buttons on top; a panel shows the squad large.
-import { GRID_STATION as GRID_NOW } from '../../../src/games/pacman/config/mazes';
-import { GRID_STATION_V4 } from '../../../src/games/pacman/config/mazes/grid_station_v4';
-// «Карта»: the v4 maze candidate in place of the game's (a button: remembered, then the page reloads)
-const MAP_KEY = 'station-b7.map';
-const mapPick = (() => {
-	try {
-		return sessionStorage.getItem(MAP_KEY) === 'v4' ? 'v4' : 'now';
-	} catch {
-		return 'now';
-	}
-})();
-const GRID_STATION = mapPick === 'v4' ? GRID_STATION_V4 : GRID_NOW;
+import { GRID_STATION } from '../../../src/games/pacman/config/mazes';
 import type { GhostKind } from '../../../src/games/pacman/logic/actors/GhostModel';
 import type { QuarantineRing } from '../../../src/games/pacman/logic/station/StationSquad';
 import { B7World } from '../../../src/games/pacman/render/station/b7/B7World';
@@ -75,8 +64,7 @@ const st = {
 	rage: 'off' as Pick,
 	lure: 'off' as Lure,
 	big: false,
-	hero: 'fruit' as 'fruit' | 'red',
-	map: mapPick as string
+	hero: 'fruit' as 'fruit' | 'red'
 };
 
 const NOTES: Record<string, string> = {
@@ -139,22 +127,6 @@ const GROUPS: Group[] = [
 		]
 	},
 
-	{
-		label: 'Карта',
-		key: 'map',
-		items: [
-			['Как в игре', 'now'],
-			['Кандидат v4', 'v4']
-		],
-		after: (v) => {
-			try {
-				sessionStorage.setItem(MAP_KEY, String(v));
-			} catch {
-				// no storage: stays as it is
-			}
-			location.reload();
-		}
-	},
 	{
 		label: 'Мимики',
 		key: 'mimic',

@@ -15,7 +15,7 @@ import type { GhostModel } from '../actors/GhostModel';
 import type { PlayerService } from '../actors/PlayerService';
 import type { LevelProgress } from '../level/LevelProgress';
 import type { ScoreModel } from '../level/ScoreModel';
-import type { GridMatrix } from '../../config/gridConfig';
+import { isTeleportToken, type GridMatrix } from '../../config/gridConfig';
 import { SQUAD_TUNE, StationSquad } from './StationSquad';
 import { StationEscape } from './StationEscape';
 import { EscapeRush } from './EscapeRush';
@@ -57,15 +57,30 @@ export class StationGrid extends GridService {
 	escape: StationEscape | null = null;
 	squad: StationSquad | null = null;
 	hatch: GridPoint | null = null;
+	/** The vent shafts' ends (the portals in the hull's top and bottom wall). */
+	shafts: readonly GridPoint[] = [];
 	private isOpenHatch(x: number, y: number): boolean {
 		return this.escape?.state === 'running' && this.hatch?.x === x && this.hatch?.y === y;
 	}
+	/** From the alarm on (the console lit, then the run) the shafts are shut to all: a wall. */
+	isShutShaft(x: number, y: number): boolean {
+		const s = this.escape?.state;
+		return (s === 'armed' || s === 'running') && this.shafts.some((p) => p.x === x && p.y === y);
+	}
 	isPlayerWalkable(x: number, y: number): boolean {
 		if (this.isOpenHatch(x, y)) return true;
+		if (this.isShutShaft(x, y)) return false;
 		return super.isPlayerWalkable(x, y) && !this.escape?.blocks(x, y) && !this.squad?.blocks(x, y);
+	}
+	isTeleport(x: number, y: number): boolean {
+		return !this.isShutShaft(x, y) && super.isTeleport(x, y);
+	}
+	teleportDestination(x: number, y: number): GridPoint | undefined {
+		return this.isShutShaft(x, y) ? undefined : super.teleportDestination(x, y);
 	}
 	isGhostWalkable(x: number, y: number, allowLair: boolean): boolean {
 		return (
+			!this.isShutShaft(x, y) &&
 			super.isGhostWalkable(x, y, allowLair) &&
 			!this.escape?.blocks(x, y) &&
 			(allowLair || !this.escape?.laneBlocks(x, y))
@@ -136,7 +151,7 @@ export class StationRun {
 				eaten: (x, y) => isFood(x, y) && progress.isCollected(x, y),
 				food: (x, y) => isFood(x, y) && !progress.isCollected(x, y),
 				cell: (x, y) => rows[y]?.[x] === 'EU',
-				vent: (x, y) => /^0[ABC]$/.test(rows[y]?.[x] ?? ''),
+				vent: (x, y) => isTeleportToken(rows[y]?.[x] ?? ''),
 				tile: (x, y) => rows[y]?.[x] ?? 'ES',
 				width: rows[0].length,
 				height: rows.length
@@ -157,6 +172,7 @@ export class StationRun {
 		grid.escape = this.escape;
 		grid.squad = this.squad;
 		grid.hatch = hatch;
+		grid.shafts = this.layout.shafts;
 		ghosts.setSquadGuide(this.squad);
 		this.total = progress.remainingDots;
 	}
@@ -394,7 +410,7 @@ export class StationRun {
 			lane: (x, y) => this.blocked(x, y),
 			soft: (x, y) => this.keepOff(x, y)
 		});
-		this.rush.start(1 + Math.floor(this.random() * 4), this.layout.doors);
+		this.rush.start(1 + Math.floor(this.random() * 4), this.layout.rushDoors);
 	}
 
 	/**

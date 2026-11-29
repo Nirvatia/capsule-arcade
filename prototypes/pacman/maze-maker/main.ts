@@ -12,7 +12,6 @@
 //   `node prototypes/pacman/build.mjs maze-maker`, open the file.
 import { GRID_01, GRID_02, GRID_03, GRID_04, GRID_STATION } from '../../../src/games/pacman/config/mazes';
 import { GRID_DOOM } from '../../../src/games/pacman/config/mazes/grid_doom';
-import { GRID_STATION_V4 } from '../../../src/games/pacman/config/mazes/grid_station_v4';
 import type { GridMatrix } from '../../../src/games/pacman/config/gridConfig';
 import type { GhostKind } from '../../../src/games/pacman/logic/actors/GhostModel';
 import { GAME_FEEL } from '../../../src/games/pacman/render/actors/HeroView';
@@ -87,8 +86,7 @@ const PRESETS: Array<{ name: string; id: string; rows: GridMatrix }> = [
 	{ name: 'GRID_03 (сезон)', id: 'classic03', rows: GRID_03 },
 	{ name: 'GRID_04 (сезон)', id: 'classic04', rows: GRID_04 },
 	{ name: 'GRID_DOOM (ад)', id: 'grid_doom', rows: GRID_DOOM },
-	{ name: 'GRID_STATION (станция)', id: 'grid_station', rows: GRID_STATION },
-	{ name: 'GRID_STATION_V4 (кандидат)', id: 'grid_station_v4', rows: GRID_STATION_V4 }
+	{ name: 'GRID_STATION (станция)', id: 'grid_station', rows: GRID_STATION }
 ];
 
 let grid: Grid = copy(PRESETS[0].rows);

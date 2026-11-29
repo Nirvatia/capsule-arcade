@@ -110,11 +110,25 @@ export class B7Lacquer {
 		const wall = (x: number, y: number) => at(x, y) === 'WL';
 		const open = (x: number, y: number) => !['WL', 'ES'].includes(at(x, y));
 		const inside = new Uint8Array(W * H);
+		// how far each wall lies from the lair; the hull's own walls (the scene's distance leaves the
+		// perimeter out) take their inner neighbour's and a step, so the lacquer reaches them last
+		const dist = (x: number, y: number): number => {
+			const d = scene.infectionDistance(x, y);
+			if (Number.isFinite(d)) return d;
+			let best = Infinity;
+			for (let j = -1; j <= 1; j++)
+				for (let i = -1; i <= 1; i++) {
+					const n = scene.infectionDistance(x + i, y + j);
+					if (Number.isFinite(n)) best = Math.min(best, n + 1.2);
+				}
+			return best;
+		};
 		let maxD = 0;
 		for (let y = 0; y < ROWS; y++)
 			for (let x = 0; x < COLS; x++) {
 				if (!wall(x, y)) continue;
-				maxD = Math.max(maxD, scene.infectionDistance(x, y));
+				const d = dist(x, y);
+				if (Number.isFinite(d)) maxD = Math.max(maxD, d);
 				const x0 = Math.round((x * TILE + (open(x - 1, y) ? PLATE_INSET : 0)) * Z);
 				const x1 = Math.round(((x + 1) * TILE - (open(x + 1, y) ? PLATE_INSET : 0)) * Z);
 				const y0 = Math.round((y * TILE + (open(x, y - 1) ? PLATE_INSET : 0)) * Z);
@@ -125,7 +139,8 @@ export class B7Lacquer {
 		for (let y = 0; y < ROWS; y++)
 			for (let x = 0; x < COLS; x++) {
 				if (!wall(x, y)) continue;
-				const d = scene.infectionDistance(x, y);
+				const raw = dist(x, y);
+				const d = Number.isFinite(raw) ? raw : maxD;
 				const x0 = Math.floor(x * TILE * Z);
 				const y0 = Math.floor(y * TILE * Z);
 				this.tiles.push({

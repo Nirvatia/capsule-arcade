@@ -10,6 +10,11 @@ export interface StationLayout {
 	readonly hatch: GhostTile;
 	/** The breakout's doors: the containment's first, then the vents' mouths. */
 	readonly doors: readonly GhostTile[];
+	/** The vent shafts' ends: the portals in the hull's top and bottom wall (a pair runs straight
+	 *  down the maze). The escape shuts them (the owner, 2026-11-29). */
+	readonly shafts: readonly GhostTile[];
+	/** The escape's breakout doors: `doors` without the shafts' mouths (they are shut by then). */
+	readonly rushDoors: readonly GhostTile[];
 }
 
 /** Where they stood before the matrix said (`grid_station` of 2026-11-25). */
@@ -53,9 +58,17 @@ export function stationLayout(rows: readonly (readonly string[])[]): StationLayo
 			const out = SIDES.find(([dx, dy]) => corridor(x + dx, y + dy));
 			if (out) add(x + out[0], y + out[1]);
 		}
+	const shafts: GhostTile[] = [];
+	for (let y = 0; y < rows.length; y += 1)
+		for (let x = 0; x < rows[y].length; x += 1)
+			if (isTeleportToken(rows[y][x]) && (y === 1 || y === rows.length - 2)) shafts.push({ x, y });
+	const nextTo = (a: GhostTile, b: GhostTile) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1;
+	const rushDoors = doors.filter((d) => !shafts.some((s) => nextTo(s, d)));
 	return {
 		console: find('CN') ?? FALLBACK.console,
 		hatch: find('EX') ?? FALLBACK.hatch,
-		doors
+		doors,
+		shafts,
+		rushDoors: rushDoors.length ? rushDoors : doors
 	};
 }
