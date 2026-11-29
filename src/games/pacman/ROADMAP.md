@@ -438,6 +438,12 @@ centipede`, 1.14 × the stepper, 1-4 segments by the infection, 4 in the escape)
          segments (the rage's swollen ones hid it running upward). Open: the walls in the alarm
          (measured: the floor falls from L* 22-28 to 11 while the walls stay at 2-5, so their
          difference halves, 17-19 to 8.5).
+         The partial lacquer still looked smeared and pixelated where it met the steel (the owner):
+         two fronts on the page («Лак», «Рост → Растёт» plays 0-100% in 60 s): 'edge', the front
+         crisp (no fine noise, a pixel or two of anti-aliasing, a thin lime lip); 'islands', a wall
+         piece at a time from the lair out, flooded whole in a second or three (0.0015 a tile) with
+         the lime on its running front, so at rest a wall is all steel or all lacquer. Awaits the
+         owner (the game keeps 'edge' until then).
          Then the props into the game, the acts, the bulkheads and the relay (their art with them).
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
          the station's HUD; both heroes' station look (a prototype first); the hatch, the doors

@@ -70,6 +70,8 @@ const st = {
 	big: false,
 	hero: 'fruit' as 'fruit' | 'red',
 	art: 'now' as 'now' | 'new' | 'sheet',
+	front: 'edge' as 'edge' | 'islands',
+	grow: false,
 	goal: 'console' as 'console' | 'hatch'
 };
 
@@ -112,10 +114,32 @@ const GROUPS: Group[] = [
 				if (!bareWorld) {
 					bareWorld = new B7World(GRID_STATION, { props: false });
 					bareWorld.setQuality('medium');
+					bareWorld.setLacquerFront(st.front);
 				}
 				world = bareWorld;
 			}
 		}
+	},
+	{
+		label: 'Лак',
+		key: 'front',
+		items: [
+			['Кромка', 'edge'],
+			['Островки', 'islands']
+		],
+		after: (v) => {
+			const f = v === 'islands' ? 'islands' : 'edge';
+			mainWorld.setLacquerFront(f);
+			bareWorld?.setLacquerFront(f);
+		}
+	},
+	{
+		label: 'Рост',
+		key: 'grow',
+		items: [
+			['Растёт (0→100% за 60 с)', true],
+			['Стоит', false]
+		]
 	},
 	{
 		label: 'Цель',
@@ -216,7 +240,10 @@ const GROUPS: Group[] = [
 			['35%', 0.35],
 			['65%', 0.65],
 			['100%', 1]
-		]
+		],
+		after: () => {
+			st.grow = false;
+		}
 	},
 	{
 		label: 'Крупно',
@@ -829,6 +856,7 @@ function frame(now: number): void {
 		lights.push({ x: sc.MAZE_X + (lx - 2.5) * 34, y: sc.MAZE_Y + (ly + 0.5) * 34, r: 34 * 3.8, rgb: '236, 242, 230', alpha: 0.95 });
 	}
 	sc.setExtraLights(lights);
+	if (st.grow) st.inf = Math.min(1, (t / 60) % 1.08);
 	world.drawScene(ctx, t, dt, st.inf, true);
 	const hero = heroAt(t);
 	if (st.art !== 'now') drawKit(ctx, world.layout, t, 'body');

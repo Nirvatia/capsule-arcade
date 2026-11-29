@@ -27,11 +27,21 @@ const Z = 1.25;
 const PLATE_INSET = 2.6;
 /** The front's lime and its width on the infection; a tile fades in over this much infection. */
 const SICK: readonly [number, number, number] = [176, 236, 112];
-const FRONT = 0.035;
-/** The edge's softness: the coat comes in over this much infection a pixel (three steps). */
-const EDGE = 0.004;
-/** A pixel's steps on the infection, after its arrival: the coat in (3), the lime out (3). */
-const STEPS = [-2 * EDGE, -EDGE, 0, FRONT / 3, (2 * FRONT) / 3, FRONT] as const;
+/** How the coat takes the walls (the owner, 2026-11-29: the soft front looked smeared and
+ *  pixelated where it met the steel):
+ *    'edge'     a crisp front through the walls, a thin lime lip on it;
+ *    'islands'  a wall piece at a time from the lair out, flooded whole in a second or three with
+ *               the lime on its running front: at rest every wall is all steel or all lacquer. */
+export type LacquerFront = 'edge' | 'islands';
+/** The islands' flood: infection per tile of the piece (about 0.3 s a tile over a 3-minute level). */
+const FLOW = 0.0015;
+/** A pixel's steps on the infection, after its arrival: the coat in (3: its anti-aliasing, a
+ *  pixel or two), the lime out (3). */
+function stepsFor(front: LacquerFront, perPx: number): number[] {
+	const e = front === 'edge' ? 0.0011 : perPx * 0.8;
+	const lip = front === 'edge' ? 0.0022 : 0.006;
+	return [-2 * e, -e, 0, lip, 2 * lip, 3 * lip];
+}
 /** The arrival's sort: bins over 0..1. */
 const BINS = 4096;
 /** The highlight: the sheen's sharpness and strength, the lamp spot's strength. */
@@ -88,11 +98,20 @@ export class B7Lacquer {
 	private readonly glowImg: ImageData;
 	private readonly limeImg: ImageData;
 	/** Each pixel's arrival (Infinity off the lacquer), its step reached, the pixels by arrival. */
-	private readonly arrival: Float32Array;
+	private arrival: Float32Array;
 	private readonly step: Uint8Array;
-	private readonly order: Uint32Array;
+	private order: Uint32Array = new Uint32Array(0);
+	private front: LacquerFront = 'edge';
+	private steps: number[] = stepsFor('edge', 0);
 	/** How far each step's sweep has got through `order`. */
-	private readonly at = new Uint32Array(STEPS.length);
+	private readonly at = new Uint32Array(6);
+	/** The maze, for the arrivals: each tile's distance from the lair, the wall tiles. */
+	private readonly td: Float32Array;
+	private readonly walls: Uint8Array;
+	private readonly cols: number;
+	private readonly rows: number;
+	private readonly tile: number;
+	private readonly span: number;
 	/** The put-back tiles: their size in px, the grid's width, the dirty ones. */
 	private readonly tz: number;
 	private readonly tw: number;
@@ -192,47 +211,15 @@ export class B7Lacquer {
 				limeImg.data[i * 4 + 2] = SICK[2];
 				limeImg.data[i * 4 + 3] = a * 0.8;
 			}
-		// each lacquer pixel's arrival: the tiles' distances blended between their centres, a broad
-		// noise for lobes and a fine one for a lacy edge; then sorted by it (by bins)
-		this.arrival = new Float32Array(W * H).fill(Infinity);
-		const bins = new Uint32Array(BINS + 1);
-		const span = Math.max(1, maxD);
-		for (let v = 0; v < H; v++)
-			for (let u = 0; u < W; u++) {
-				const i = v * W + u;
-				if (!this.rgba[i * 4 + 3]) continue;
-				const sx = u / Z;
-				const sy = v / Z;
-				const fx = Math.max(0, Math.min(COLS - 1.001, sx / TILE - 0.5));
-				const fy = Math.max(0, Math.min(ROWS - 1.001, sy / TILE - 0.5));
-				const x0 = Math.floor(fx);
-				const y0 = Math.floor(fy);
-				const ax = fx - x0;
-				const ay = fy - y0;
-				const d =
-					(TD[y0 * COLS + x0] * (1 - ax) + TD[y0 * COLS + x0 + 1] * ax) * (1 - ay) +
-					(TD[(y0 + 1) * COLS + x0] * (1 - ax) + TD[(y0 + 1) * COLS + x0 + 1] * ax) * ay;
-				const a = Math.max(
-					0,
-					Math.min(
-						0.98,
-						(d / span) * 0.9 +
-							(vnoise(sx * 0.03, sy * 0.03) - 0.5) * 0.12 +
-							(vnoise(sx * 0.16, sy * 0.16) - 0.5) * 0.03 +
-							0.02
-					)
-				);
-				this.arrival[i] = a;
-				// binned by the stored (32-bit) value, as the fill below reads it
-				bins[Math.min(BINS - 1, Math.floor(this.arrival[i] * BINS)) + 1]++;
-			}
-		for (let b = 1; b <= BINS; b++) bins[b] += bins[b - 1];
-		this.order = new Uint32Array(bins[BINS]);
-		const fill = bins.slice(0, BINS);
-		for (let i = 0; i < W * H; i++) {
-			const a = this.arrival[i];
-			if (a !== Infinity) this.order[fill[Math.min(BINS - 1, Math.floor(a * BINS))]++] = i;
-		}
+		this.td = TD;
+		this.cols = COLS;
+		this.rows = ROWS;
+		this.tile = TILE;
+		this.span = Math.max(1, maxD);
+		this.walls = new Uint8Array(COLS * ROWS);
+		for (let y = 0; y < ROWS; y++)
+			for (let x = 0; x < COLS; x++) this.walls[y * COLS + x] = wall(x, y) ? 1 : 0;
+		this.arrival = new Float32Array(W * H);
 		this.step = new Uint8Array(W * H);
 		this.massImg = new ImageData(W, H);
 		this.glowImg = new ImageData(W, H);
@@ -240,6 +227,7 @@ export class B7Lacquer {
 		this.tz = Math.ceil(TILE * Z);
 		this.tw = Math.ceil(W / this.tz);
 		this.fullImg = new ImageData(W, H);
+		this.build();
 		this.full = canvas(W, H);
 		this.mass = canvas(W, H);
 		this.glow = canvas(W, H);
@@ -298,11 +286,125 @@ export class B7Lacquer {
 		return { u0, v0, u1, v1 };
 	}
 
+	/** How the coat takes the walls (a mock-up's button; the game keeps the default). */
+	setFront(front: LacquerFront): void {
+		if (front === this.front) return;
+		this.front = front;
+		this.build();
+		this.shown = Infinity; // the next update starts over
+	}
+
+	/** Each lacquer pixel's arrival, then the pixels sorted by it (by bins). */
+	private build(): void {
+		const { W, H, cols: C, rows: R, tile: T, td: TD, walls } = this;
+		const span = this.span;
+		const A = this.arrival;
+		A.fill(Infinity);
+		// the islands: each wall piece's entry (its tile nearest the lair) and every tile's steps
+		// from it inside the piece
+		const isl = new Int32Array(C * R).fill(-1);
+		const stepIn = new Float32Array(C * R);
+		const islA: number[] = [];
+		if (this.front === 'islands') {
+			let n = 0;
+			for (let k0 = 0; k0 < C * R; k0++) {
+				if (!walls[k0] || isl[k0] >= 0) continue;
+				const comp: number[] = [k0];
+				isl[k0] = n;
+				for (let q = 0; q < comp.length; q++) {
+					const k = comp[q];
+					const x = k % C;
+					for (const nk of [k - 1, k + 1, k - C, k + C]) {
+						if (nk < 0 || nk >= C * R || !walls[nk] || isl[nk] >= 0) continue;
+						if ((nk === k - 1 && x === 0) || (nk === k + 1 && x === C - 1)) continue;
+						isl[nk] = n;
+						comp.push(nk);
+					}
+				}
+				let entry = comp[0];
+				for (const k of comp) if (TD[k] < TD[entry]) entry = k;
+				const ex = entry % C;
+				const ey = (entry - ex) / C;
+				islA.push(
+					Math.max(
+						0,
+						Math.min(
+							0.9,
+							(TD[entry] / span) * 0.85 + (vnoise(ex * 0.9, ey * 0.9) - 0.5) * 0.08 + 0.02
+						)
+					)
+				);
+				// the flood's steps inside the piece
+				const d = new Map<number, number>([[entry, 0]]);
+				const q2 = [entry];
+				for (let q = 0; q < q2.length; q++) {
+					const k = q2[q];
+					const x = k % C;
+					for (const nk of [k - 1, k + 1, k - C, k + C]) {
+						if (nk < 0 || nk >= C * R || isl[nk] !== n || d.has(nk)) continue;
+						if ((nk === k - 1 && x === 0) || (nk === k + 1 && x === C - 1)) continue;
+						d.set(nk, (d.get(k) as number) + 1);
+						q2.push(nk);
+					}
+				}
+				for (const [k, v] of d) stepIn[k] = v;
+				n++;
+			}
+		}
+		const bins = new Uint32Array(BINS + 1);
+		for (let v = 0; v < H; v++)
+			for (let u = 0; u < W; u++) {
+				const i = v * W + u;
+				if (!this.rgba[i * 4 + 3]) continue;
+				const sx = u / Z;
+				const sy = v / Z;
+				const fx = Math.max(0, Math.min(C - 1.001, sx / T - 0.5));
+				const fy = Math.max(0, Math.min(R - 1.001, sy / T - 0.5));
+				const x0 = Math.floor(fx);
+				const y0 = Math.floor(fy);
+				const ax = fx - x0;
+				const ay = fy - y0;
+				let a: number;
+				if (this.front === 'islands') {
+					// the piece's time, then the flood through it: its steps blended between the
+					// piece's own tiles (others take the pixel's own tile's)
+					const own = Math.min(R - 1, Math.floor(sy / T)) * C + Math.min(C - 1, Math.floor(sx / T));
+					const id = isl[own];
+					if (id < 0) continue;
+					const sv = (k: number) => (isl[k] === id ? stepIn[k] : stepIn[own]);
+					const st =
+						(sv(y0 * C + x0) * (1 - ax) + sv(y0 * C + x0 + 1) * ax) * (1 - ay) +
+						(sv((y0 + 1) * C + x0) * (1 - ax) + sv((y0 + 1) * C + x0 + 1) * ax) * ay;
+					a = Math.min(0.98, islA[id] + st * FLOW);
+				} else {
+					const d =
+						(TD[y0 * C + x0] * (1 - ax) + TD[y0 * C + x0 + 1] * ax) * (1 - ay) +
+						(TD[(y0 + 1) * C + x0] * (1 - ax) + TD[(y0 + 1) * C + x0 + 1] * ax) * ay;
+					// broad lobes only: a fine noise made the edge lacy and blurred
+					a = Math.max(
+						0,
+						Math.min(0.98, (d / span) * 0.9 + (vnoise(sx * 0.03, sy * 0.03) - 0.5) * 0.12 + 0.02)
+					);
+				}
+				A[i] = a;
+				// binned by the stored (32-bit) value, as the fill below reads it
+				bins[Math.min(BINS - 1, Math.floor(A[i] * BINS)) + 1]++;
+			}
+		for (let b = 1; b <= BINS; b++) bins[b] += bins[b - 1];
+		this.order = new Uint32Array(bins[BINS]);
+		const fill = bins.slice(0, BINS);
+		for (let i = 0; i < W * H; i++) {
+			const a = A[i];
+			if (a !== Infinity) this.order[fill[Math.min(BINS - 1, Math.floor(a * BINS))]++] = i;
+		}
+		this.steps = stepsFor(this.front, FLOW / (T * Z));
+	}
+
 	/** Writes a pixel's shown mass and lime for its step. */
 	private paint(i: number): void {
 		const k = this.step[i];
 		const m = Math.min(k, 3) / 3;
-		const g = k <= 3 ? m : (STEPS.length - k) / 3;
+		const g = k <= 3 ? m : (this.steps.length - k) / 3;
 		const f = this.fullImg.data;
 		const o = this.massImg.data;
 		o[i * 4] = f[i * 4];
@@ -345,11 +447,11 @@ export class B7Lacquer {
 		}
 		this.shown = infection;
 		const N = this.order.length;
-		for (let j = 0; j < STEPS.length; j++) {
+		for (let j = 0; j < this.steps.length; j++) {
 			let p = this.at[j];
 			while (p < N) {
 				const i = this.order[p];
-				if (this.arrival[i] + STEPS[j] > infection) break;
+				if (this.arrival[i] + this.steps[j] > infection) break;
 				if (this.step[i] < j + 1) {
 					this.step[i] = j + 1;
 					this.paint(i);

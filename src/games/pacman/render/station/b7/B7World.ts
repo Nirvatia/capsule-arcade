@@ -14,7 +14,7 @@ import { boardPlacement } from '../../common/boardScale';
 import type { RenderQuality } from '../../common/renderQuality';
 import type { GridLayout } from '../../maze/GridView';
 import { createB7Scene } from './b7Scene';
-import { B7Lacquer } from './b7Lacquer';
+import { B7Lacquer, type LacquerFront } from './b7Lacquer';
 import { B7Lamps } from './b7Lamps';
 
 export type B7Phase = 1 | 2 | 3;
@@ -130,6 +130,11 @@ export class B7World {
 	}
 
 	/** The world under the actors: steps 1-11 of the mock-up's frame. */
+	/** How the lacquer takes the walls (`B7Lacquer`); a mock-up's button. */
+	setLacquerFront(front: LacquerFront): void {
+		this.hive.setFront(front);
+	}
+
 	drawScene(
 		ctx: CanvasRenderingContext2D,
 		time: number,
