@@ -374,13 +374,19 @@ squad, one tactic and one or two goal marks, no more.
   about 15-20% of act I's in every act (a numeric check); fear comes from colour, the lamps'
   behaviour, the hive's growth and sound. Act I's light is raised from today's (the lightmap's
   base is about half brightness in phase 1).
-- **The creature: the shade** (`shade`, working name «Морок»), in place of the stepper (the
-  stepper is kept for another world): a dark tattered shroud, its hem dissolving into smoke, a
-  bright core and eyes in its kind's colour, a rim light, a smoke trail that shows the motion; a
-  180 turns through smoke (it comes apart and forms facing the other way); into a vent and between
-  posts it moves as a stream of smoke with a spark. Upright, the eyes showing the way. The
-  **ambush** becomes a black stain among the hive's stains on eaten tiles (5-6 at most at once;
-  tells: a wisp of smoke, its eyes opening for a moment), in place of the disguise as food.
+- **The look, in the game (2026-11-29)**: the lamps' light (`b7Lamps`: the corridors lit in pools,
+  the walls' feet and cast shadows dark, the steel under the floor; a failed lamp turns sick lime;
+  spores and a heartbeat wave; in the escape a softer, less saturated lime) and the walls taken whole
+  by a smooth **black lacquer** from the lair out (`b7Lacquer`, no texture inside, a sheen and a spot
+  per lamp; the hive's veins and flesh are gone, its torn lair stays); the food at about half size.
+  Value order kept in every phase: floor > wall foot > walls > background.
+- **The creature: the centipede** (`render/station/centipede`), a cousin of the stepper (the stepper
+  is kept for another world): the stepper's head (face, crest, kind) and 1-4 segments on one body
+  following its path, growing with the infection (4 in the escape); the body talks (rears up in the
+  tell, an accordion in the fright, gallops in the rage); the rage in the hive's palette (acid lime,
+  black lacquer plates, a dark aura), not red. The ambush still folds it into the level's spore. Tried
+  and dropped on the way: the shade (smoke, hood), lamps with carved faces, a drop, a tick, an
+  octopus, a hopper, a strider, a brood, a diver.
 - **The maze, redrawn**: asymmetric, by zones with a character (the biolab round the lair with
   tight rooms, the reactor's ring, the crew's comb of cabins for ambushes, the hangar's long
   straights with the hatch); every vent leads straight across (the same row or column, like the
