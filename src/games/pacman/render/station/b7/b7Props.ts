@@ -46,7 +46,12 @@ export interface PropsState {
 	breach: number;
 	relay: RelayState;
 	relaySince: number;
+	/** The hero's mouth (tiles) and heading: the food just ahead leans into it and shrinks. */
+	attract: { x: number; y: number; angle: number } | null;
 }
+
+/** How far ahead of his mouth the food is pulled in, tiles (the seasons' reach). */
+const SUCK_REACH = 0.9;
 
 export const IDLE_PROPS: PropsState = {
 	infection: 0,
@@ -58,7 +63,8 @@ export const IDLE_PROPS: PropsState = {
 	show: true,
 	breach: -1,
 	relay: 'dormant',
-	relaySince: -1
+	relaySince: -1,
+	attract: null
 };
 
 interface Port {
@@ -157,8 +163,38 @@ export class B7Props {
 			const g = this.glass;
 			drawContainment(c, tx(g.x0), tx(g.x1), tcy(g.y), S, time, st.breach, pass);
 		}
-		for (const [x, y] of this.food)
-			if (st.present(x, y)) drawFood(c, tcx(x), tcy(y), S, time, pass);
+		// the food just ahead of his mouth leans into it and shrinks (the seasons' suck)
+		const at = st.attract;
+		const ax = at ? this.scene.MAZE_X + at.x * S : 0;
+		const ay = at ? this.scene.MAZE_Y + at.y * S : 0;
+		const ux = at ? Math.cos(at.angle) : 0;
+		const uy = at ? Math.sin(at.angle) : 0;
+		for (const [x, y] of this.food) {
+			if (!st.present(x, y)) continue;
+			let px = tcx(x);
+			let py = tcy(y);
+			let k = 0;
+			if (at) {
+				const dx = px - ax;
+				const dy = py - ay;
+				const ahead = (dx * ux + dy * uy) / S;
+				const side = Math.abs(dx * uy - dy * ux) / S;
+				if (ahead > -0.2 && ahead < SUCK_REACH && side < 0.45) {
+					k = 1 - Math.max(0, ahead) / SUCK_REACH;
+					const pull = 0.45 * k * k;
+					px -= dx * pull;
+					py -= dy * pull;
+				}
+			}
+			if (k > 0) {
+				const sc = 1 - 0.35 * k * k;
+				c.save();
+				c.translate(px, py);
+				c.scale(sc, sc);
+				drawFood(c, 0, 0, S, time, pass);
+				c.restore();
+			} else drawFood(c, px, py, S, time, pass);
+		}
 		this.cells.forEach(([x, y], i) => {
 			if (st.present(x, y)) drawCell(c, tcx(x), tcy(y), S, time, pass, i * 2.3);
 		});

@@ -124,6 +124,8 @@ export function buildLevelSession(request: LevelSessionRequest): LevelSession {
 		fruit.setEnabled(false);
 		stationRun = new StationRun(grid, ghosts, player, progress, score, season.grid);
 		stationRun.sound = (sound) => events.emit('audio:station', { sound });
+		stationRun.fx = (fx) => events.emit('fx:event', fx);
+		stationRun.cue = (cue) => events.emit('audio:cue', { cue });
 		combat.setStationHit(null);
 	}
 	const mods = seasonModifiers(season.name);

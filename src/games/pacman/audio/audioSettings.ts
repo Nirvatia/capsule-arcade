@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 
 const STORAGE_KEY = 'pacman.muted';
 
@@ -69,3 +69,30 @@ export const volume = {
 		volumeStore.set(v);
 	}
 };
+
+/** The volume a sound switched back on comes back at, when none was heard before. */
+const UNMUTE_VOLUME = 0.5;
+
+/**
+ * The slider (the owner, 2026-11-29: the slider and the switch lived apart): at 0 the sound is
+ * off (the last volume heard is kept for the switch), above 0 it is on at that volume.
+ */
+export function setSoundLevel(value: number): void {
+	const v = clampVolume(value);
+	if (v <= 0) {
+		muted.set(true);
+		return;
+	}
+	volume.set(v);
+	muted.set(false);
+}
+
+/** The switch: off, or back on at the last volume heard (half, if it was none). */
+export function toggleSound(): void {
+	if (!get(muted)) {
+		muted.set(true);
+		return;
+	}
+	if (get(volume) <= 0) volume.set(UNMUTE_VOLUME);
+	muted.set(false);
+}

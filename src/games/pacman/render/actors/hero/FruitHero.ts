@@ -458,6 +458,9 @@ abstract class FruitBase extends Hero {
 			this.drawCalmTrail(ctx);
 			return;
 		}
+		// curled into a ball at a tunnel the powered ribbon is gone (the owner, 2026-11-29: it
+		// trailed across the maze through the teleport)
+		if (this.ball) return;
 		const raw = this.wake.points(t, {
 			life: 0.5,
 			width: R,

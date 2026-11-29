@@ -97,10 +97,11 @@ export class RenderPipeline {
 		const unsubscribeCues = events
 			? events.on('audio:cue', (payload) => shared.trigger(payload.cue))
 			: () => {};
-		// gameplay effects on the season levels (the hell and the arcade have their own)
+		// gameplay effects on the season levels and the station (the hell and the arcade have their own)
 		const unsubscribeFx = events
 			? events.on('fx:event', (fx) => {
-					if (!this.level.secretMode && !this.level.hellMode && !this.level.stationMode) {
+					if (this.level.stationMode) this.stationRenderer.spawnFx(fx);
+					else if (!this.level.secretMode && !this.level.hellMode) {
 						this.meadowRenderer.spawnFx(fx);
 					}
 				})

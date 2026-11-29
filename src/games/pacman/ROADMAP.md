@@ -465,6 +465,14 @@ centipede`, 1.14 × the stepper, 1-4 segments by the infection, 4 in the escape)
          breach at a third of the food, the relay → act III). On `station-b7`: «Акт».
          Open: tuning by play (the breach's share, the act lengths; a player bot measure of the
          3 minutes).
+         **The owner's play notes (2026-11-29), done**: the lacquer comes in waves (it holds, then
+         surges to the infection over 1.4 s once it gained 5% or 7 s passed; `b7Lacquer`); the
+         seasons' effects on the station (`LevelFx` in gold: the power cell, a creature eaten with
+         its +points, a new `hit` effect for a touch, the tunnels; `StationRun.fx/cue`), the food
+         sucked into his mouth (`b7Props`), his powered look under the station's own cell
+         (`SharedLayers`), the eat-ghost sound; the powered ribbon gone while he is a ball at a
+         tunnel (`FruitHero`); the sound switch and the slider as one control (`setSoundLevel`,
+         `toggleSound`); the calm track redone tenser (`OST_STATION.md`).
          Then the props into the game, the acts, the bulkheads and the relay (their art with them).
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
          the station's HUD; both heroes' station look (a prototype first); the hatch, the doors

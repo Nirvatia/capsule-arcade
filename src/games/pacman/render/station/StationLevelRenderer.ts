@@ -10,6 +10,8 @@ import type { LevelRenderer, PreviewFrame, RenderFrame, WorldPreview } from '../
 import type { SharedLayers } from '../SharedLayers';
 import { B7World } from './b7/B7World';
 import { IDLE_PROPS } from './b7/b7Props';
+import { LevelFx } from '../fx/LevelFx';
+import type { PacmanFx } from '../../core/Events';
 import type { B7Light } from './b7/B7World';
 import {
 	RailGait,
@@ -66,6 +68,31 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 	/** The interface's words (the goal's plate). */
 	private word: (key: I18nKey) => string = (key) => key;
 
+	/** The gameplay effects (`fx:event`): the seasons' kit in the station's gold. */
+	private readonly fx = new LevelFx();
+	private fxSpark: HTMLCanvasElement | null = null;
+
+	/** A gameplay moment to show: a power cell, a creature eaten, a touch, a tunnel. */
+	spawnFx(event: PacmanFx): void {
+		this.fx.spawn(event, { accent: 0xffce5c, particle: () => this.spark() });
+	}
+
+	/** The station's particle: a small gold spark. */
+	private spark(): HTMLCanvasElement {
+		if (this.fxSpark) return this.fxSpark;
+		const c = document.createElement('canvas');
+		c.width = c.height = 32;
+		const g = c.getContext('2d') as CanvasRenderingContext2D;
+		const r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+		r.addColorStop(0, 'rgba(255, 252, 230, 1)');
+		r.addColorStop(0.3, 'rgba(255, 214, 110, 0.9)');
+		r.addColorStop(1, 'rgba(255, 170, 40, 0)');
+		g.fillStyle = r;
+		g.fillRect(0, 0, 32, 32);
+		this.fxSpark = c;
+		return c;
+	}
+
 	constructor(shared: SharedLayers) {
 		this.shared = shared;
 		// the goal's name in the player's language, followed as it changes
@@ -110,7 +137,8 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 			show: true,
 			breach: run && run.breachAt >= 0 ? run.time - run.breachAt : clear ? 99 : -1,
 			relay: !run || clear || run.act === 3 ? 'on' : run.act === 2 ? 'live' : 'dormant',
-			relaySince: run && run.relayAt >= 0 ? run.time - run.relayAt : -1
+			relaySince: run && run.relayAt >= 0 ? run.time - run.relayAt : -1,
+			attract: this.shared.attract(frame)
 		});
 		scene.setExtraLights(
 			escaping && hero
@@ -134,6 +162,12 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 		);
 
 		this.segments = centipedeSegments(infection, escaping);
+		if (!frame.paused) this.fx.update(dt);
+		// the effects' shake moves the world and the actors, never the screen's edges
+		const amp = this.fx.shake ** 2 * S * 0.3;
+		ctx.save();
+		if (amp > 0 && !frame.paused)
+			ctx.translate((Math.random() - 0.5) * amp, (Math.random() - 0.5) * amp);
 		world.drawScene(ctx, time, dt, infection, true);
 		// the lurkers lie with the food: their bodies under the same light, their glow over it
 		const disguises = (pass: Pass) => (c: CanvasRenderingContext2D) => {
@@ -145,6 +179,7 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 		world.drawLight(ctx, time, infection, light, true, disguises('glow'));
 
 		if (run && !clear) this.drawPlays(ctx, run, layout, time, escaping);
+		if (!clear) this.fx.drawUnder(ctx, layout);
 		if (run?.wave && !clear) {
 			const w = run.wave;
 			const cols = frame.season.grid[0].length;
@@ -186,12 +221,15 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 				this.shared.drawPlayer(frame, layout);
 			}
 		}
+		if (!clear) this.fx.drawOver(ctx, layout);
 		if (run && !clear) {
 			this.drawPulse(ctx, run, hero, sx, sy, S);
 			this.drawHurt(ctx, run, frame.width, frame.height);
 			this.drawWords(ctx, run, sx, sy, S);
 		}
+		ctx.restore();
 		world.drawGrain(ctx, time);
+		this.fx.drawScreen(ctx, frame.width, frame.height);
 		return layout;
 	}
 

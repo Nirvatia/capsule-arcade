@@ -1,7 +1,8 @@
 // The station's placeholder music, synthesised offline (no dependencies), three seamless loops
 // (the owner, 2026-11-26: dynamic, not ambient):
-//   calm   24 bars at 124 bpm: a four-on-the-floor kick, offbeat hats, claps on 2 and 4, a rolling
-//          E-minor bass arpeggio in sixteenths whose filter opens and closes, a low pad, metallic
+//   calm   24 bars at 124 bpm: a four-on-the-floor kick (pushed every second bar), ticking
+//          sixteenths, claps on 2 and 4, a rolling E-minor bass arpeggio and a sub, a drone beating a
+//          minor second (no pad: the owner found the first too relaxing), dissonant metallic
 //          stabs: the station still working, the squad on the hunt;
 //   dread  the same 24 bars, played over the calm as loud as the infection is far: sixteenth hats,
 //          a hard saw bass an octave up a minor second against the calm's, toms, rising scrapes;
@@ -116,22 +117,55 @@ if (KIND === 'calm' || KIND === 'dread') {
 		for (const o of [0, 12, 7, 12, 0, 12, 7, 10, 0, 12, 7, 12, 0, 15, 12, 7]) arp.push(r + o);
 	}
 	if (KIND === 'calm') {
-		bassLine(arp, 0.2, 260, 1400);
+		// the owner (2026-11-29): the first calm was too relaxing. Now a hunt: a driven bass, a sub
+		// under its roots, a syncopated kick, ticking sixteenths, a drone beating a minor second,
+		// dissonant stabs and a riser into every fourth bar; no pad.
+		bassLine(arp, 0.2, 420, 2200);
+		bassLine(arp, 0.05, 900, 3200, 0, 0.004);
 		for (let i = 0; i < bars * 4; i++) {
 			const t = i * BEAT;
-			thump(t, 0.62, 150, 46, 0.3);
-			noiseHit(t + BEAT / 2, 0.07, 8000, 0.05, 0.25);
-			if (i % 2 === 1) clap(t, 0.12);
+			thump(t, 0.66, 160, 44, 0.28);
+			// a kick on the last sixteenth of every second bar pushes into the next
+			if (i % 8 === 7) thump(t + (3 * BEAT) / 4, 0.42, 150, 46, 0.2);
+			for (let s16 = 0; s16 < 4; s16++)
+				noiseHit(t + (s16 * BEAT) / 4, s16 === 2 ? 0.075 : 0.028, 9000, s16 === 2 ? 0.09 : 0.03, s16 % 2 ? 0.3 : -0.3);
+			if (i % 2 === 1) clap(t, 0.13);
 		}
-		// a low pad under it, E minor
-		const pad = lp(700);
+		// the sub: the roots an octave down, a pulse on each eighth
+		for (let i = 0; i < bars * 8; i++) {
+			const bar = Math.floor(i / 8) % 4;
+			thump((i * BEAT) / 2, 0.16, hz(roots[bar]) * 1.02, hz(roots[bar]), 0.22);
+		}
+		// the drone: E and F, a minor second beating, a sixteenth tremolo
+		const drone = lp(520);
 		for (let i = 0; i < N * 2; i++) {
-			const t = i / SR;
-			const s2 = [40, 47, 55].reduce((acc, m, j) => acc + Math.sin(TAU * hz(m) * t + j), 0);
-			add(i, pad(s2) * 0.035, pad(s2) * 0.035);
+			const t = (i % N) / SR;
+			const saw = (m) => 2 * ((hz(m) * (i / SR)) % 1) - 1;
+			const trem = 0.55 + 0.45 * Math.sin((TAU * t) / (BEAT / 4));
+			const v = drone(saw(40) + 0.8 * saw(41)) * 0.03 * trem;
+			add(i, v, v);
 		}
-		// metallic stabs: the last beat of every second bar
-		for (let bar = 1; bar < bars; bar += 2) ping(bar * 4 * BEAT + 3 * BEAT, hz([76, 79, 83, 81][bar % 4]), 0.1, bar % 4 < 2 ? -0.4 : 0.4, 1.1);
+		// dissonant stabs: a cluster on the last offbeat of every second bar
+		for (let bar = 1; bar < bars; bar += 2) {
+			const t = bar * 4 * BEAT + 3.5 * BEAT;
+			for (const [m, pan] of [
+				[76, -0.35],
+				[77, 0.35],
+				[83, 0]
+			])
+				ping(t, hz(m), 0.075, pan, 0.8);
+		}
+		// a riser (noise opening up) into every fourth bar
+		for (let bar = 3; bar < bars; bar += 4) {
+			const s0 = Math.round((bar * 4 + 2) * BEAT * SR);
+			const len = Math.round(2 * BEAT * SR);
+			const f = bp(800, 3);
+			for (let k = 0; k < len; k++) {
+				const u = k / len;
+				const v = f(rnd() * 2 - 1, 800 + 5200 * u * u) * 0.09 * u * u;
+				for (const loop of [0, N]) add(s0 + k + loop, v, v);
+			}
+		}
 	} else {
 		// the hard bass an octave up, a minor second against the calm's, on the off sixteenths
 		bassLine(

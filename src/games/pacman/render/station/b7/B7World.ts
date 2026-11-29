@@ -165,7 +165,7 @@ export class B7World {
 		this.lamps.setEscape(this.alarm ? 'soft' : 'off');
 		this.lamps.setInfection(infection);
 		s.setLampLights(this.lamps.lampLights());
-		this.hive.update(infection);
+		this.hive.update(infection, time);
 		ctx.drawImage(this.staticView, 0, 0, this.vw, this.vh);
 		this.enter(ctx);
 		s.drawLiveDuctTurbines(ctx, time, phase);

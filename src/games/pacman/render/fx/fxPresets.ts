@@ -11,6 +11,7 @@ export const GHOST_TINT: Record<GhostKind, number> = {
 export const GOLD = 0xffd84a;
 export const WHITE = 0xffffff;
 const ECHO_BLUE = 0x7fd0ff;
+const HURT_RED = 0xff4a3a;
 
 /** Shockwaves linger a little longer than a plain ring would. */
 const WAVE_STRETCH = 1.15;
@@ -144,6 +145,19 @@ export function recipeFor(fx: PacmanFx, style: FxStyle): FxRecipe {
 				...NONE,
 				flashes: fx.links.map((l) => ({ x: l.x1, y: l.y1, life: 0.14 })),
 				kick: 0.25
+			};
+		case 'hit':
+			// the station's touch: a red flash and shockwave, sparks thrown off him, a hard kick
+			return {
+				...NONE,
+				flashes: [{ x: fx.x, y: fx.y, life: 0.16 }],
+				rings: [
+					wave(fx.x, fx.y, HURT_RED, 2.2, 0.4),
+					wave(fx.x, fx.y, WHITE, 1.2, 0.25, 0.05, true)
+				],
+				bursts: [{ x: fx.x, y: fx.y, tint: HURT_RED, count: 14, speed: 6, particle: null }],
+				pulse: { tint: HURT_RED, strength: 0.6 },
+				kick: 0.8
 			};
 		case 'near-miss':
 			return {

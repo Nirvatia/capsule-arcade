@@ -105,6 +105,8 @@ export type PacmanFx =
 			y: number;
 			links: ReadonlyArray<{ x0: number; y0: number; x1: number; y1: number }>;
 	  }
+	/** The station: a creature's touch cost him one of his HP. */
+	| { kind: 'hit'; x: number; y: number }
 	/** A ghost brushed past Pac-Man and he got away: from the ghost (gx, gy) to him. */
 	| { kind: 'near-miss'; x: number; y: number; gx: number; gy: number; ghost: GhostKind };
 

@@ -33,6 +33,12 @@ const SICK: readonly [number, number, number] = [176, 236, 112];
 const EDGE = 0.0011;
 const LIP = 0.0022;
 const STEPS = [-2 * EDGE, -EDGE, 0, LIP, 2 * LIP, 3 * LIP] as const;
+/** The coat comes in waves (the owner, 2026-11-29: a steady creep looked poor): it holds, then
+ *  surges to the infection when it has gained `WAVE_STEP` or `WAVE_EVERY` s have passed, over
+ *  `WAVE_TIME` s, fast then slowing. */
+const WAVE_STEP = 0.05;
+const WAVE_EVERY = 7;
+const WAVE_TIME = 1.4;
 /** The arrival's sort: bins over 0..1. */
 const BINS = 4096;
 /** The highlight: the sheen's sharpness and strength, the lamp spot's strength. */
@@ -105,6 +111,10 @@ export class B7Lacquer {
 	private readonly tw: number;
 	private readonly dirty = new Set<number>();
 	private shown = 0;
+	/** The infection the coat shows (it follows the game's in waves), the surge running, the last. */
+	private coat = 0;
+	private surge: { from: number; to: number; t0: number } | null = null;
+	private lastSurge = 0;
 	private readonly lair: HTMLCanvasElement;
 	private light: LampField | null = null;
 	private lightShown = -1;
@@ -333,8 +343,26 @@ export class B7Lacquer {
 		this.dirty.add(Math.floor(v / this.tz) * this.tw + Math.floor(u / this.tz));
 	}
 
-	/** The infection: the pixels the front crossed written in (and their lime), the lamps' changes. */
-	update(infection: number): void {
+	/** The infection, in waves (`WAVE_*`): the pixels the front crossed written in (and their lime),
+	 *  the lamps' changes. `time`: the scene's clock, s. */
+	update(target: number, time: number): void {
+		if (target < this.coat - 1e-6) {
+			// back (the mock-up's buttons): straight there
+			this.coat = target;
+			this.surge = null;
+		} else if (!this.surge && target > this.coat) {
+			if (target - this.coat >= WAVE_STEP || time - this.lastSurge >= WAVE_EVERY)
+				this.surge = { from: this.coat, to: target, t0: time };
+		}
+		if (this.surge) {
+			const k = Math.max(0, Math.min(1, (time - this.surge.t0) / WAVE_TIME));
+			this.coat = this.surge.from + (this.surge.to - this.surge.from) * (1 - (1 - k) ** 3);
+			if (k >= 1) {
+				this.surge = null;
+				this.lastSurge = time;
+			}
+		}
+		const infection = this.coat;
 		this.inf = infection;
 		const lv = this.light?.version ?? -1;
 		if (lv !== this.lightShown) {

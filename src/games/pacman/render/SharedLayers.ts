@@ -187,13 +187,20 @@ export class SharedLayers {
 		}
 		const combat = level.combat;
 		const hypnosis = level.hypnosis;
+		// the station runs its own power cell (`StationRun.power`)
+		const stationPower = level.stationRun?.power ?? 0;
 		const powered =
-			level.profile === 'ms-pacman'
+			stationPower > 0 ||
+			(level.profile === 'ms-pacman'
 				? Boolean(hypnosis && hypnosis.overdriveActive)
-				: Boolean(combat && combat.isPowerActive);
+				: Boolean(combat && combat.isPowerActive));
 		// the powered look calms down over the power's last two seconds
 		const left =
-			level.profile === 'ms-pacman' ? (hypnosis?.overdriveTimer ?? 0) : (combat?.powerTimer ?? 0);
+			stationPower > 0
+				? stationPower
+				: level.profile === 'ms-pacman'
+					? (hypnosis?.overdriveTimer ?? 0)
+					: (combat?.powerTimer ?? 0);
 		const ending = powered && left < 2;
 		return {
 			look: powered ? 'energized' : 'normal',

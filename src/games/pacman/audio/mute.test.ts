@@ -134,3 +134,40 @@ describe('mute', () => {
 		player.destroy();
 	});
 });
+
+describe('the sound control: the switch and the slider as one', () => {
+	beforeEach(() => {
+		vi.resetModules();
+		vi.stubGlobal('localStorage', new FakeStorage());
+	});
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('switches off at 0 on the slider, keeping the last volume for the switch', async () => {
+		const a = await import('./audioSettings');
+		a.setSoundLevel(0.7);
+		expect(get(a.muted)).toBe(false);
+		expect(get(a.volume)).toBeCloseTo(0.7);
+		a.setSoundLevel(0);
+		expect(get(a.muted)).toBe(true);
+		expect(get(a.volume)).toBeCloseTo(0.7);
+		a.toggleSound();
+		expect(get(a.muted)).toBe(false);
+		expect(get(a.volume)).toBeCloseTo(0.7);
+	});
+
+	it('comes back on at half when no volume was heard; a slider move switches it on', async () => {
+		const a = await import('./audioSettings');
+		a.volume.set(0);
+		a.muted.set(true);
+		a.toggleSound();
+		expect(get(a.muted)).toBe(false);
+		expect(get(a.volume)).toBeCloseTo(0.5);
+		a.toggleSound();
+		expect(get(a.muted)).toBe(true);
+		a.setSoundLevel(0.3);
+		expect(get(a.muted)).toBe(false);
+		expect(get(a.volume)).toBeCloseTo(0.3);
+	});
+});

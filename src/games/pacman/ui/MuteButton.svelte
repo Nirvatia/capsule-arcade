@@ -2,9 +2,10 @@
 	HUD (a wooden or icy disc, ink line, a glint) in the colours of the world on screen, and the
 	volume slider beside it (it slides out on hover; on a touch screen it stays out when there
 	is room beside the board). Neither keeps focus, so Space, Enter and the arrows keep driving
-	the game after a click or a drag. Moving the volume up from silence unmutes. -->
+	the game after a click or a drag. They are one control: switched off, the slider stands at 0;
+	the slider at 0 switches the sound off, above 0 on; switched back on, the last volume returns. -->
 <script lang="ts">
-	import { muted, volume } from '../audio/audioSettings';
+	import { muted, setSoundLevel, toggleSound, volume } from '../audio/audioSettings';
 	import { t } from './i18n';
 	import { hudFrame } from './hud/hudFrame';
 	import { HELL_THEME, SEASON_THEMES, STATION_THEME, isSeasonKey } from './hud/season/seasonThemes';
@@ -29,14 +30,11 @@
 		retro ? 36 : Math.round((layout.mode === 'stack' ? 46 : 54) * layout.scale)
 	);
 	const gap = $derived(Math.round(14 * layout.scale));
-	const percent = $derived(Math.round($volume * 100));
+	/** What the slider shows: 0 while the sound is off. */
+	const percent = $derived($muted ? 0 : Math.round($volume * 100));
 
 	function onVolume(event: Event & { currentTarget: HTMLInputElement }): void {
-		const value = Number(event.currentTarget.value) / 100;
-		volume.set(value);
-		if (value > 0 && $muted) {
-			muted.set(false);
-		}
+		setSoundLevel(Number(event.currentTarget.value) / 100);
 	}
 </script>
 
@@ -68,7 +66,7 @@
 		title={label}
 		tabindex="-1"
 		onmousedown={(event) => event.preventDefault()}
-		onclick={() => muted.toggle()}
+		onclick={() => toggleSound()}
 	>
 		{#if retro}
 			<svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">

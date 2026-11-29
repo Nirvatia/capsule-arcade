@@ -37,6 +37,10 @@ two-tone siren, a fast bass, stabs.
 
 ## The placeholders
 
+The calm was redone tenser (the owner, 2026-11-29: the first was too relaxing): no pad; a driven
+bass with a sub under its roots, a kick pushed every second bar, ticking sixteenths, a drone beating
+a minor second (E against F), dissonant stab clusters and a riser into every fourth bar; the same
+24 bars at 124 bpm, so the dread layer still sums with it.
 Synthesised offline by `node prototypes/pacman/music/station.mjs calm|dread|escape out.wav`, then
 `ffmpeg … -q:a 4 static/assets/pacman/music/station-<kind>.ogg`: `station-calm` (24 bars at
 124 bpm: the kick, hats, claps, the rolling bass, a pad, stabs), `station-dread` (the same 24

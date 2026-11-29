@@ -28,6 +28,7 @@ import { SQUAD_TUNE, StationSquad, type SquadTactic } from './StationSquad';
 import { StationEscape, escapeGoal } from './StationEscape';
 import { EscapeRush } from './EscapeRush';
 import type { StationSound } from '../../audio/StationSynth';
+import type { PacmanAudioCue, PacmanFx } from '../../core/Events';
 
 export const RUN_TUNE = {
 	hp: 3,
@@ -173,6 +174,9 @@ export class StationRun {
 	end: 'out' | 'taken' | null = null;
 	/** Where its sounds go (the level wires the audio's bus). */
 	sound: (s: StationSound) => void = () => undefined;
+	/** Where its gameplay effects and shared cues go (`fx:event`, `audio:cue`). */
+	fx: (e: PacmanFx) => void = () => undefined;
+	cue: (c: PacmanAudioCue) => void = () => undefined;
 	private lastPhase = 'calm';
 	private folding = new Set<string>();
 	popups: StationPopup[] = [];
@@ -457,7 +461,8 @@ export class StationRun {
 				this.chain += 1;
 				const pts = 200 * 2 ** Math.min(3, this.chain - 1);
 				this.score.add(pts);
-				this.popup(gp.x, gp.y - 0.4, String(pts));
+				this.fx({ kind: 'ghost-eaten', x: gp.x, y: gp.y, points: pts, ghost: ghost.kind });
+				this.cue('ghost-eaten');
 				continue;
 			}
 			if (
@@ -484,6 +489,7 @@ export class StationRun {
 		this.pulse = 0;
 		this.popup(p.x, p.y - 0.5, '-1');
 		this.sound('hit');
+		this.fx({ kind: 'hit', x: p.x, y: p.y });
 		const hero = under(p);
 		for (const g of this.ghosts.list) {
 			const near = Math.hypot(g.position.x - p.x, g.position.y - p.y) < RUN_TUNE.pulseReach;
