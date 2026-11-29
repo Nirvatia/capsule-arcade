@@ -22,7 +22,6 @@ type CandState = PretenderState;
 
 import { SICK_RGB, WallHive, type WallMaterial } from './wallHive';
 import { StationLight } from './lightPass';
-import { drawLamp, lampLight, type LampLook, type LampOpts } from './lampLooks';
 const view = document.getElementById('view') as HTMLCanvasElement;
 const ctx = view.getContext('2d') as CanvasRenderingContext2D;
 const bar = document.getElementById('bar') as HTMLDivElement;
@@ -113,15 +112,14 @@ const open = (x: number, y: number) => y >= 0 && y < H && x >= 0 && x < W && OPE
 
 type RingMode = 'cycle' | 'guide' | 'charge' | 'lit' | 'press' | 'torn' | 'off';
 type Pick = 'now' | 'off';
-type Mim = 'now' | 'off' | LampLook;
-const isLamp = (m: Mim): m is LampLook => m === 'drop' || m === 'maw' || m === 'bell';
+type Mim = 'now' | 'off';
 type Lure = 'on' | 'off';
 const st = {
 	inf: 0.65,
 	alarm: false,
 	ring: 'off' as RingMode,
 	zoom: 1,
-	mimic: 'drop' as Mim,
+	mimic: 'now' as Mim,
 	rage: 'off' as Pick,
 	lure: 'off' as Lure,
 	big: false,
@@ -138,9 +136,6 @@ const NOTES: Record<string, string> = {
 	'look-membrane': 'Мембрана: матовая тёмная кожа, жилы под ней мягкими тенями, больной свет малиновый',
 	'lit-lit': 'Свет v4: пятна от ламп станции на полу, тени у подножия стен и падающие вниз-вправо, сталь стен темнее пола, глянец ловит лампы, еда мельче; лампы гаснут с заражением',
 	'mimic-now': 'Мимики как в игре: степперы',
-	'mimic-drop': 'Капля: живой свет в лаковой оболочке, остриё отстаёт, лицо-прорези (свет плещется, следы, отблеск в стенах)',
-	'mimic-maw': 'Пасть: лаковый ком, почти весь — жующая зубастая пасть, глазки сверху',
-	'mimic-bell': 'Колокол: купол, подол бежит волной, глаза-дуги и дышащее «О»',
 	'lure-on': 'Приманка: циановая шашка, как в игре',
 	'ring-cycle': 'Круг, как в игре: контур → зарядка по контуру → горит',
 };
@@ -210,9 +205,6 @@ const GROUPS: Group[] = [
 		key: 'mimic',
 		items: [
 			['Как в игре', 'now'],
-			['Капля', 'drop'],
-			['Пасть', 'maw'],
-			['Колокол', 'bell'],
 			['Выкл', 'off']
 		]
 	},
@@ -475,7 +467,7 @@ function sporeAt(S: number, t: number) {
 	};
 }
 
-/** The picked calm look (the game's Pretender or a candidate) in `cs`. */
+/** The squad's look (the game's stepper) in `cs`. */
 function drawMimic(
 	c: CanvasRenderingContext2D,
 	x: number,
@@ -483,22 +475,9 @@ function drawMimic(
 	S: number,
 	kind: GhostKind,
 	cs: CandState,
-	o: PretenderOpts,
-	extra: Partial<LampOpts> = {}
+	o: PretenderOpts
 ): void {
 	if (st.mimic === 'off') return;
-	if (isLamp(st.mimic)) {
-		drawLamp(c, x, y, S, kind, cs, st.mimic, {
-			lookX: o.lookX,
-			lookY: o.lookY,
-			time: o.time,
-			fold: o.fold,
-			flashing: o.flashing,
-			white: o.white,
-			...extra
-		});
-		return;
-	}
 	drawPretender(c, x, y, S, kind, cs, o);
 }
 
@@ -553,13 +532,7 @@ function sheet(c: CanvasRenderingContext2D, vw: number, t: number): void {
 			spore: sporeAt(S, t),
 			...extra
 		};
-		const moving = cs !== 'mimic';
-		const trail = moving
-			? Array.from({ length: 9 }, (_, j) => ({ x: -dx * (j + 1) * S * 0.08, y: -dy * (j + 1) * S * 0.08 }))
-			: [];
-		const prints = moving ? Array.from({ length: 3 }, (_, j) => ({ x: -dx * (j + 1) * S * 0.35, y: -dy * (j + 1) * S * 0.35, age: (j + 1) / 4 })) : [];
-		const eyeOpen = smoothstep(0.55, 0.62, (t % 3.1) / 3.1) * (1 - smoothstep(0.7, 0.78, (t % 3.1) / 3.1));
-		drawMimic(c, cx, cy, S, kind, cs, o, { trail, prints, eyeOpen: fold > 0.95 ? eyeOpen : 0 });
+		drawMimic(c, cx, cy, S, kind, cs, o);
 		c.fillStyle = '#9fb0aa';
 		c.textAlign = 'center';
 		c.fillText(label, cx, cy + 62);
@@ -672,15 +645,6 @@ function frame(now: number): void {
 		ctx.translate(L.offsetX - sc.tx(0) * zk, L.offsetY - sc.ty(0) * zk);
 		ctx.scale(zk, zk);
 		sl.drawAir(ctx, t);
-		// the squad's own light caught in the walls' lacquer near each
-		if (isLamp(st.mimic))
-			sl.drawGlints(
-				ctx,
-				walkers.map((w) => {
-					const p = walkerAt(w, t);
-					return { x: p.x, y: p.y, rgb: lampLight(w.kind, st.rage !== 'off' ? 'rage' : 'hunt'), power: 1 };
-				})
-			);
 		ctx.restore();
 	}
 	const S = L.tileSize;
@@ -693,8 +657,7 @@ function frame(now: number): void {
 		drawRing(ctx, L, ring, ringLook, t);
 		for (const p of ring.posts) {
 			const g = new RailGait();
-			if (isLamp(st.mimic)) drawMimic(ctx, L.offsetX + (p.x + 0.5) * S, L.offsetY + (p.y + 0.5) * S, S, p.kind, ph.lit ? 'hunt' : 'tell', look(g, 0, 1, t));
-			else drawPretender(ctx, L.offsetX + (p.x + 0.5) * S, L.offsetY + (p.y + 0.5) * S, S, p.kind, ph.lit ? 'hunt' : 'tell', look(g, 0, 1, t));
+			drawPretender(ctx, L.offsetX + (p.x + 0.5) * S, L.offsetY + (p.y + 0.5) * S, S, p.kind, ph.lit ? 'hunt' : 'tell', look(g, 0, 1, t));
 		}
 	}
 	if (st.rage !== 'off' || st.mimic !== 'off') {
@@ -705,18 +668,7 @@ function frame(now: number): void {
 			if (st.mimic !== 'off') {
 				const px = L.offsetX + p.x * S;
 				const py = L.offsetY + p.y * S;
-				const trail = [];
-				for (let j = 1; j <= 9; j++) {
-					const q = walkerAt(w, t - j * 0.032);
-					trail.push({ x: L.offsetX + q.x * S - px, y: L.offsetY + q.y * S - py });
-				}
-				// its glowing prints on the floor, fading over about 1.5 s
-				const prints = [];
-				for (let j = 1; j <= 7; j++) {
-					const q = walkerAt(w, t - j * 0.22);
-					prints.push({ x: L.offsetX + q.x * S - px, y: L.offsetY + q.y * S - py, age: j / 8 });
-				}
-				drawMimic(ctx, px, py, S, w.kind, st.rage !== 'off' ? 'rage' : 'hunt', o, { trail, prints });
+				drawMimic(ctx, px, py, S, w.kind, st.rage !== 'off' ? 'rage' : 'hunt', o);
 			}
 			else drawRage(ctx, L.offsetX + p.x * S, L.offsetY + p.y * S, S, w.kind, o);
 		}

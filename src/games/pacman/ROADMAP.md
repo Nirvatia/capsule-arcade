@@ -376,6 +376,9 @@ last (see Later).
          chewing, a blinking face per kind and per state, its light on the floor, glowing prints
          fading behind, its colour caught in the walls' lacquer (`lightPass.drawGlints`); 0.67 ×
          0.89, 0.75 × 0.76, 0.67 × 0.84 of a tile.
+         The owner (same day): **the stepper is better than all of them**; the lamps failed as
+         black bodies lost in the maze, floor marks as noise, carved faces without expression, no
+         feeling of a living thing. Removed from the page; the steppers stand on the lacquer again.
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
          the station's HUD; both heroes' station look (a prototype first); the hatch, the doors
          and the route's art; the caught transition and the world turn; sound; a performance
