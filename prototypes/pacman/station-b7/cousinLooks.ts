@@ -1,26 +1,31 @@
 // Cousins of the stepper for the lacquer-and-lime station (the owner, 2026-11-29: the stepper beats
-// every other candidate, and now we know why: its body is its colour, nothing on the floor round
-// it, a real cartoon face, and it is alive because it walks on the floor). Built from the stepper's
-// own toolkit (`render/station/stepper`: the cel bands, the ink, the eyes, the mouths, the kinds'
-// crests, the maniac's face) so they share its manner and its states; what differs is the body and
-// how it moves:
-//   hopper       a round body on two frog legs, moving by hops: squashed as it lands, stretched in
-//                the air, its shadow shrinking as it rises;
-//   caterpillar  a head with the face and two segments behind it that follow its path exactly
-//                (they bend round a corner), little feet rippling under them;
-//   strider      a round body on two long bird legs, knees bending back, a long stride, the body
-//                bobbing with each step.
-// Drawn at 0.9 of a tile like the stepper.
+// every other candidate, and we know why: its body is its colour, nothing on the floor round it, a
+// real cartoon face, alive because it walks). Built from the stepper's own toolkit
+// (`render/station/stepper`) so they share its manner and its states. Round 2 (the owner: the
+// hopper is nearly the stepper, the strider clumsy, the caterpillar small but promising): bodies
+// that follow the head along the rails, so a corner bends them and the rails stop being a problem:
+//   caterpillar  a stepper-sized head (no feet) and three segments following its path on rippling
+//                feet; the body talks: it rears up like a cobra in the tell, bunches up like an
+//                accordion and shakes in the fright, its segments swell and pound in the rage,
+//                stretch out as it runs; each kind's segments its own (BLINKY spines, PINKY
+//                stripes and a bulb on the tail, INKY a little lamp on each, CLYDE fat and
+//                dragging);
+//   centipede    the same body with as many segments as the infection gives (here by kind:
+//                BLINKY 1, PINKY 2, INKY 3, CLYDE 4, to see the lengths);
+//   brood        a stepper with two little ones following in file; they copy her a moment late,
+//                scatter in the fright and gather again;
+//   diver        a head swimming through the floor: its body arches out of the floor and back in
+//                behind it like a dolphin's, a ripple where it goes under; in the ambush it sinks.
 import type { GhostKind } from '../../../src/games/pacman/logic/actors/GhostModel';
 import {
 	bodyShape,
 	cel,
 	crest,
 	disc,
+	drawStepper,
 	drawStepperEyes,
 	ell,
 	eyeCalm,
-	INK,
 	lerpRGB,
 	mouthCalm,
 	mouthScared,
@@ -35,7 +40,7 @@ import {
 } from '../../../src/games/pacman/render/station/stepper';
 import { drawManicFace } from '../../../src/games/pacman/render/station/stepperRage';
 
-export type CousinLook = 'hopper' | 'caterpillar' | 'strider';
+export type CousinLook = 'caterpillar' | 'centipede' | 'brood' | 'diver';
 export type CousinState = 'hunt' | 'tell' | 'rage' | 'fright' | 'eyes' | 'mimic';
 export interface CousinOpts {
 	readonly lookX: number;
@@ -135,44 +140,7 @@ function face(c: Ctx, kind: GhostKind, m: Mood, fx: number, fy: number, er: numb
 	drawManicFace(c, { x: fx, y: fy, alpha: fury, open, px, faceX: m.o.faceX, faceY: m.o.faceY });
 }
 
-// ---------------------------------------------------------------------------------- the hopper
-function drawHopper(c: Ctx, kind: GhostKind, m: Mood, px: number): void {
-	const o = m.o;
-	const soul = SOUL[kind];
-	const dx = o.lookX || o.lookY ? o.lookX : 0;
-	// a hop every two strides; the angry go far, the dozy barely leave the floor
-	const ph = o.step * soul.speed * 0.5 * (1 + 0.6 * m.heat + 0.8 * m.fright);
-	const u = (((ph / Math.PI) % 1) + 1) % 1;
-	const air = Math.sin(Math.PI * u);
-	const high = (kind === 'CLYDE' ? 0.05 : kind === 'BLINKY' ? 0.09 : 0.07) * air;
-	const land = Math.pow(1 - air, 6);
-	ground(c, m, 1 - 0.45 * air);
-	const sy = 1 + 0.1 * air - 0.2 * land - 0.05 * m.tell;
-	const sx = 1 - 0.05 * air + 0.16 * land;
-	const open = (0.5 + 0.5 * Math.sin(o.time * 8)) * m.heat;
-	c.save();
-	c.translate(dx * 0.03, -high);
-	// the legs: folded at the sides on the ground, thrown out behind in the air
-	for (const side of [-1, 1]) {
-		const ext = air;
-		const kx = side * (0.27 - 0.03 * ext) - dx * 0.06 * ext;
-		const ky = 0.12 + 0.06 * ext;
-		cel(c, ell(kx, ky, 0.1, 0.07, side * (0.5 + 0.5 * ext)), m.kindPal, px, { ink: 0.03, sh: 0.022, lightK: 0.58, lightOff: 0.016 });
-		cel(c, ell(kx + side * 0.03 - dx * 0.08 * ext, 0.23 + 0.1 * ext, 0.1, 0.05, 0), m.kindPal, px, { ink: 0.03, sh: 0.02, lightK: 0.58, lightOff: 0.014 });
-	}
-	c.save();
-	c.scale(sx, sy);
-	crest(c, m.kindPal, kind, o, 0, -0.275, dx * 0.08 * (1 + air), px);
-	const body = bodyShape(1.02, 0.95);
-	cel(c, body, m.p, px, { ink: 0.042, sh: 0.062, lightK: 0.66, lightOff: 0.058 });
-	gel(c, body, m, px);
-	face(c, kind, m, dx * 0.09, -0.02 + 0.045 * m.heat, 0.105, 0.145, px, open);
-	c.restore();
-	c.restore();
-}
-
-// ----------------------------------------------------------------------------- the caterpillar
-/** The point `d` (tiles) back along the trail (in tiles), or straight behind it. */
+/** The point `d` back along the trail (both in the same units), or straight behind it. */
 function back(tr: ReadonlyArray<{ x: number; y: number }>, d: number, dx: number, dy: number): [number, number] {
 	let left = d;
 	let px = 0;
@@ -187,103 +155,185 @@ function back(tr: ReadonlyArray<{ x: number; y: number }>, d: number, dx: number
 	return [px - dx * left, py - dy * left];
 }
 
-function drawCaterpillar(c: Ctx, kind: GhostKind, m: Mood, px: number, S: number, trail: ReadonlyArray<{ x: number; y: number }>): void {
-	const o = m.o;
-	const soul = SOUL[kind];
-	const dx = o.lookX || o.lookY ? o.lookX : 0;
-	const dy = o.lookX || o.lookY ? o.lookY : 1;
-	const ph = o.step * soul.speed * (1 + 0.75 * m.heat + 0.9 * m.fright);
-	const tr = trail.map((q) => ({ x: q.x / S, y: q.y / S }));
-	const segs = [
-		{ d: 0.21, r: 0.15 },
-		{ d: 0.36, r: 0.11 }
-	].map((s, i) => {
-		const [x, y] = back(tr, s.d, dx, dy);
-		const bob = Math.max(0, Math.sin(ph - (i + 1) * 1.2)) * 0.03;
-		return { x: x * 0.95, y: y * 0.62 + 0.13 - bob, r: s.r, i };
-	});
-	ground(c, m, 0.9);
-	// the segments behind (far first), each on two little feet that ripple
-	const order = [...segs].sort((a, b) => a.y - b.y);
-	const paintSeg = (s: (typeof segs)[number]) => {
-		for (const side of [-1, 1]) {
-			const lift = Math.max(0, Math.sin(ph - (s.i + 1) * 1.2 + (side > 0 ? Math.PI : 0)));
-			cel(c, ell(s.x + side * s.r * 0.6, s.y + s.r * 0.85 - lift * 0.035, 0.045, 0.032), m.kindPal, px, { ink: 0.024, sh: 0.012, lightK: 0.55, lightOff: 0.01 });
-		}
-		cel(c, ell(s.x, s.y, s.r, s.r * 0.88), m.kindPal, px, { ink: 0.034, sh: 0.034, lightK: 0.62, lightOff: 0.03 });
-		disc(c, s.x - s.r * 0.35, s.y - s.r * 0.4, s.r * 0.14, 'rgba(255, 255, 255, 0.6)');
-	};
-	const behind = order.filter((s) => s.y <= 0.13 || dy > 0);
-	const front = order.filter((s) => !behind.includes(s));
-	for (const s of behind) paintSeg(s);
-	// the head: the face, its feet under it, the crest
-	const hb = Math.max(0, Math.sin(ph)) * 0.03;
-	const open = (0.5 + 0.5 * Math.sin(o.time * 8)) * m.heat;
-	for (const side of [-1, 1]) {
-		const lift = Math.max(0, Math.sin(ph + (side > 0 ? Math.PI : 0)));
-		cel(c, ell(side * 0.13, 0.25 - lift * 0.04, 0.07, 0.05), m.kindPal, px, { ink: 0.026, sh: 0.016, lightK: 0.55, lightOff: 0.012 });
-	}
-	c.save();
-	c.translate(dx * 0.04, -hb);
-	c.scale(0.83, 0.83);
-	crest(c, m.kindPal, kind, o, 0, -0.275, dx * 0.08, px);
-	const body = bodyShape(1, 0.98);
-	cel(c, body, m.p, px, { ink: 0.046, sh: 0.062, lightK: 0.66, lightOff: 0.058 });
-	gel(c, body, m, px);
-	face(c, kind, m, dx * 0.09, -0.02 + 0.045 * m.heat, 0.11, 0.15, px, open);
-	c.restore();
-	for (const s of front) paintSeg(s);
+/** How fast it goes, 0..1, from the trail (in S units). */
+function speedOf(tr: ReadonlyArray<{ x: number; y: number }>): number {
+	if (!tr.length) return 0;
+	return clamp(Math.hypot(tr[0].x, tr[0].y) / 0.16, 0, 1);
 }
 
-// --------------------------------------------------------------------------------- the strider
-function drawStrider(c: Ctx, kind: GhostKind, m: Mood, px: number): void {
+/** The head without feet: the crest, the gel body, the face (stepper-sized at `k` 1). */
+function head(c: Ctx, kind: GhostKind, m: Mood, px: number, k: number, lift: number): void {
 	const o = m.o;
-	const soul = SOUL[kind];
 	const dx = o.lookX || o.lookY ? o.lookX : 0;
-	const dy = o.lookX || o.lookY ? o.lookY : 1;
-	const ph = o.step * soul.speed * 0.8 * (1 + 0.75 * m.heat + 0.9 * m.fright);
-	const bob = Math.abs(Math.cos(ph)) * 0.035;
-	const hipY = -0.02 - bob;
-	ground(c, m, 0.85);
-	const feet = [-1, 1].map((side) => {
-		const sw = Math.sin(ph + (side > 0 ? Math.PI : 0));
-		const lift = Math.max(0, sw);
-		const u = 0.14 * sw;
-		return { side, x: dx * u + side * 0.1 * (dy !== 0 ? 1 : 0.6), y: 0.3 + dy * u * 0.4 - lift * 0.07, lift };
-	});
-	const leg = (f: (typeof feet)[number]) => {
-		const hx = f.side * 0.08;
-		const hy = hipY + 0.12;
-		// the knee bends back from the way, like a bird's
-		const kx = (hx + f.x) / 2 - dx * 0.07 + f.side * 0.03;
-		const ky = (hy + f.y) / 2 - 0.02 - dy * 0.04;
-		c.beginPath();
-		c.moveTo(hx, hy);
-		c.lineTo(kx, ky);
-		c.lineTo(f.x, f.y);
-		c.lineCap = 'round';
-		c.lineJoin = 'round';
-		c.strokeStyle = INK;
-		c.lineWidth = Math.max(px * 3.4, 0.062);
-		c.stroke();
-		c.strokeStyle = m.kindPal.base;
-		c.lineWidth = Math.max(px * 1.8, 0.032);
-		c.stroke();
-		cel(c, ell(f.x + dx * 0.03, f.y + 0.01, 0.075, 0.04), m.kindPal, px, { ink: 0.026, sh: 0.016, lightK: 0.55, lightOff: 0.012 });
-	};
-	const far = feet.filter((f) => f.y < 0.3);
-	for (const f of far) leg(f);
 	const open = (0.5 + 0.5 * Math.sin(o.time * 8)) * m.heat;
 	c.save();
-	c.translate(dx * 0.03, hipY - 0.09);
-	c.scale(0.8, 0.8);
-	crest(c, m.kindPal, kind, o, 0, -0.275, dx * 0.08 * (1 + bob * 10), px);
-	const body = bodyShape(1, 1);
-	cel(c, body, m.p, px, { ink: 0.048, sh: 0.062, lightK: 0.66, lightOff: 0.058 });
-	gel(c, body, m, px);
-	face(c, kind, m, dx * 0.09, -0.02 + 0.045 * m.heat, 0.115, 0.15, px, open);
+	c.translate(dx * 0.03, -lift);
+	c.scale(k, k);
+	crest(c, m.kindPal, kind, o, 0, -0.275, dx * 0.08, px / k);
+	const body = bodyShape(1.02 + 0.05 * m.heat, 0.98 - 0.05 * m.heat);
+	cel(c, body, m.p, px / k, { ink: 0.044, sh: 0.062, lightK: 0.66, lightOff: 0.058 });
+	gel(c, body, m, px / k);
+	face(c, kind, m, dx * 0.09, -0.02 + 0.045 * m.heat, 0.105, 0.145, px / k, open);
 	c.restore();
-	for (const f of feet) if (!far.includes(f)) leg(f);
+}
+
+interface Seg {
+	x: number;
+	y: number;
+	r: number;
+	i: number;
+	tail: boolean;
+	lift: number;
+}
+
+/** One segment of the body on its two feet, its kind's mark on it. */
+function segment(c: Ctx, kind: GhostKind, m: Mood, s: Seg, ph: number, px: number): void {
+	const t = m.o.time;
+	for (const side of [-1, 1]) {
+		const f = Math.max(0, Math.sin(ph - (s.i + 1) * 1.1 + (side > 0 ? Math.PI : 0)));
+		cel(c, ell(s.x + side * s.r * 0.62, s.y + s.r * 0.82 - f * 0.04, 0.05, 0.035), m.kindPal, px, { ink: 0.024, sh: 0.012, lightK: 0.55, lightOff: 0.01 });
+	}
+	const y = s.y - s.lift;
+	if (kind === 'BLINKY')
+		cel(
+			c,
+			(cc, ox, oy, kk) => {
+				cc.save();
+				cc.translate(ox, oy);
+				cc.scale(kk, kk);
+				cc.moveTo(s.x - s.r * 0.45, y - s.r * 0.6);
+				cc.lineTo(s.x + s.r * 0.05, y - s.r * 1.45);
+				cc.lineTo(s.x + s.r * 0.45, y - s.r * 0.6);
+				cc.closePath();
+				cc.restore();
+			},
+			m.kindPal,
+			px,
+			{ ink: 0.024, sh: 0.016, lightK: 0.55, lightOff: 0.012 }
+		);
+	cel(c, ell(s.x, y, s.r, s.r * 0.9), m.p, px, { ink: 0.036, sh: s.r * 0.22, lightK: 0.62, lightOff: s.r * 0.18 });
+	if (kind === 'PINKY') {
+		c.save();
+		c.beginPath();
+		c.ellipse(s.x, y, s.r, s.r * 0.9, 0, 0, TAU);
+		c.clip();
+		c.fillStyle = m.kindPal.shade;
+		c.fillRect(s.x - s.r, y - s.r * 0.12, s.r * 2, s.r * 0.24);
+		c.restore();
+		if (s.tail) {
+			cel(c, ell(s.x, y - s.r * 1.25, 0.05, 0.05), m.kindPal, px, { ink: 0.026, sh: 0.014, lightK: 0.55, lightOff: 0.01 });
+			disc(c, s.x - 0.015, y - s.r * 1.3, 0.012, 'rgba(255, 255, 255, 0.85)');
+		}
+	} else if (kind === 'INKY') {
+		const g = c.createRadialGradient(s.x, y - s.r * 0.95, 0, s.x, y - s.r * 0.95, 0.08);
+		g.addColorStop(0, `rgba(180, 248, 255, ${0.85 + 0.15 * Math.sin(t * 6 + s.i)})`);
+		g.addColorStop(1, 'rgba(128, 240, 255, 0)');
+		c.fillStyle = g;
+		c.fillRect(s.x - 0.08, y - s.r * 0.95 - 0.08, 0.16, 0.16);
+		disc(c, s.x, y - s.r * 0.95, 0.02, '#ffffff');
+	}
+	disc(c, s.x - s.r * 0.35, y - s.r * 0.4, s.r * 0.13, 'rgba(255, 255, 255, 0.55)');
+}
+
+/** The caterpillar's body: `n` segments after a stepper-sized head; the body language. */
+function drawCrawler(c: Ctx, kind: GhostKind, m: Mood, px: number, tr: ReadonlyArray<{ x: number; y: number }>, n: number): void {
+	const o = m.o;
+	const soul = SOUL[kind];
+	const t = o.time;
+	const dx = o.lookX || o.lookY ? o.lookX : 0;
+	const dy = o.lookX || o.lookY ? o.lookY : 1;
+	const speed = speedOf(tr);
+	const ph = o.step * soul.speed * (1 + 0.75 * m.heat + 0.9 * m.fright);
+	const fat = kind === 'CLYDE' ? 1.15 : 1;
+	// the spacing: stretched as it runs, bunched up in the fright, dragging for the dozy one
+	const gap = (0.2 + 0.03 * speed) * (1 - 0.42 * m.fright) * (kind === 'CLYDE' ? 1.1 : 1);
+	const segs: Seg[] = [];
+	for (let i = 0; i < n; i++) {
+		const [bx, by] = back(tr, 0.2 + gap * i, dx, dy);
+		const r = (0.17 - 0.012 * i) * fat * (1 + m.heat * (0.12 + 0.06 * Math.sin(t * 12 - i * 1.3)));
+		const jit = m.fright * 0.02;
+		segs.push({
+			x: bx * 0.95 + Math.sin(t * 43 + i * 2) * jit,
+			y: by * 0.62 + 0.12 + Math.cos(t * 39 + i) * jit + (kind === 'CLYDE' ? 0.02 : 0),
+			r,
+			i,
+			tail: i === n - 1,
+			// the tell: it rears up, the front segments rising after the head
+			lift: m.tell * Math.max(0, 0.06 - i * 0.03)
+		});
+	}
+	ground(c, m, 0.95);
+	const order = [...segs].sort((a, b) => a.y - b.y);
+	const before = order.filter((s) => s.y <= 0.12);
+	const after = order.filter((s) => s.y > 0.12);
+	for (const s of before) segment(c, kind, m, s, ph, px);
+	const hb = Math.max(0, Math.sin(ph)) * 0.025;
+	head(c, kind, m, px, 0.94, hb + m.tell * 0.09);
+	for (const s of after) segment(c, kind, m, s, ph, px);
+}
+
+/** The brood: the stepper and two little ones following in file. */
+function drawBrood(c: Ctx, x: number, y: number, S: number, kind: GhostKind, m: Mood, trPx: ReadonlyArray<{ x: number; y: number }>): void {
+	const o = m.o;
+	const dx = o.lookX || o.lookY ? o.lookX : 0;
+	const dy = o.lookX || o.lookY ? o.lookY : 1;
+	const kids = [0.62, 0.95].map((d, i) => {
+		const [bx, by] = back(trPx, d * S, dx * S, dy * S);
+		// in the fright they scatter to the sides and come back
+		const sc = m.fright * Math.sin(o.time * 7 + i * 2.5) * 0.25 * S;
+		return { x: x + bx - dy * sc, y: y + by * 0.8 + dx * sc, i };
+	});
+	const all = [...kids.map((k) => ({ ...k, kid: true })), { x, y, i: -1, kid: false }].sort((a, b) => a.y - b.y);
+	for (const a of all) {
+		if (!a.kid) drawStepper(c, x, y, S, kind, o);
+		else
+			// a moment late: its stride and its face lag behind hers
+			drawStepper(c, a.x, a.y, S * 0.46, kind, { ...o, time: o.time - 0.35 * (a.i + 1), step: o.step * 1.6 - (a.i + 1) });
+	}
+}
+
+/** The diver: the head swims through the floor, its body arching out behind it and back in. */
+function drawDiver(c: Ctx, kind: GhostKind, m: Mood, px: number, tr: ReadonlyArray<{ x: number; y: number }>, fold: number): void {
+	const o = m.o;
+	const dx = o.lookX || o.lookY ? o.lookX : 0;
+	const dy = o.lookX || o.lookY ? o.lookY : 1;
+	const ph = o.step * 0.6;
+	const FLOOR = 0.2;
+	// where the body goes under and comes out: a ripple of the black floor, a wet glint
+	const ripple = (x: number, y: number, k: number) => {
+		c.fillStyle = `rgba(6, 7, 10, ${0.75 * k})`;
+		c.beginPath();
+		c.ellipse(x, y, 0.13 * k, 0.045 * k, 0, 0, TAU);
+		c.fill();
+		c.strokeStyle = `rgba(214, 226, 240, ${0.4 * k})`;
+		c.lineWidth = Math.max(px * 1.4, 0.018);
+		c.beginPath();
+		c.ellipse(x, y, 0.15 * k, 0.055 * k, 0, Math.PI * 1.05, Math.PI * 1.95);
+		c.stroke();
+	};
+	const parts: Array<{ x: number; y: number; h: number; d: number }> = [];
+	for (let d = 0.24; d <= 0.84; d += 0.075) {
+		const [bx, by] = back(tr, d, dx, dy);
+		parts.push({ x: bx * 0.95, y: by * 0.62 + FLOOR, h: Math.sin(ph * 2 - d * 9), d });
+	}
+	// the ripples where the arch crosses the floor
+	for (let j = 1; j < parts.length; j++)
+		if (Math.sign(parts[j].h) !== Math.sign(parts[j - 1].h)) ripple(parts[j].x, parts[j].y, 1 - parts[j].d * 0.5);
+	ripple(0, FLOOR + 0.02, 1);
+	const back2 = parts.filter((p) => p.h > 0 && p.y <= FLOOR);
+	const front = parts.filter((p) => p.h > 0 && p.y > FLOOR);
+	const arch = (p: (typeof parts)[number]) =>
+		cel(c, ell(p.x, p.y - p.h * 0.16 - 0.04, 0.1 * (1 - p.d * 0.45), 0.09 * (1 - p.d * 0.45)), m.p, px, { ink: 0.032, sh: 0.018, lightK: 0.6, lightOff: 0.014 });
+	for (const p of back2) arch(p);
+	// the head out of the floor up to its chin, bobbing; in the ambush it sinks
+	c.save();
+	c.beginPath();
+	c.rect(-0.6, -0.8, 1.2, 0.8 + FLOOR + 0.02);
+	c.clip();
+	const bob = Math.sin(ph * 2) * 0.02;
+	head(c, kind, m, px, 0.9, -0.06 + bob - fold * 0.55);
+	c.restore();
+	for (const p of front) arch(p);
 }
 
 export function drawCousin(c: Ctx, x: number, y: number, tile: number, kind: GhostKind, st: CousinState, look: CousinLook, o: CousinOpts): void {
@@ -294,13 +344,28 @@ export function drawCousin(c: Ctx, x: number, y: number, tile: number, kind: Gho
 	}
 	const fold = st === 'mimic' ? clamp(o.fold ?? 0, 0, 1) : 0;
 	const m = moodOf(kind, st === 'mimic' ? 'hunt' : st, o);
+	const trPx = o.trail ?? [];
+	if (look === 'brood') {
+		c.save();
+		c.globalAlpha *= 1 - smooth(0.6, 0.97, fold);
+		drawBrood(c, x, y, S * (1 - 0.6 * fold), kind, m, trPx);
+		c.restore();
+		return;
+	}
+	const tr = trPx.map((q) => ({ x: q.x / S, y: q.y / S }));
+	const px = 1 / S;
 	c.save();
-	c.translate(x, y + fold * tile * 0.06);
+	c.translate(x, y);
+	if (look === 'diver') {
+		c.scale(S, S);
+		drawDiver(c, kind, m, px, tr, fold);
+		c.restore();
+		return;
+	}
+	c.translate(0, fold * tile * 0.06);
 	c.globalAlpha *= 1 - smooth(0.6, 0.97, fold);
 	c.scale(S * (1 - 0.6 * fold), S * (1 - 0.6 * fold));
-	const px = 1 / S;
-	if (look === 'hopper') drawHopper(c, kind, m, px);
-	else if (look === 'caterpillar') drawCaterpillar(c, kind, m, px, S, o.trail ?? []);
-	else drawStrider(c, kind, m, px);
+	const n = look === 'caterpillar' ? 3 : { BLINKY: 1, PINKY: 2, INKY: 3, CLYDE: 4 }[kind];
+	drawCrawler(c, kind, m, px, tr, n);
 	c.restore();
 }

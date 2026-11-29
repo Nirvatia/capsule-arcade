@@ -385,6 +385,14 @@ last (see Later).
 cousinLooks.ts`): the hopper (frog legs, hops), the caterpillar (a head and two segments
          following its path), the strider (two long bird legs); 0.82 × 0.92 (at a hop's top),
          0.76 × 0.89, 0.56 × 0.90 of a tile.
+         The owner: the hopper is nearly the stepper, the strider clumsy, the caterpillar small but
+         with the most promise (the body following the head turns the rails into its motion).
+         Round 2, four apart (`cousinLooks`): the caterpillar 2.0 (a stepper-sized head, three
+         segments, the body talks: rears up in the tell, an accordion in the fright, swells in the
+         rage; kinds' segments), the centipede (its length grows with the infection; on the page
+         1-4 segments by kind), the brood (a stepper and two little ones in file), the diver (the
+         head swims through the floor, the body arching out and back in). The body is longer than a
+         tile on purpose: the head keeps the stepper's size.
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
          the station's HUD; both heroes' station look (a prototype first); the hatch, the doors
          and the route's art; the caught transition and the world turn; sound; a performance
