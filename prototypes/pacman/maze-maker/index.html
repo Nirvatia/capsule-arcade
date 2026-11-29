@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Конструктор лабиринтов</title>
+    <!-- The owner's maze maker, drawn by the game's summer (maze-maker/main.ts).
+         `node prototypes/pacman/build.mjs maze-maker`; open as a file. -->
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #1f2a3a;
+        --mute: #5b6a7c;
+        --line: #c9d6e3;
+        --panel: #f6f9fc;
+        --accent: #e07a2e;
+        --bad: #c8323a;
+        --warn: #c68114;
+        --good: #2f8a4e;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; font: 13px/1.35 system-ui, sans-serif; color: var(--ink); background: #dbe7f1; }
+      #app { display: flex; height: 100%; }
+      #stage { position: relative; flex: 1; min-width: 0; }
+      #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+      body.testing #cv { cursor: default; }
+      #side { width: 330px; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 10px 12px 24px; }
+      h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mute); margin: 14px 0 6px; }
+      h2:first-child { margin-top: 2px; }
+      .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+      .row + .row { margin-top: 6px; }
+      button, select, input[type='text'] { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; }
+      button { cursor: pointer; }
+      button:hover:not(:disabled) { border-color: #9fb3c8; background: #fbfdff; }
+      button:disabled { opacity: 0.45; cursor: default; }
+      button.primary { background: var(--accent); border-color: #c4621a; color: #fff; font-weight: 600; }
+      button.primary:hover { background: #ea8a3e; }
+      select { flex: 1; }
+      input[type='text'] { flex: 1; min-width: 0; }
+      kbd { font: 11px ui-monospace, monospace; border: 1px solid #b5c3d2; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; color: var(--mute); background: #fff; }
+      .tools { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+      .tool { display: flex; align-items: center; gap: 7px; padding: 4px 6px; text-align: left; }
+      .tool canvas { width: 26px; height: 26px; border-radius: 4px; flex: none; }
+      .tool span { flex: 1; }
+      .tool.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: #fff6ee; }
+      .check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+      #summary { font-weight: 600; padding: 6px 8px; border-radius: 6px; background: #fff; border: 1px solid var(--line); }
+      #summary.ok { color: var(--good); }
+      #summary.bad { color: var(--bad); }
+      #issues { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+      #issues li { display: flex; gap: 6px; align-items: baseline; padding: 5px 7px; border-radius: 6px; background: #fff; border: 1px solid var(--line); cursor: pointer; }
+      #issues li b { width: 8px; height: 8px; border-radius: 50%; flex: none; transform: translateY(-1px); }
+      #issues li.err b { background: var(--bad); }
+      #issues li.warn b { background: var(--warn); }
+      #issues li span { flex: 1; }
+      #issues li small { color: var(--mute); }
+      #issues li.sel { border-color: var(--ink); }
+      .hint { color: var(--mute); font-size: 12px; margin-top: 6px; }
+      #hud { position: absolute; left: 12px; top: 10px; display: none; gap: 14px; font-weight: 600; background: rgba(255, 255, 255, 0.85); padding: 5px 10px; border-radius: 8px; }
+      body.testing #hud { display: flex; }
+      #msg { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); display: none; text-align: center; font-size: 26px; font-weight: 800; color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
+      #msg small { display: block; font-size: 14px; font-weight: 600; margin-top: 6px; }
+      #toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: none; max-width: 80%; background: rgba(31, 42, 58, 0.92); color: #fff; padding: 8px 14px; border-radius: 8px; white-space: pre-line; }
+      #toast.bad { background: rgba(176, 36, 44, 0.95); }
+      #status { position: absolute; right: 10px; bottom: 8px; color: var(--mute); background: rgba(255, 255, 255, 0.8); padding: 2px 8px; border-radius: 6px; font: 12px ui-monospace, monospace; }
+      #drop { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; color: #fff; background: rgba(224, 122, 46, 0.55); border: 4px dashed #fff; }
+      body.dragging #drop { display: flex; }
+      #file { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="stage">
+        <canvas id="cv" tabindex="0"></canvas>
+        <div id="hud"><span id="hScore">Очки: 0</span><span id="hLives">Жизни: 3</span><span id="hDots">Точек: 0</span></div>
+        <div id="msg"></div>
+        <div id="toast"></div>
+        <div id="status"></div>
+        <div id="drop">Отпустите .ts файл карты</div>
+      </div>
+      <aside id="side">
+        <h2>Карта</h2>
+        <div class="row"><select id="preset"></select></div>
+        <div class="row">
+          <button id="bOpen" title="Или перетащите .ts на страницу, или Ctrl+V с текстом карты">📂 Открыть .ts</button>
+          <button id="bNew">Новая</button>
+          <input type="file" id="file" accept=".ts,.txt" />
+        </div>
+        <div class="row">
+          <input type="text" id="eName" value="GRID_06" aria-label="Имя константы" title="Имя константы" />
+          <input type="text" id="eId" value="classic06" aria-label="ID лабиринта" title="ID лабиринта" />
+        </div>
+        <div class="row">
+          <button id="bSave">💾 Скачать .ts</button>
+          <button id="bCopy">Копировать TS</button>
+        </div>
+
+        <h2>Правка</h2>
+        <div class="row">
+          <button id="bUndo" title="Ctrl+Z">↶ Отменить</button>
+          <button id="bRedo" title="Ctrl+Y">↷ Вернуть</button>
+          <button id="bRedraw" title="Перепечь весь мир заново (узоры украшений могут поменяться)">Перерисовать всё</button>
+        </div>
+
+        <h2>Инструменты</h2>
+        <div class="tools" id="tools"></div>
+        <div class="row" style="margin-top: 8px">
+          <label class="check"><input type="checkbox" id="cMirror" checked /> Зеркально <kbd>M</kbd></label>
+          <label class="check"><input type="checkbox" id="cGrid" checked /> Сетка <kbd>G</kbd></label>
+          <label class="check"><input type="checkbox" id="cErr" checked /> Ошибки <kbd>E</kbd></label>
+        </div>
+        <div class="hint">
+          ЛКМ — рисовать, ПКМ — стереть в точку. <kbd>Shift</kbd> + протяжка — прямая линия.
+          <kbd>Alt</kbd> + клик — взять тайл как инструмент.
+        </div>
+
+        <h2>Проверка</h2>
+        <div id="summary"></div>
+        <ul id="issues"></ul>
+
+        <h2>Игра</h2>
+        <div class="row"><button id="bTest" class="primary">▶ Сыграть <kbd>T</kbd></button></div>
+        <div class="hint">Стрелки или WASD, <kbd>R</kbd> заново, <kbd>Esc</kbd> выход.</div>
+      </aside>
+    </div>
+    <script>
+/*SCRIPT*/
+    </script>
+  </body>
+</html>

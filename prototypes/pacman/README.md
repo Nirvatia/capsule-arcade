@@ -48,6 +48,7 @@ Most pages read the query string and/or show buttons. Common ones:
 | `hell-exit` | the hell's lair gate, heartbeat, exit on `grid_doom` |
 | `mood` | the hell's atmosphere / night / ash |
 | `mazes` | the maze layouts |
+| `maze-maker` | the owner's maze maker on the game's summer (`bakeMeadow`, the summer food, power cells, portals, lair gate, turtle ghosts, the orange hero): tools with the mirror, the checks of DESIGN §4 with their cells lit, undo/redo, a draft, a test drive; opens a map's `.ts` (button, drop, Ctrl+V) and saves one. An edit re-bakes only a patch round the changed tiles, so nothing lags or shifts; «Перерисовать всё» re-bakes the whole |
 | `fx` | effects and particles |
 | `death` | the death transitions |
 | `shift` | the season-turn transition |
