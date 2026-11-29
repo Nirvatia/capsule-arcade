@@ -99,20 +99,26 @@ describe('the station level', () => {
 		]);
 	});
 
-	it('shuts the vent shafts from the alarm on, to the hero and the squad alike', () => {
+	it('keeps the shafts shut in act I, opens them at the breach, slams them one by one at the alarm', () => {
 		const s = level();
-		const { progress, season, grid } = s.session;
+		const { progress, season, grid, player } = s.session;
 		const shaft = s.run.layout.shafts[0];
-		expect(grid.isPlayerWalkable(shaft.x, shaft.y)).toBe(true);
-		expect(grid.teleportDestination(shaft.x, shaft.y)).toBeDefined();
+		// act I: they lead into the shut top deck
+		expect(s.run.act).toBe(1);
+		expect(grid.isPlayerWalkable(shaft.x, shaft.y)).toBe(false);
+		expect(grid.teleportDestination(shaft.x, shaft.y)).toBeUndefined();
 		const rows = season.grid;
 		for (let y = 0; y < rows.length; y += 1)
 			for (let x = 0; x < rows[y].length; x += 1) if (rows[y][x] === 'DT') progress.collectAt(x, y);
 		s.run.update(1 / 60, false);
+		expect(s.run.act).toBe(2);
+		expect(grid.isPlayerWalkable(shaft.x, shaft.y)).toBe(true);
+		expect(grid.teleportDestination(shaft.x, shaft.y)).toBeDefined();
+		player.placeAt(s.run.layout.relay);
+		s.run.update(1 / 60, false);
 		expect(s.run.escape.state).toBe('armed');
 		// they slam one by one: none yet, then all within a couple of seconds
 		expect(s.run.shaftShut(0).k).toBe(0);
-		expect(grid.isTeleport(shaft.x, shaft.y)).toBe(true);
 		for (let t = 0; t < 2.5; t += 1 / 60) {
 			s.session.ghosts.list.forEach((g) => s.session.ghosts.freeze(g.kind, 1));
 			s.run.update(1 / 60, false);
@@ -137,6 +143,10 @@ describe('the station level', () => {
 		for (let y = 0; y < rows.length; y += 1)
 			for (let x = 0; x < rows[y].length; x += 1) if (rows[y][x] === 'DT') progress.collectAt(x, y);
 		s.run.update(1 / 60, false);
+		// the breach came with the food; the relay brings act III, and the hatch may arm
+		player.placeAt(s.run.layout.relay);
+		s.run.update(1 / 60, false);
+		expect(s.run.act).toBe(3);
 		const cells = (): number =>
 			rows.flatMap((row, y) => row.filter((t, x) => t === 'EU' && !progress.isCollected(x, y)))
 				.length;
@@ -160,6 +170,10 @@ describe('the station level', () => {
 		for (let y = 0; y < rows.length; y += 1)
 			for (let x = 0; x < rows[y].length; x += 1) if (rows[y][x] === 'DT') progress.collectAt(x, y);
 		s.run.update(1 / 60, false);
+		// the breach came with the food; the relay brings act III, and the hatch may arm
+		player.placeAt(s.run.layout.relay);
+		s.run.update(1 / 60, false);
+		expect(s.run.act).toBe(3);
 		expect(s.run.escape.charge).toBe(1);
 		player.placeAt(s.run.layout.console);
 		for (let t = 0; t < 1; t += 1 / 60) {
@@ -184,6 +198,8 @@ describe('the vibration in the escape', () => {
 		for (let y = 0; y < rows.length; y += 1)
 			for (let x = 0; x < rows[y].length; x += 1) if (rows[y][x] === 'DT') food.push([x, y]);
 		for (const [x, y] of food.slice(0, food.length - leave)) progress.collectAt(x, y);
+		s.run.update(1 / 60, false);
+		player.placeAt(s.run.layout.relay);
 		s.run.update(1 / 60, false);
 		player.placeAt(s.run.layout.console);
 		for (let t = 0; t < 8 && s.run.escape.state !== 'running'; t += 1 / 60)
@@ -255,5 +271,96 @@ describe('the vibration in the escape', () => {
 		expect(eaten).toBe(RUN_TUNE.waveFood);
 		s.run.update(1 / 60, false);
 		expect(s.run.waves).toBe(RUN_TUNE.waves + 1);
+	});
+});
+
+describe('the acts', () => {
+	/** Eats `share` of the food (the dots, in reading order). */
+	function eat(s: ReturnType<typeof level>, share: number): void {
+		const { progress, season } = s.session;
+		const rows = season.grid;
+		const food: Array<[number, number]> = [];
+		for (let y = 0; y < rows.length; y += 1)
+			for (let x = 0; x < rows[y].length; x += 1) if (rows[y][x] === 'DT') food.push([x, y]);
+		// from the bottom up: the top deck's food is out of reach in act I
+		food.reverse();
+		for (const [x, y] of food.slice(0, Math.ceil(food.length * share))) progress.collectAt(x, y);
+	}
+
+	it('places the top deck bulkheads at the row-7 junctions and the relay at its far end', () => {
+		const layout = stationLayout(GRID_STATION);
+		expect(layout.bulkheads).toEqual([
+			{ x: 2, y: 6 },
+			{ x: 8, y: 6 },
+			{ x: 16, y: 6 },
+			{ x: 22, y: 6 }
+		]);
+		expect(layout.relay.y).toBeGreaterThanOrEqual(2);
+		expect(layout.relay.y).toBeLessThan(6);
+		// far from the hatch, on the other side
+		expect(layout.relay.x).toBeGreaterThan(18);
+	});
+
+	it('act I: the top deck shut, one loose, the rest held, only the vent, the infection low', () => {
+		const s = level();
+		const { grid, ghosts } = s.session;
+		expect(s.run.act).toBe(1);
+		for (const b of s.run.layout.bulkheads) {
+			expect(grid.isPlayerWalkable(b.x, b.y)).toBe(false);
+			expect(grid.isGhostWalkable(b.x, b.y, false)).toBe(false);
+		}
+		for (let t = 0; t < 30; t += 1 / 60) s.run.update(1 / 60, false);
+		const out = ghosts.list.filter((g) => g.state !== 'lair');
+		expect(out.length).toBe(1);
+		expect(s.run.squad.allowed).toEqual(new Set(['vent']));
+		expect(s.run.infection).toBeLessThanOrEqual(RUN_TUNE.act1Cap + 1e-9);
+		expect(s.run.goal()).toBeNull();
+	});
+
+	it('the breach: at a share of the food the bulkheads open and the squad comes out', () => {
+		const s = level();
+		const { grid, ghosts } = s.session;
+		eat(s, RUN_TUNE.breachFood - 0.05);
+		s.run.update(1 / 60, false);
+		expect(s.run.act).toBe(1);
+		eat(s, RUN_TUNE.breachFood + 0.01);
+		s.run.update(1 / 60, false);
+		expect(s.run.act).toBe(2);
+		for (const b of s.run.layout.bulkheads) expect(grid.isPlayerWalkable(b.x, b.y)).toBe(true);
+		for (let t = 0; t < 6; t += 1 / 60) s.run.update(1 / 60, false);
+		expect(ghosts.list.filter((g) => g.state === 'lair').length).toBe(0);
+		expect(s.run.infection).toBeGreaterThanOrEqual(RUN_TUNE.act2Floor - 1e-9);
+		expect(s.run.goal()).toBe('relay');
+	});
+
+	it('the breach comes with the time too', () => {
+		const s = level();
+		for (let t = 0; t < RUN_TUNE.breachTime + 1 && s.run.act === 1; t += 1 / 30) {
+			s.session.ghosts.list.forEach((g) => s.session.ghosts.freeze(g.kind, 1));
+			s.run.update(1 / 30, false);
+		}
+		expect(s.run.act).toBe(2);
+	});
+
+	it('the hatch arms only once the relay is on (act III)', () => {
+		const s = level();
+		const { player } = s.session;
+		eat(s, 1);
+		s.run.update(1 / 60, false);
+		expect(s.run.act).toBe(2);
+		for (let t = 0; t < 1; t += 1 / 60) s.run.update(1 / 60, false);
+		expect(s.run.escape.state).toBe('charging');
+		player.placeAt(s.run.layout.relay);
+		s.run.update(1 / 60, false);
+		expect(s.run.act).toBe(3);
+		expect(s.run.squad.allowed).toBeNull();
+		expect(s.run.escape.state).toBe('armed');
+		expect(s.run.goal()).toBe('console');
+		// the infection climbs to act III's floor over a few seconds
+		for (let t = 0; t < 3; t += 1 / 60) {
+			s.session.ghosts.list.forEach((g) => s.session.ghosts.freeze(g.kind, 1));
+			s.run.update(1 / 60, false);
+		}
+		expect(s.run.infection).toBeGreaterThanOrEqual(RUN_TUNE.act3Floor - 1e-9);
 	});
 });

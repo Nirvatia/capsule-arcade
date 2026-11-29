@@ -8,7 +8,6 @@ import { BOSS_HP, PHASE_THRESHOLDS, PLAYER_MAX_HP } from '../../logic/doom/DoomB
 import { arcadeRound } from '../../config/arcadeConfig';
 import type { AbilityKind } from '../../config/abilityConfig';
 import { RUN_TUNE } from '../../logic/station/StationRun';
-import { escapeGoal } from '../../logic/station/StationEscape';
 
 /** How long a lost heart flashes, s. */
 const HURT_FLASH = 0.9;
@@ -61,8 +60,9 @@ export interface HudStation {
 	readonly infection: number;
 	/** The escape is on: the alarm, the vibration's waves left (two, and more for the food). */
 	readonly escape: boolean;
-	/** Where he has to go now: the console once charged, then the hatch (the HUD's goal line). */
-	readonly goal: 'console' | 'hatch' | null;
+	/** Where he has to go now: the relay in act II, the console once charged, then the hatch
+	 *  (the HUD's goal line). */
+	readonly goal: 'relay' | 'console' | 'hatch' | null;
 	readonly waves: number;
 	readonly wavesMax: number;
 }
@@ -170,7 +170,7 @@ export function buildHudSnapshot(
 				charge: run.escape.charge,
 				infection: run.infection,
 				escape: run.escape.state === 'running',
-				goal: escapeGoal(run.escape.state),
+				goal: run.goal(),
 				waves: run.waves,
 				wavesMax: RUN_TUNE.waves
 			}

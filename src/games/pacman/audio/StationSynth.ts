@@ -3,7 +3,7 @@
  * until real samples: a sting for each play's tell (the fence's rising hum, the ambush's wet
  * clicks, the vent's hiss), the lurker's fold and its grab, a hit, the power cell's charge and
  * crack, the hatch charged, the alarm (a klaxon over a falling bass), the vibration's low hum, a
- * shaft's shutter slamming, the
+ * shaft's shutter slamming, the breach, the relay closing, the
  * way out, and the food: a soft wet pop on two pitches by turns (the station's own chomp). The AudioContext is created on the
  * first sound, after the player has pressed a key.
  */
@@ -18,6 +18,8 @@ export type StationSound =
 	| 'armed'
 	| 'alarm'
 	| 'wave'
+	| 'breach'
+	| 'relay'
 	| 'shutter'
 	| 'out'
 	| 'eat';
@@ -93,6 +95,19 @@ export class StationSynth {
 				this.tone('sine', 72, 54, t, 1.6, 0.22);
 				this.tone('triangle', 144, 110, t, 1.2, 0.07, 600);
 				this.noise(t, 0.6, 'bandpass', 900, 300, 0.03);
+				break;
+			case 'breach':
+				// the containment bursts: a crack of glass, the bulkheads' blow, a falling bass
+				this.noise(t, 0.35, 'highpass', 3000, 6000, 0.14);
+				this.tone('sine', 90, 34, t, 1.1, 0.3);
+				this.noise(t + 0.05, 0.6, 'lowpass', 900, 200, 0.16);
+				this.tone('sawtooth', 220, 110, t + 0.15, 0.9, 0.05, 900);
+				break;
+			case 'relay':
+				// the relay closes: a clunk and the power humming up
+				this.tone('square', 160, 160, t, 0.06, 0.08, 1200);
+				this.tone('sawtooth', 80, 240, t + 0.05, 0.9, 0.07, 1400);
+				this.tone('sine', 480, 720, t + 0.3, 0.6, 0.05);
 				break;
 			case 'shutter':
 				// a heavy shutter landing: a thud and a short metal ring

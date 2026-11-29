@@ -9,17 +9,23 @@
 // runs along the corridors from him and stuns whoever it reaches, shorter the farther (the owner,
 // 2026-11-29, in place of the lure). The alarm slams the vent shafts shut one by one. Out through
 // the hatch: the level is won.
+// The acts (DESIGN.md §7a, v4, the owner 2026-11-29): I, the routine: the top deck shut behind its
+// bulkheads (and the shafts, which lead into it), one creature loose and the rest held behind the
+// containment's glass, only the vent to play, the infection held low; the breach (a share of the
+// food, or the time): the bulkheads blow, the containment bursts, the squad comes out, the lamps
+// falter; II, the emergency: the whole station, the relay at the top deck's far end to reach, the
+// vent and the ambush; III, the hive (the relay on): every tactic, and only now may the hatch arm.
 import { stationLayout, type StationLayout } from './stationLayout';
 import type { GridPoint } from '../maze/GridModel';
 import { GridService } from '../maze/GridService';
 import type { GhostService } from '../actors/GhostService';
-import type { GhostModel } from '../actors/GhostModel';
+import type { GhostKind, GhostModel } from '../actors/GhostModel';
 import type { PlayerService } from '../actors/PlayerService';
 import type { LevelProgress } from '../level/LevelProgress';
 import type { ScoreModel } from '../level/ScoreModel';
 import { isTeleportToken, type GridMatrix } from '../../config/gridConfig';
-import { SQUAD_TUNE, StationSquad } from './StationSquad';
-import { StationEscape } from './StationEscape';
+import { SQUAD_TUNE, StationSquad, type SquadTactic } from './StationSquad';
+import { StationEscape, escapeGoal } from './StationEscape';
 import { EscapeRush } from './EscapeRush';
 import type { StationSound } from '../../audio/StationSynth';
 
@@ -52,6 +58,18 @@ export const RUN_TUNE = {
 	shutDelay: 0.3,
 	shutEvery: 0.3,
 	shutFall: 0.22,
+	/** The breach: at this share of the food eaten, or this long into act I, s. */
+	breachFood: 0.3,
+	breachTime: 100,
+	/** The infection by act: act I's cap, act II's floor and cap, act III's floor; how fast it
+	 *  climbs to a new act's floor, per s. */
+	act1Cap: 0.15,
+	act2Floor: 0.38,
+	act2Cap: 0.66,
+	act3Floor: 0.7,
+	infectionRamp: 0.2,
+	/** The squad let out of the containment at the breach, one every so often, s. */
+	breachEvery: 0.35,
 	/** The infection: its share from the hatch's charge, and the time it takes to fill by itself, s. */
 	infectionCharge: 0.85,
 	infectionTime: 300,
@@ -70,6 +88,8 @@ export class StationGrid extends GridService {
 	shafts: readonly GridPoint[] = [];
 	/** The shafts slammed shut (`x,y`): a wall to all from then on. */
 	readonly shut = new Set<string>();
+	/** Act I's bulkheads, closed (`x,y`): a wall to all. */
+	readonly closed = new Set<string>();
 	private isOpenHatch(x: number, y: number): boolean {
 		return this.escape?.state === 'running' && this.hatch?.x === x && this.hatch?.y === y;
 	}
@@ -79,7 +99,7 @@ export class StationGrid extends GridService {
 	}
 	isPlayerWalkable(x: number, y: number): boolean {
 		if (this.isOpenHatch(x, y)) return true;
-		if (this.isShutShaft(x, y)) return false;
+		if (this.isShutShaft(x, y) || this.closed.has(`${x},${y}`)) return false;
 		return super.isPlayerWalkable(x, y) && !this.escape?.blocks(x, y) && !this.squad?.blocks(x, y);
 	}
 	isTeleport(x: number, y: number): boolean {
@@ -91,6 +111,7 @@ export class StationGrid extends GridService {
 	isGhostWalkable(x: number, y: number, allowLair: boolean): boolean {
 		return (
 			!this.isShutShaft(x, y) &&
+			!this.closed.has(`${x},${y}`) &&
 			super.isGhostWalkable(x, y, allowLair) &&
 			!this.escape?.blocks(x, y) &&
 			(allowLair || !this.escape?.laneBlocks(x, y))
@@ -143,6 +164,12 @@ export class StationRun {
 	/** When the alarm went (the run's time), or -1; the shafts slammed so far. */
 	alarmAt = -1;
 	private slammed = 0;
+	/** The act (I routine, II emergency, III hive); when the breach and the relay came, or -1. */
+	act: 1 | 2 | 3 = 1;
+	breachAt = -1;
+	relayAt = -1;
+	/** Act I's one creature loose (the rest are held in the containment). */
+	private readonly loose: GhostKind | null;
 	end: 'out' | 'taken' | null = null;
 	/** Where its sounds go (the level wires the audio's bus). */
 	sound: (s: StationSound) => void = () => undefined;
@@ -169,7 +196,7 @@ export class StationRun {
 				eaten: (x, y) => isFood(x, y) && progress.isCollected(x, y),
 				food: (x, y) => isFood(x, y) && !progress.isCollected(x, y),
 				cell: (x, y) => rows[y]?.[x] === 'EU',
-				vent: (x, y) => isTeleportToken(rows[y]?.[x] ?? ''),
+				vent: (x, y) => isTeleportToken(rows[y]?.[x] ?? '') && !grid.isShutShaft(x, y),
 				tile: (x, y) => rows[y]?.[x] ?? 'ES',
 				width: rows[0].length,
 				height: rows.length
@@ -193,6 +220,77 @@ export class StationRun {
 		grid.shafts = this.layout.shafts;
 		ghosts.setSquadGuide(this.squad);
 		this.total = progress.remainingDots;
+		this.loose = ghosts.list[0]?.kind ?? null;
+		this.closeDeck();
+	}
+
+	/** The tactics each act allows. */
+	private static readonly TACTICS: Record<1 | 2 | 3, ReadonlySet<SquadTactic> | null> = {
+		1: new Set<SquadTactic>(['vent']),
+		2: new Set<SquadTactic>(['vent', 'ambush']),
+		3: null
+	};
+
+	/** Act I: the top deck shut behind its bulkheads, the shafts (they lead into it) shut. */
+	private closeDeck(): void {
+		this.act = 1;
+		this.breachAt = -1;
+		this.relayAt = -1;
+		this.grid.closed.clear();
+		for (const b of this.layout.bulkheads) this.grid.closed.add(`${b.x},${b.y}`);
+		this.grid.shut.clear();
+		for (const p of this.layout.shafts) this.grid.shut.add(`${p.x},${p.y}`);
+		this.squad.allowed = StationRun.TACTICS[1];
+		this.escape.locked = true;
+	}
+
+	/** Where he has to go now: the relay in act II, the console once the hatch is charged, then
+	 *  the hatch (the HUD's goal line, the goal's mark). */
+	goal(): 'relay' | 'console' | 'hatch' | null {
+		if (this.act === 2) return 'relay';
+		return escapeGoal(this.escape.state);
+	}
+
+	/** The acts: act I holds the squad and waits for the breach; act II waits for the relay. */
+	private updateActs(hero: GridPoint): void {
+		if (this.act === 1) {
+			// the rest stay behind the containment's glass
+			for (const g of this.ghosts.list)
+				if (g.kind !== this.loose && g.state === 'lair') this.ghosts.freeze(g.kind, 0.2);
+			const eaten = this.total > 0 ? (this.total - this.progress.remainingDots) / this.total : 0;
+			if (eaten >= RUN_TUNE.breachFood || this.time >= RUN_TUNE.breachTime) this.breach();
+		} else if (this.act === 2) {
+			const r = this.layout.relay;
+			if (hero.x === r.x && hero.y === r.y) {
+				this.act = 3;
+				this.relayAt = this.time;
+				this.squad.allowed = StationRun.TACTICS[3];
+				this.popup(r.x + 0.5, r.y - 0.4, 'RELAY ON');
+				this.sound('relay');
+			}
+		}
+		this.escape.locked = this.act < 3;
+	}
+
+	/** The breach: the bulkheads blow, the shafts open, the containment bursts and the squad comes
+	 *  out one by one, the lamps falter (the infection climbs to act II's floor). */
+	breach(): void {
+		if (this.act !== 1) return;
+		this.act = 2;
+		this.breachAt = this.time;
+		this.grid.closed.clear();
+		if (this.alarmAt < 0) this.grid.shut.clear();
+		this.squad.allowed = StationRun.TACTICS[2];
+		let i = 0;
+		for (const g of this.ghosts.list) {
+			if (g.state !== 'lair') continue;
+			g.decreaseExitTimer(Math.max(0, g.exitTimer));
+			this.ghosts.freeze(g.kind, 0.4 + i * RUN_TUNE.breachEvery);
+			i += 1;
+		}
+		const door = this.layout.doors[0];
+		if (door) this.popup(door.x + 0.5, door.y - 0.4, 'BREACH');
+		this.sound('breach');
 	}
 
 	/** A fresh attempt at the level: the HP back, the squad calm, the hero at the start. */
@@ -207,7 +305,7 @@ export class StationRun {
 		this.dazed.clear();
 		this.alarmAt = -1;
 		this.slammed = 0;
-		this.grid.shut.clear();
+		this.closeDeck();
 		this.infection = 0;
 		this.time = 0;
 		this.popups = [];
@@ -258,13 +356,23 @@ export class StationRun {
 			}
 		}
 		this.escape.setFood(this.total - this.progress.remainingDots, this.total);
+		this.updateActs(hero);
+		// the infection: the hatch's charge and the time, held within the act's range, climbing to
+		// a new act's floor over a few seconds; never back
+		const base = Math.min(
+			1,
+			RUN_TUNE.infectionCharge * this.escape.charge +
+				(1 - RUN_TUNE.infectionCharge) * Math.min(1, this.time / RUN_TUNE.infectionTime)
+		);
+		const target =
+			this.act === 1
+				? Math.min(base, RUN_TUNE.act1Cap)
+				: this.act === 2
+					? Math.min(RUN_TUNE.act2Cap, Math.max(base, RUN_TUNE.act2Floor))
+					: Math.max(base, RUN_TUNE.act3Floor);
 		this.infection = Math.max(
 			this.infection,
-			Math.min(
-				1,
-				RUN_TUNE.infectionCharge * this.escape.charge +
-					(1 - RUN_TUNE.infectionCharge) * Math.min(1, this.time / RUN_TUNE.infectionTime)
-			)
+			Math.min(target, this.infection + dt * RUN_TUNE.infectionRamp)
 		);
 		if (this.escape.state === 'running') this.infection = Math.min(1, this.infection + dt / 6);
 		const ev = this.escape.update(dt, hero);
@@ -503,7 +611,12 @@ export class StationRun {
 
 	/** How far a shaft's shutter has fallen (0 open .. 1 shut) and the time since it slammed, s. */
 	shaftShut(i: number): { k: number; since: number } {
-		if (this.alarmAt < 0) return { k: 0, since: -1 };
+		// act I: shut (they lead into the shut deck); the breach lifts them
+		if (this.act === 1) return { k: 1, since: 9 };
+		if (this.alarmAt < 0) {
+			const k = 1 - Math.max(0, Math.min(1, (this.time - this.breachAt - 0.6) / 0.5));
+			return { k: this.breachAt < 0 ? 0 : k, since: -1 };
+		}
 		const at = this.alarmAt + RUN_TUNE.shutDelay + i * RUN_TUNE.shutEvery;
 		const k = Math.max(0, Math.min(1, (this.time - at) / RUN_TUNE.shutFall));
 		return { k, since: k >= 1 ? this.time - at - RUN_TUNE.shutFall : -1 };
@@ -511,6 +624,7 @@ export class StationRun {
 
 	/** The shafts slam shut one by one from the alarm: a wall from the moment each lands. */
 	private slamShafts(): void {
+		if (this.alarmAt < 0) return;
 		const shafts = this.layout.shafts;
 		while (this.slammed < shafts.length && this.shaftShut(this.slammed).k >= 1) {
 			const p = shafts[this.slammed];

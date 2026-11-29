@@ -7,6 +7,7 @@ import { GRID_STATION } from '../../../src/games/pacman/config/mazes';
 import type { GhostKind } from '../../../src/games/pacman/logic/actors/GhostModel';
 import type { QuarantineRing } from '../../../src/games/pacman/logic/station/StationSquad';
 import { B7World } from '../../../src/games/pacman/render/station/b7/B7World';
+import { stationLayout } from '../../../src/games/pacman/logic/station/stationLayout';
 import {
 	centipedeSegments,
 	drawPretender,
@@ -65,6 +66,7 @@ const st = {
 	art: 'now' as 'now' | 'sheet',
 	grow: false,
 	wave: false,
+	act: 2 as 1 | 'breach' | 2 | 3,
 	goal: 'console' as 'console' | 'hatch'
 };
 
@@ -98,6 +100,16 @@ const GROUPS: Group[] = [
 		items: [
 			['Вкл', 'sheet'],
 			['Выкл', 'now']
+		]
+	},
+	{
+		label: 'Акт',
+		key: 'act',
+		items: [
+			['I', 1],
+			['Прорыв (повтор)', 'breach'],
+			['II', 2],
+			['III', 3]
 		]
 	},
 	{
@@ -856,7 +868,10 @@ function frame(now: number): void {
 		console: st.alarm ? (st.goal === 'console' ? 'armed' : 'done') : 'idle',
 		shut: () => (st.alarm ? { k: 1, since: 9 } : { k: 0, since: -1 }),
 		present: () => true,
-		show: true
+		show: true,
+		breach: st.act === 1 ? -1 : st.act === 'breach' ? t % 3 : 99,
+		relay: st.act === 1 ? 'dormant' : st.act === 3 ? 'on' : 'live',
+		relaySince: st.act === 3 ? t % 4 : -1
 	});
 	if (st.grow) st.inf = Math.min(1, (t / 60) % 1.08);
 	waveTick(t);
@@ -865,6 +880,10 @@ function frame(now: number): void {
 	world.drawLight(ctx, t, st.inf, st.alarm ? 'alert' : 'quarantine', true);
 	const L = world.layout;
 	const S = L.tileSize;
+	if (!st.alarm && (st.act === 2 || st.act === 'breach')) {
+		const r = stationLayout(GRID_STATION).relay;
+		kit.drawGoal(ctx, L.offsetX + (r.x + 0.5) * S, L.offsetY + (r.y + 0.5) * S, S, t, 'РЕЛЕ', r.y < 3);
+	}
 	if (st.alarm) {
 		const g = st.goal === 'hatch' ? KIT.hatch : KIT.console;
 		kit.drawGoal(ctx, L.offsetX + (g.x + 0.5) * S, L.offsetY + (g.y + 0.5) * S, S, t, st.goal === 'hatch' ? 'ЛЮК' : 'ПУЛЬТ', g.y < 3);

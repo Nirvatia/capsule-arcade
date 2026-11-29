@@ -455,7 +455,16 @@ centipede`, 1.14 × the stepper, 1-4 segments by the infection, 4 in the escape)
          from the moment each lands), the wave's hum, the enraged centipedes 5% smaller. The lure,
          the goal's brackets and the steel-shutter zone are gone (`lureFlare`, `goalMark`,
          `quarantineRing`). Checked live in the dev game (the station entered, the escape forced,
-         a wave sent). Next: the acts, the top deck's bulkheads, the relay.
+         a wave sent).
+         **The acts, done (2026-11-29)**: `StationRun` act I (the deck and the shafts shut, one loose,
+         the rest held, the vent only, the infection capped), the breach (30% of the food or 100 s),
+         act II (the relay to reach, the vent and the ambush), act III (every tactic; the hatch arms
+         only now); their art in `stationProps` (bulkheads blown at the breach, the containment's
+         glass bursting, the relay dormant/waiting/on) and sounds (the breach, the relay); tests in
+         `stationRun.test` («the acts»); played live in the dev game (act I one creature out, the
+         breach at a third of the food, the relay → act III). On `station-b7`: «Акт».
+         Open: tuning by play (the breach's share, the act lengths; a player bot measure of the
+         3 minutes).
          Then the props into the game, the acts, the bulkheads and the relay (their art with them).
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
          the station's HUD; both heroes' station look (a prototype first); the hatch, the doors

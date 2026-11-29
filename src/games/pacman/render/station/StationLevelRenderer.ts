@@ -3,7 +3,6 @@ import type { GhostDirection, GhostKind, GhostModel } from '../../logic/actors/G
 import type { StationRun } from '../../logic/station/StationRun';
 import { RUN_TUNE } from '../../logic/station/StationRun';
 import { mimicTell } from '../../logic/station/MimicTells';
-import { escapeGoal } from '../../logic/station/StationEscape';
 import { SQUAD_TUNE } from '../../logic/station/StationSquad';
 import type { RenderQuality } from '../common/renderQuality';
 import type { GridLayout } from '../maze/GridView';
@@ -108,7 +107,10 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 			console: clear ? 'done' : consoleState,
 			shut: (i) => run?.shaftShut(i) ?? { k: 0, since: -1 },
 			present: (x, y) => !progress.isCollected(x, y),
-			show: true
+			show: true,
+			breach: run && run.breachAt >= 0 ? run.time - run.breachAt : clear ? 99 : -1,
+			relay: !run || clear || run.act === 3 ? 'on' : run.act === 2 ? 'live' : 'dormant',
+			relaySince: run && run.relayAt >= 0 ? run.time - run.relayAt : -1
 		});
 		scene.setExtraLights(
 			escaping && hero
@@ -505,7 +507,7 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 		S: number,
 		time: number
 	): void {
-		const goal = escapeGoal(run.escape.state);
+		const goal = run.goal();
 		if (!goal) return;
 		const at = run.layout[goal];
 		drawGoal(ctx, sx(at.x + 0.5), sy(at.y + 0.5), S, time, this.word(goal), at.y < 3);

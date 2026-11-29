@@ -5,17 +5,22 @@
 import type { createB7Scene } from './b7Scene';
 import {
 	drawBeacon,
+	drawBulkhead,
 	drawCell,
 	drawConsole,
+	drawContainment,
 	drawFood,
 	drawHatch,
 	drawPort,
+	drawRelay,
 	type BeaconMode,
 	type ConsoleState,
 	type HatchState,
 	type Pass,
+	type RelayState,
 	type Side
 } from '../stationProps';
+import { stationLayout } from '../../../logic/station/stationLayout';
 
 type Scene = ReturnType<typeof createB7Scene>;
 type Rows = readonly (readonly string[])[];
@@ -36,6 +41,11 @@ export interface PropsState {
 	present: (x: number, y: number) => boolean;
 	/** The hatch and the console shown (off in the level's preview). */
 	show: boolean;
+	/** The acts: the time since the breach (s; -1 before it: the bulkheads and the glass hold);
+	 *  the relay's state and the time since it closed (s; -1). */
+	breach: number;
+	relay: RelayState;
+	relaySince: number;
 }
 
 export const IDLE_PROPS: PropsState = {
@@ -45,7 +55,10 @@ export const IDLE_PROPS: PropsState = {
 	console: 'idle',
 	shut: () => ({ k: 0, since: -1 }),
 	present: () => true,
-	show: true
+	show: true,
+	breach: -1,
+	relay: 'dormant',
+	relaySince: -1
 };
 
 interface Port {
@@ -64,6 +77,10 @@ export class B7Props {
 	private readonly hatch: { x: number; y: number; side: Side } | null = null;
 	private readonly console: { x: number; y: number } | null = null;
 	private readonly beacons: Array<[number, number]> = [];
+	private readonly bulkheads: ReadonlyArray<{ x: number; y: number }>;
+	private readonly relay: { x: number; y: number };
+	/** The containment's glass: the lair's exit run (tiles, its left and right edges) and row. */
+	private readonly glass: { x0: number; x1: number; y: number } | null = null;
 
 	constructor(
 		private readonly scene: Scene,
@@ -100,6 +117,14 @@ export class B7Props {
 					ly1 = Math.max(ly1, y);
 				}
 			}
+		const layout = stationLayout(rows);
+		this.bulkheads = layout.bulkheads;
+		this.relay = layout.relay;
+		for (let y = 0; y < H && !this.glass; y++) {
+			const xs: number[] = [];
+			for (let x = 0; x < W; x++) if (at(x, y) === 'LE') xs.push(x);
+			if (xs.length) this.glass = { x0: Math.min(...xs), x1: Math.max(...xs) + 1, y };
+		}
 		if (lx1 >= 0)
 			for (const [x, y] of [
 				[lx0 - 1, ly0],
@@ -125,6 +150,13 @@ export class B7Props {
 		this.beacons.forEach(([x, y], i) =>
 			drawBeacon(c, tcx(x), tcy(y), S, time, mode, pass, i * 1.7)
 		);
+		for (const b of this.bulkheads) drawBulkhead(c, tcx(b.x), tcy(b.y), S, time, st.breach, pass);
+		drawRelay(c, tcx(this.relay.x), tcy(this.relay.y), S, time, st.relay, st.relaySince, pass);
+		if (this.glass) {
+			const { tx } = this.scene;
+			const g = this.glass;
+			drawContainment(c, tx(g.x0), tx(g.x1), tcy(g.y), S, time, st.breach, pass);
+		}
 		for (const [x, y] of this.food)
 			if (st.present(x, y)) drawFood(c, tcx(x), tcy(y), S, time, pass);
 		this.cells.forEach(([x, y], i) => {

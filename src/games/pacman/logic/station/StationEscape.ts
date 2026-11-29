@@ -64,6 +64,8 @@ export class StationEscape {
 	/** The breakthrough's lit lane to the hatch (none may step on it), and the charges left. */
 	lane: { tiles: Set<string>; route: GhostTile[]; left: number } | null = null;
 	charges: number = ESCAPE_TUNE.charges;
+	/** The hatch may not arm yet (the station's acts: only once the relay is on). */
+	locked = false;
 
 	constructor(
 		private readonly world: EscapeWorld,
@@ -106,7 +108,7 @@ export class StationEscape {
 
 	update(dt: number, hero: GhostTile): EscapeEvents {
 		const ev: EscapeEvents = { armed: false, started: false, rebuilt: false, out: false };
-		if (this.state === 'charging' && this.charge >= 1) {
+		if (this.state === 'charging' && this.charge >= 1 && !this.locked) {
 			this.state = 'armed';
 			ev.armed = true;
 		}

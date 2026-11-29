@@ -14,7 +14,9 @@
 //                                hazard-striped shutter with red lamps, sparks as it lands;
 //   the zone                     the hive's own: lacquer membranes across its doors, a lime outline;
 //   the vibration                a wave along the corridors, thin pale violet lines, and the stunned
-//                                one's sparks (violet: the lime's opposite).
+//                                one's sparks (violet: the lime's opposite);
+//   the acts                     act I's bulkheads (blown open at the breach), the containment's
+//                                glass (bursting), act II's relay (dormant, waiting, on).
 // Screen or stage space alike: (x, y) a tile's centre, S the tile. `body` goes under the scene's
 // light, `glow` over it (what shines).
 
@@ -990,4 +992,247 @@ export function drawStun(c: Ctx, x: number, y: number, S: number, t: number, lef
 		c.fill();
 	}
 	c.restore();
+}
+
+// ------------------------------------------------------------------------------ the acts
+
+/** An act I bulkhead across a corridor leaving the top deck (the corridor runs up and down
+ *  through its tile): a heavy slab with hazard stripes and a red lamp; at the breach it is blown
+ *  open, its halves bent into the walls, sparks, smoke and a scorch left on the floor. `blown`: the
+ *  time since the breach (s), or -1 while it holds. */
+export function drawBulkhead(
+	c: Ctx,
+	x: number,
+	y: number,
+	S: number,
+	t: number,
+	blown: number,
+	pass: Pass
+): void {
+	const half = 0.5 * S;
+	const th = 0.36 * S;
+	if (blown < 0) {
+		if (pass === 'body') {
+			c.fillStyle = 'rgba(0, 0, 0, 0.55)';
+			c.fillRect(x - half, y - th / 2 + 0.06 * S, S, th);
+			const g = c.createLinearGradient(x, y - th / 2, x, y + th / 2);
+			g.addColorStop(0, '#6c787b');
+			g.addColorStop(0.5, '#485356');
+			g.addColorStop(1, '#2c3436');
+			c.fillStyle = g;
+			c.fillRect(x - half, y - th / 2, S, th);
+			hazard(c, x - half, y + th / 2 - 0.12 * S, S, 0.12 * S, 0.07 * S);
+			c.fillStyle = 'rgba(0, 0, 0, 0.35)';
+			c.fillRect(x - half, y - 0.02 * S, S, 0.03 * S);
+			c.strokeStyle = INK;
+			c.lineWidth = 0.035 * S;
+			c.strokeRect(x - half, y - th / 2, S, th);
+			for (const sx of [-1, 1]) bolt(c, x + sx * 0.38 * S, y - th / 2 + 0.07 * S, 0.03 * S);
+			return;
+		}
+		const on = 0.65 + 0.35 * Math.sin(t * 3.2 + x * 0.1);
+		glowDot(c, x, y - 0.05 * S, 0.3 * S, RED, 0.55 * on);
+		c.fillStyle = rgba(RED, on);
+		c.beginPath();
+		c.arc(x, y - 0.05 * S, 0.045 * S, 0, TAU);
+		c.fill();
+		return;
+	}
+	if (pass === 'body') {
+		// the scorch, then the two halves bent back into the walls
+		const sc = c.createRadialGradient(x, y, 0, x, y, 0.7 * S);
+		sc.addColorStop(0, 'rgba(6, 6, 4, 0.55)');
+		sc.addColorStop(1, 'rgba(6, 6, 4, 0)');
+		c.fillStyle = sc;
+		c.beginPath();
+		c.arc(x, y, 0.7 * S, 0, TAU);
+		c.fill();
+		const k = Math.min(1, blown / 0.25);
+		for (const sx of [-1, 1]) {
+			c.save();
+			c.translate(x + sx * (0.25 + 0.2 * k) * S, y);
+			c.rotate(sx * 0.9 * k);
+			c.fillStyle = '#3c4649';
+			c.beginPath();
+			c.moveTo(-0.22 * S, -th / 2);
+			c.lineTo(0.22 * S, -th / 2 + 0.04 * S);
+			c.lineTo(0.18 * S, th / 2);
+			c.lineTo(-0.22 * S, th / 2 - 0.05 * S);
+			c.closePath();
+			c.fill();
+			c.strokeStyle = INK;
+			c.lineWidth = 0.03 * S;
+			c.stroke();
+			// the torn edge, hot for a moment
+			c.strokeStyle = rgba('255, 150, 60', Math.max(0, 1 - blown / 1.5));
+			c.lineWidth = 0.035 * S;
+			c.beginPath();
+			c.moveTo(-sx * 0.2 * S, -th / 2);
+			c.lineTo(-sx * 0.17 * S, th / 2);
+			c.stroke();
+			c.restore();
+		}
+		return;
+	}
+	// the blast: a flash, sparks thrown both ways along the corridor, then smoke
+	if (blown < 0.5)
+		glowDot(c, x, y, (0.6 + blown * 3) * S, '255, 210, 150', 0.8 * (1 - blown / 0.5));
+	if (blown < 0.9) {
+		const k = blown / 0.9;
+		for (let i = 0; i < 12; i++) {
+			const a = (i / 12) * TAU + 0.3;
+			const d = (0.2 + 1.3 * k) * S * (0.6 + (0.4 * ((i * 7) % 5)) / 5);
+			c.fillStyle = rgba('255, 226, 160', 1 - k);
+			c.beginPath();
+			c.arc(x + Math.cos(a) * d * 0.5, y + Math.sin(a) * d, 0.03 * S, 0, TAU);
+			c.fill();
+		}
+	}
+	if (blown < 2.5) {
+		const k = blown / 2.5;
+		for (let i = 0; i < 4; i++) {
+			const px = x + Math.sin(i * 2.1 + blown) * 0.25 * S;
+			const py = y - (0.1 + k * 0.8) * S * (i % 2 ? 1 : -1);
+			c.fillStyle = `rgba(150, 150, 140, ${0.18 * (1 - k)})`;
+			c.beginPath();
+			c.arc(px, py, (0.25 + 0.5 * k) * S, 0, TAU);
+			c.fill();
+		}
+	}
+}
+
+export type RelayState = 'dormant' | 'live' | 'on';
+/** Act II's relay: a floor plate with a round contact and a bolt; dormant in act I, waiting
+ *  (amber, pulsing) in act II, on (green) once he has run over it. `since`: s since it closed. */
+export function drawRelay(
+	c: Ctx,
+	x: number,
+	y: number,
+	S: number,
+	t: number,
+	state: RelayState,
+	since: number,
+	pass: Pass
+): void {
+	const w = 0.78 * S;
+	const R = 0.24 * S;
+	const bolt = () => {
+		c.beginPath();
+		c.moveTo(x + 0.04 * S, y - 0.16 * S);
+		c.lineTo(x - 0.07 * S, y + 0.02 * S);
+		c.lineTo(x + 0.01 * S, y + 0.02 * S);
+		c.lineTo(x - 0.04 * S, y + 0.16 * S);
+		c.lineTo(x + 0.08 * S, y - 0.03 * S);
+		c.lineTo(x, y - 0.03 * S);
+		c.closePath();
+	};
+	if (pass === 'body') {
+		if (state === 'live') {
+			const k = (t * 0.9) % 1;
+			c.strokeStyle = rgba(AMBER, 0.55 * (1 - k));
+			c.lineWidth = 0.05 * S;
+			c.beginPath();
+			c.arc(x, y, (0.45 + 0.4 * k) * S, 0, TAU);
+			c.stroke();
+		}
+		c.fillStyle = 'rgba(0, 0, 0, 0.5)';
+		c.fillRect(x - w / 2 + 0.04 * S, y - w / 2 + 0.06 * S, w, w);
+		const g = c.createLinearGradient(x - w / 2, y - w / 2, x + w / 2, y + w / 2);
+		g.addColorStop(0, STEEL[1]);
+		g.addColorStop(1, STEEL[3]);
+		c.fillStyle = g;
+		c.fillRect(x - w / 2, y - w / 2, w, w);
+		hazard(c, x - w / 2, y - w / 2, w, 0.08 * S, 0.06 * S, 0.8);
+		hazard(c, x - w / 2, y + w / 2 - 0.08 * S, w, 0.08 * S, 0.06 * S, 0.8);
+		c.strokeStyle = INK;
+		c.lineWidth = 0.03 * S;
+		c.strokeRect(x - w / 2, y - w / 2, w, w);
+		c.fillStyle = '#0a0d0d';
+		c.beginPath();
+		c.arc(x, y, R, 0, TAU);
+		c.fill();
+		c.fillStyle = '#3a4446';
+		bolt();
+		c.fill();
+		return;
+	}
+	if (state === 'dormant') return;
+	const col = state === 'on' ? OK : AMBER;
+	const p = state === 'on' ? 0.85 + 0.15 * Math.sin(t * 2) : 0.55 + 0.45 * Math.sin(t * 5);
+	glowDot(c, x, y, (state === 'on' ? 0.9 : 1.1) * S, col, 0.4 * p);
+	c.fillStyle = rgba(col, 0.9 * p);
+	bolt();
+	c.fill();
+	if (state === 'on' && since >= 0 && since < 1) {
+		// it closed: a flash and arcs running out along the floor
+		glowDot(c, x, y, (0.8 + since * 2.5) * S, '230, 255, 230', 0.7 * (1 - since));
+		c.strokeStyle = rgba('220, 255, 230', 1 - since);
+		c.lineWidth = 0.025 * S;
+		for (let i = 0; i < 4; i++) {
+			const a = (i / 4) * TAU + 0.6;
+			const r = (0.3 + since * 1.4) * S;
+			c.beginPath();
+			c.moveTo(x + Math.cos(a) * R, y + Math.sin(a) * R);
+			c.lineTo(x + Math.cos(a + 0.25) * r * 0.6, y + Math.sin(a + 0.25) * r * 0.6);
+			c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+			c.stroke();
+		}
+	}
+}
+
+/** Act I's containment glass across the lair's exit (from `x0` to `x1`, the edges, at the row's
+ *  middle `y`): a pale pane with glints; at the breach it bursts outward into shards. */
+export function drawContainment(
+	c: Ctx,
+	x0: number,
+	x1: number,
+	y: number,
+	S: number,
+	t: number,
+	burst: number,
+	pass: Pass
+): void {
+	const th = 0.14 * S;
+	if (burst < 0) {
+		if (pass === 'body') {
+			c.fillStyle = 'rgba(190, 225, 235, 0.28)';
+			c.fillRect(x0, y - th / 2, x1 - x0, th);
+			c.strokeStyle = 'rgba(220, 240, 245, 0.65)';
+			c.lineWidth = 0.025 * S;
+			c.strokeRect(x0, y - th / 2, x1 - x0, th);
+			return;
+		}
+		// a glint running along it now and then
+		const k = (t * 0.25) % 1;
+		const gx = x0 + (x1 - x0) * k;
+		c.fillStyle = 'rgba(255, 255, 255, 0.55)';
+		c.beginPath();
+		c.moveTo(gx - 0.1 * S, y + th / 2);
+		c.lineTo(gx, y - th / 2);
+		c.lineTo(gx + 0.08 * S, y - th / 2);
+		c.lineTo(gx - 0.02 * S, y + th / 2);
+		c.fill();
+		return;
+	}
+	if (pass !== 'glow' || burst > 1.2) return;
+	const k = burst / 1.2;
+	const n = 16;
+	for (let i = 0; i < n; i++) {
+		const f = (i + 0.5) / n;
+		const sx = x0 + (x1 - x0) * f;
+		const spread = (f - 0.5) * 2;
+		const px = sx + spread * k * 1.2 * S;
+		const py = y - (0.2 + ((i * 13) % 7) / 7) * k * 1.6 * S + k * k * 0.6 * S;
+		c.save();
+		c.translate(px, py);
+		c.rotate(i * 1.7 + k * 6);
+		c.fillStyle = `rgba(225, 245, 250, ${0.85 * (1 - k)})`;
+		c.beginPath();
+		c.moveTo(-0.06 * S, -0.03 * S);
+		c.lineTo(0.07 * S, -0.01 * S);
+		c.lineTo(0, 0.05 * S);
+		c.closePath();
+		c.fill();
+		c.restore();
+	}
 }

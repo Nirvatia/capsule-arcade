@@ -429,6 +429,17 @@ squad, one tactic and one or two goal marks, no more.
   the corridors from the hero (15 tiles/s, gone by 30 steps): thin pale violet lines across them;
   whoever it reaches stands stunned, 2.4 s near to 0.7 s far, violet sparks over it. Two an escape
   and one more for every 8 food eaten in it; a low hum. The enraged centipedes are 5% smaller.
+- **The acts, in the game (2026-11-29, `StationRun`)**: act I, the routine: the top deck (rows 1-6)
+  shut behind 4 bulkheads on row 6 (at the row-7 junctions, no pockets; `stationLayout.bulkheads`)
+  and the shafts with it (they lead into it); one creature loose, the rest held behind the
+  containment's glass; only the vent (through the side tunnels); the infection held at 15%. The
+  breach at 30% of the food (or 100 s): the bulkheads blown open (the halves bent into the walls,
+  sparks, smoke, a scorch), the glass bursting, the squad out one every 0.35 s, the infection
+  climbing to 38% (lamps fail). Act II, the emergency: the whole station, the vent and the ambush,
+  the infection 38-66%, the goal the relay (`stationLayout.relay`: the top deck's floor tile
+  farthest from the hatch), run over to close it. Act III, the hive: every tactic, the infection
+  from 70%, and only now may the hatch arm (`StationEscape.locked`); then the console and the
+  escape. The HUD's goal line: → RELAY, → CONSOLE, → HATCH.
 - In reserve: doors that slam behind the hero on his own way (a new thing all over the maze, like
   the Port's gates), a survivor led to the hatch.
 

@@ -213,6 +213,8 @@ export class StationSquad implements SquadGuide {
 		lane: (x: number, y: number) => boolean;
 		soft?: (x: number, y: number) => boolean;
 	} | null = null;
+	/** The tactics the station's act allows (null: all). */
+	allowed: ReadonlySet<SquadTactic> | null = null;
 	leader: GhostKind | null = null;
 	readonly trail: GhostTile[] = [];
 	private last: SquadTactic | null = null;
@@ -474,9 +476,11 @@ export class StationSquad implements SquadGuide {
 		if (n >= 3) scores.push(['fence', 1]);
 		// the less food is left, the likelier the ambush (the last food is where they wait)
 		if (n >= 2 && this.ambushSpot()) scores.push(['ambush', 1.2 + 1.6 * (1 - this.foodLeft())]);
-		if (n >= 2 && this.ventSpot()) scores.push(['vent', 1.4]);
-		const fresh = scores.filter(([t]) => t !== this.last);
-		const pool = fresh.length ? fresh : scores;
+		// the vent needs none to drive him: alone (act I) it hides and comes out by itself
+		if (n >= 1 && this.ventSpot()) scores.push(['vent', 1.4]);
+		const ok = this.allowed;
+		const fresh = scores.filter(([t]) => t !== this.last && (!ok || ok.has(t)));
+		const pool = fresh.length ? fresh : scores.filter(([t]) => !ok || ok.has(t));
 		if (!pool.length) return null;
 		let total = pool.reduce((s, [, v]) => s + v, 0) * this.random();
 		for (const [t, v] of pool) {
