@@ -589,10 +589,13 @@ function layout(): void {
 new ResizeObserver(() => layout()).observe(cv);
 
 function bakeWhole(): void {
-	const bx = -MARGIN * T;
-	const by = -MARGIN * T;
-	const bw = (gw() + MARGIN * 2) * T;
-	const bh = (gh() + MARGIN * 2) * T;
+	// the whole canvas, as the game bakes its whole view: the meadow round the maze (its grass,
+	// stream, trees and the rest) is the season's too
+	const m = T;
+	const bx = -view.ox / view.sc - m;
+	const by = -view.oy / view.sc - m;
+	const bw = view.cw / view.sc + 2 * m;
+	const bh = view.ch / view.sc + 2 * m;
 	let RS = view.sc * view.dpr;
 	while (RS * RS * bw * bh > 1.6e7) RS *= 0.92;
 	base = { cv: bakeMeadow(grid as unknown as GridMatrix, THEME.bake, bx, by, bw, bh, RS), bx, by, bw, bh, RS };
