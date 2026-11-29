@@ -403,6 +403,19 @@ cousinLooks.ts`): the hopper (frog legs, hops), the caterpillar (a head and two 
          the rage in the hive's palette, not red (acid lime, a black lacquer plate grown on each
          segment, the kind's parts in the kind's colour); in the rage all at their longest (4) and
          eight of them on the page.
+         **In the game (2026-11-29)**: the owner kept «Лак + лайм», «Свет v4», the centipede and the
+         soft escape. `B7World` draws the lamps' light (`b7/b7Lamps`: the fields rebuilt only round
+         a lamp that fails) and the walls' lacquer (`b7/b7Lacquer`: lit at full once, copied in tile
+         by tile as the front reaches each; the hive's veins and flesh no longer drawn, its torn lair
+         kept, `bakeLair`), the food at 0.55; the squad is the centipede (`render/station/
+centipede`, 1.14 × the stepper, 1-4 segments by the infection, 4 in the escape) through
+         `drawPretender`, its body on `RailGait.trail()`. **The stepper is kept** for another world
+         (`stepper.ts`, `drawStepperCreature`, «Мимики → Шагатель (резерв)» on the page). Measured
+         in headless Chromium: the bake ~0.75 s (the hive's was ~0.7 s), a frame's share of the light
+         and the lacquer ~0 ms (p95 0.5 ms), a lamp failing ~18 ms, the first frame ~0.2 s. Left:
+         the owner's play; a real weak GPU; whether the tile-by-tile front (it was per pixel in the
+         prototype) reads ragged enough; the old `B7Hive` bake code (veins, flesh, pulse) is unused
+         now, delete when he is sure.
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
          the station's HUD; both heroes' station look (a prototype first); the hatch, the doors
          and the route's art; the caught transition and the world turn; sound; a performance

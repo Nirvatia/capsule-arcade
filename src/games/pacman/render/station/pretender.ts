@@ -1,12 +1,16 @@
-// The station's squad creature (DESIGN.md §7a): since 2026-11-27 the stepper (`./stepper`, the
-// owner's pick of the candidates), after the amoeba (a drifting jelly with no expression) and the
-// Pretender in its mask before it. This file is its game side: the state the game's ghost is in
+// The station's squad creature (DESIGN.md §7a): since 2026-11-29 the centipede (`./centipede`,
+// the owner's pick of the stepper's cousins); the stepper (`./stepper`, 2026-11-27) is kept whole
+// for another world (`drawStepperCreature`). Before them the amoeba (a drifting jelly with no
+// expression) and the Pretender in its mask. This file is its game side: the state the game's ghost is in
 // to the look (`pretenderStateFor`), how it moves on the rails (`RailGait`: drawn at its real
 // point, its heading turned at once for the eyes and eased for the body, the stride counted from
 // the distance, the rage coming on in a moment), the mimicry (it shrinks into the level's spore),
 // the lurker's eye over the spore, and the hero's glow. The name stays: it pretends.
 import type { GhostKind } from '../../logic/actors/GhostModel';
-import { drawStepper, drawStepperEyes } from './stepper';
+import { centipedeSegments, drawCentipede } from './centipede';
+import { drawStepper, drawStepperEyes, type StepperOpts } from './stepper';
+
+export { centipedeSegments };
 
 export type PretenderState = 'hunt' | 'tell' | 'rage' | 'fright' | 'eyes' | 'mimic';
 
@@ -29,6 +33,10 @@ export interface PretenderOpts {
 	readonly white?: boolean;
 	/** Paints the level's spore at the origin with this alpha and scale (the disguise). */
 	readonly spore?: (c: CanvasRenderingContext2D, alpha: number, scale: number) => void;
+	/** Its past points relative to it, tiles, newest first (`RailGait.trail`): the body follows. */
+	readonly trail?: ReadonlyArray<{ x: number; y: number }>;
+	/** The centipede's segments (`centipedeSegments`). */
+	readonly segments?: number;
 }
 
 type Ctx = CanvasRenderingContext2D;
@@ -77,7 +85,10 @@ export const GAIT_TUNE = {
 	/** The rage coming on (and going), seconds. */
 	reveal: 0.22,
 	/** A step longer than this is a jump (a tunnel, back to the lair), tiles. */
-	jump: 1.5
+	jump: 1.5,
+	/** The body's path: a point every this many tiles, at most this many (about 2 tiles). */
+	trailStep: 0.04,
+	trailLength: 60
 } as const;
 
 /** How it moves on the rails: drawn at its real point (no glide), its heading turned at once for
@@ -90,11 +101,19 @@ export class RailGait {
 	private started = false;
 	private lastX = 0;
 	private lastY = 0;
+	/** Its past points (tiles), newest first, a few hundredths of a tile apart: a body's path. */
+	private readonly path: Array<{ x: number; y: number }> = [];
+
+	/** Its past points relative to where it is now (tiles), newest first. */
+	trail(): Array<{ x: number; y: number }> {
+		return this.path.map((q) => ({ x: q.x - this.lastX, y: q.y - this.lastY }));
+	}
 
 	update(dt: number, x: number, y: number, dirX: number, dirY: number, raging: boolean): void {
 		const moved = Math.hypot(x - this.lastX, y - this.lastY);
 		if (!this.started || moved > GAIT_TUNE.jump) {
 			this.started = true;
+			this.path.length = 0;
 			this.faceX = dirX;
 			this.faceY = dirY;
 			this.reveal = raging ? 1 : 0;
@@ -105,6 +124,12 @@ export class RailGait {
 			this.faceY += (dirY - this.faceY) * k;
 			const r = dt / GAIT_TUNE.reveal;
 			this.reveal = clamp(this.reveal + (raging ? r : -r), 0, 1);
+			// the body's path: where it was, a point every few hundredths of a tile
+			const head = this.path[0];
+			if (!head || Math.hypot(head.x - this.lastX, head.y - this.lastY) > GAIT_TUNE.trailStep) {
+				this.path.unshift({ x: this.lastX, y: this.lastY });
+				if (this.path.length > GAIT_TUNE.trailLength) this.path.pop();
+			}
 		}
 		this.lastX = x;
 		this.lastY = y;
@@ -176,14 +201,18 @@ export function drawHeroGlow(c: Ctx, x: number, y: number, tile: number): void {
 }
 
 /** One squad creature centred at (x, y), `tile` the tile's size in px. */
-export function drawPretender(
+type Painter = (c: Ctx, x: number, y: number, S: number, kind: GhostKind, so: StepperOpts) => void;
+
+function drawSquad(
 	c: Ctx,
 	x: number,
 	y: number,
 	tile: number,
 	kind: GhostKind,
 	st: PretenderState,
-	o: PretenderOpts
+	o: PretenderOpts,
+	paint: Painter,
+	halos: boolean
 ): void {
 	const S = tile * SIZE;
 	const base = {
@@ -197,7 +226,7 @@ export function drawPretender(
 	if (st === 'mimic') {
 		// it shrinks and fades as the spore comes up in its place
 		const k = clamp(o.fold ?? 0, 0, 1);
-		halo(c, x, y, tile, KIND_RGB[kind], 0.3 * (1 - k));
+		if (halos) halo(c, x, y, tile, KIND_RGB[kind], 0.3 * (1 - k));
 		if (k > 0.55 && o.spore) {
 			c.save();
 			c.translate(x, y);
@@ -209,7 +238,7 @@ export function drawPretender(
 		c.globalAlpha *= 1 - smooth(0.72, 0.97, k);
 		c.translate(x, y + k * tile * 0.06);
 		c.scale(lerp(1, 0.4, k), lerp(1, 0.4, k));
-		drawStepper(c, 0, 0, S, kind, { ...base, heat: 0 });
+		paint(c, 0, 0, S, kind, { ...base, heat: 0 });
 		c.restore();
 		return;
 	}
@@ -226,14 +255,45 @@ export function drawPretender(
 	const fright = st === 'fright' ? 1 : 0;
 	const rgb =
 		st === 'rage' ? RAGE_RGB : st === 'fright' ? SCARED_RGB : tell > 0 ? TELL_RGB : KIND_RGB[kind];
-	halo(c, x, y, tile, rgb, st === 'rage' ? 0.12 : 0.22, st === 'rage' ? 0.85 : 1);
-	drawStepper(c, x, y, S, kind, {
+	if (halos) halo(c, x, y, tile, rgb, st === 'rage' ? 0.12 : 0.22, st === 'rage' ? 0.85 : 1);
+	paint(c, x, y, S, kind, {
 		...base,
 		heat,
 		tell,
 		fright,
 		white: st === 'fright' && !!o.white
 	});
+}
+
+/** The station's squad creature in a state: the centipede (its body on `o.trail`, `o.segments`
+ *  long), the lurker's fold into the level's spore, the eaten one's eyes. */
+export function drawPretender(
+	c: Ctx,
+	x: number,
+	y: number,
+	tile: number,
+	kind: GhostKind,
+	st: PretenderState,
+	o: PretenderOpts
+): void {
+	const trail = (o.trail ?? []).map((q) => ({ x: q.x * tile, y: q.y * tile }));
+	const paint: Painter = (cc, px, py, S, k, so) =>
+		drawCentipede(cc, px, py, S, k, so, trail, o.segments ?? 1);
+	drawSquad(c, x, y, tile, kind, st, o, paint, false);
+}
+
+/** The stepper in the same states (the station's creature before the centipede, kept for another
+ *  world, the owner, 2026-11-29). */
+export function drawStepperCreature(
+	c: Ctx,
+	x: number,
+	y: number,
+	tile: number,
+	kind: GhostKind,
+	st: PretenderState,
+	o: PretenderOpts
+): void {
+	drawSquad(c, x, y, tile, kind, st, o, drawStepper, true);
 }
 
 /** A lurker's tell over its spore (stage space, a 34 px tile): its eye opens for a moment beside

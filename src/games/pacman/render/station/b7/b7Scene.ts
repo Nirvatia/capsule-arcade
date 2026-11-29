@@ -3275,10 +3275,15 @@ export function createB7Scene(
 		g.drawImage(compactSporeSprite, x - w / 2, y - w / 2, w, w);
 	}
 
+	/** The food's size (v4: about half, so the amber capsules stop competing with the squad). */
+	let sporeScale = 1;
+	const setSporeScale = (k: number) => {
+		sporeScale = k;
+	};
 	function drawBioSpores(g: CanvasRenderingContext2D, time: number, showProps: boolean) {
 		// Gentle synchronized breathing (±4%, slow ~2.0 rad/s)
 		const breath = 1 + 0.04 * Math.sin(time * 2.0);
-		const w = 24 * breath;
+		const w = 24 * breath * sporeScale;
 		const half = w / 2;
 		for (let i = 0; i < DT_TILES.length; i++) {
 			const tile = DT_TILES[i];
@@ -3601,6 +3606,11 @@ export function createB7Scene(
 
 	/** Extra lights of the game (the hero's flashlight in the escape), in stage space. */
 	let extraLights: Array<{ x: number; y: number; r: number; rgb: string; alpha: number }> = [];
+	/** The v4 light's added lamps (`b7Lamps`), apart from the renderer's lights. */
+	let lampLights: typeof extraLights = [];
+	const setLampLights = (list: typeof extraLights) => {
+		lampLights = list;
+	};
 	const setExtraLights = (list: typeof extraLights) => {
 		extraLights = list;
 	};
@@ -3839,7 +3849,8 @@ export function createB7Scene(
 		}
 
 		// the game's own lights (the escape's flashlight)
-		for (const l of extraLights) radialLight(lg, toX(l.x), toY(l.y), R(l.r), l.rgb, l.alpha);
+		for (const l of [...extraLights, ...lampLights])
+			radialLight(lg, toX(l.x), toY(l.y), R(l.r), l.rgb, l.alpha);
 
 		// Soft cinema vignette
 		lg.globalCompositeOperation = 'multiply';
@@ -3917,6 +3928,10 @@ export function createB7Scene(
 		renderLightmap,
 		radialLight,
 		setExtraLights,
+		setLampLights,
+		setSporeScale,
+		CORRIDOR_LAMPS,
+		lampFails,
 		setInfection,
 		setCellPalette,
 		infectionDistance

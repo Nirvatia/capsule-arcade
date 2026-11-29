@@ -1,9 +1,11 @@
 // The station B-7 on screen (the owner's mock-up, `b7Scene`), composed for the game's frame
 // budget: the hull and the baked architecture are one screen-sized layer, redrawn only on a
-// resize; the infestation is a standing canvas the hive repaints a few tiles at a time; the
-// live props draw over them in stage space; the infection (0..1) reveals the infestation from
-// the lair out (`B7Hive`: veins, then flesh, tile by tile, the torn lair doors) and sinks the light, the
-// hive's heartbeat over the light (not on Low); the light map is a small canvas of sprite lights
+// resize; the live props draw over them in stage space. Since v4 (the owner, 2026-11-29) the
+// maze's light is the lamps' (`B7Lamps`: pools on the floor, contact and cast shadows, the steel
+// under the floor, the failed lamps sick lime, spores and a heartbeat wave over the light, soft in
+// the alarm) and the infection takes the walls whole as a black lacquer from the lair out
+// (`B7Lacquer`, with the hive's torn lair doors; the veins and the flesh of `B7Hive` are no longer
+// drawn), the food at about half its size; the light map is a small canvas of sprite lights
 // (no gradient per frame), its bloom a downscale (no canvas filter, which Safari lacks); the
 // grain and the bloom are High only, the food's emissive lift Medium and up.
 import type { GridMatrix } from '../../../config/gridConfig';
@@ -12,7 +14,8 @@ import { boardPlacement } from '../../common/boardScale';
 import type { RenderQuality } from '../../common/renderQuality';
 import type { GridLayout } from '../../maze/GridView';
 import { createB7Scene } from './b7Scene';
-import { B7Hive } from './b7Hive';
+import { B7Lacquer } from './b7Lacquer';
+import { B7Lamps } from './b7Lamps';
 
 export type B7Phase = 1 | 2 | 3;
 export type B7Light = 'quarantine' | 'alert';
@@ -39,8 +42,12 @@ function ctx2d(c: HTMLCanvasElement): CanvasRenderingContext2D {
 export class B7World {
 	readonly scene: ReturnType<typeof createB7Scene>;
 	private readonly base: HTMLCanvasElement;
-	/** The infestation at its fullest, revealed from the lair out as the infection grows. */
-	private readonly hive: B7Hive;
+	/** The walls' lacquer, taking them from the lair out as the infection grows. */
+	private readonly hive: B7Lacquer;
+	/** The lamps' light on the maze (the walls' lacquer reflects them). */
+	private readonly lamps: B7Lamps;
+	/** The alarm's light was asked for last frame (the escape's soft light). */
+	private alarm = false;
 	private readonly grain: HTMLCanvasElement;
 	private quality: RenderQuality = 'high';
 	private vw = 0;
@@ -59,8 +66,11 @@ export class B7World {
 		this.scene = createB7Scene(grid, { lairDoors: false });
 		this.base = this.scene.bakeBaseScene();
 		this.grain = this.scene.buildGrainTile();
-		// the infestation at its fullest, baked once with the level
-		this.hive = new B7Hive(this.scene, grid);
+		// the light and the walls' lacquer, baked once with the level
+		this.lamps = new B7Lamps(this.scene, grid);
+		this.hive = new B7Lacquer(this.scene, grid);
+		this.hive.setLight(this.lamps);
+		this.scene.setSporeScale(0.55);
 	}
 
 	setQuality(quality: RenderQuality): void {
@@ -143,7 +153,10 @@ export class B7World {
 				g.drawImage(this.base, 0, 0, s.STAGE_W, s.STAGE_H);
 			});
 		}
-		this.hive.update(infection, dt);
+		this.lamps.setEscape(this.alarm ? 'soft' : 'off');
+		this.lamps.setInfection(infection);
+		s.setLampLights(this.lamps.lampLights());
+		this.hive.update(infection);
 		ctx.drawImage(this.staticView, 0, 0, this.vw, this.vh);
 		this.enter(ctx);
 		s.drawLiveDuctTurbines(ctx, time, phase);
@@ -151,6 +164,7 @@ export class B7World {
 		s.drawLiveViewportAndWindowGlint(ctx, time);
 		s.drawLiveObsConsoleScreens(ctx, time, phase);
 		s.drawLiveRoofFans(ctx, time, phase);
+		this.lamps.drawFloor(ctx);
 		this.hive.draw(ctx);
 		if (showProps) s.drawEscapeProps(ctx, time, phase);
 		s.drawLairCocoons(ctx, time, phase);
@@ -170,6 +184,7 @@ export class B7World {
 		/** What lies with the food and must be lifted like it (the lurkers), in stage space. */
 		lift?: (ctx: CanvasRenderingContext2D) => void
 	): void {
+		this.alarm = mode === 'alert';
 		const lightMap = this.lightMap;
 		const bloom = this.bloom;
 		if (!lightMap || !bloom) return;
@@ -220,6 +235,7 @@ export class B7World {
 			// the hive's heartbeat, a light of its own
 			this.enter(ctx);
 			this.hive.drawPulse(ctx, infection, time);
+			this.lamps.drawAir(ctx, time);
 			ctx.restore();
 		}
 	}

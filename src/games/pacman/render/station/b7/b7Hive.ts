@@ -497,7 +497,7 @@ export class B7Hive {
 		const lg = ctx2d(this.lair);
 		lg.scale(SCALE, SCALE);
 		lg.translate(-tx(9), -ty(9));
-		this.drawLair(lg);
+		B7Hive.paintLair(this.scene, lg);
 	}
 
 	/** The reveal at this infection, eased over `dt` (a jump, as on a new level, eases in too). */
@@ -593,8 +593,8 @@ export class B7Hive {
 	}
 
 	/** The lair: its torn blast doors and lips over the pit's rim (stage space). */
-	private drawLair(ctx: Ctx): void {
-		const { tx, ty, TILE } = this.scene;
+	static paintLair(scene: Scene, ctx: Ctx): void {
+		const { tx, ty, TILE } = scene;
 		const blob = (x: number, y: number, rx: number, ry: number, rot = 0) => {
 			for (const [grow, col, ox, oy] of [
 				[1.2, P.ink, 0, 0],
@@ -787,4 +787,20 @@ export class B7Hive {
 		cord(mid + 4, cy, mid + 14, top - 5, mid + 24, top + 3, 2.4);
 		ctx.restore();
 	}
+}
+
+/** The lair alone (its torn doors, its lips), baked over its tiles, for the v4 walls (`b7Lacquer`)
+ *  which replace the rest of the hive; draw it with `drawLairAt`. */
+export function bakeLair(scene: Scene): HTMLCanvasElement {
+	const { tx, ty } = scene;
+	const c = canvas((tx(16) - tx(9)) * SCALE, (ty(16) - ty(9)) * SCALE);
+	const g = ctx2d(c);
+	g.scale(SCALE, SCALE);
+	g.translate(-tx(9), -ty(9));
+	B7Hive.paintLair(scene, g);
+	return c;
+}
+export function drawLairAt(ctx: Ctx, scene: Scene, lair: HTMLCanvasElement): void {
+	const { tx, ty } = scene;
+	ctx.drawImage(lair, tx(9), ty(9), tx(16) - tx(9), ty(16) - ty(9));
 }

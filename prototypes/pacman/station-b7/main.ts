@@ -1,13 +1,19 @@
-// Prototype: the station B-7 as the game draws it (`render/station/b7`: the scene, the hive's
-// takeover, the lamps under its film, the heartbeat) with the game's quarantine ring, its lure
-// (the cyan flare) and its squad, the steppers (their rage the red maniac), on the real maze, in the
-// black parasite's hive; the game's Cinnabar vessel walks a corridor. Everything is switched by
+// Prototype: the station B-7 as the game draws it (`render/station/b7`: the scene, since v4 the
+// lamps' light and the walls' black lacquer, the soft light of the escape) with the game's
+// quarantine ring, its lure (the cyan flare) and its squad, the centipedes, running the maze; the
+// game's heroes (the orange and the watermelon) walk a corridor. Everything is switched by
 // the buttons on top; a panel shows the squad large.
 import { GRID_STATION } from '../../../src/games/pacman/config/mazes';
 import type { GhostKind } from '../../../src/games/pacman/logic/actors/GhostModel';
 import type { QuarantineRing } from '../../../src/games/pacman/logic/station/StationSquad';
 import { B7World } from '../../../src/games/pacman/render/station/b7/B7World';
-import { drawPretender, RailGait, type PretenderOpts } from '../../../src/games/pacman/render/station/pretender';
+import {
+	centipedeSegments,
+	drawPretender,
+	drawStepperCreature,
+	RailGait,
+	type PretenderOpts
+} from '../../../src/games/pacman/render/station/pretender';
 import { drawRing } from '../../../src/games/pacman/render/station/quarantineRing';
 import { planZone, zoneSpots, type ZoneKind } from '../../../src/games/pacman/logic/station/QuarantineZone';
 import { drawLureFlare, LURE_RGB } from '../../../src/games/pacman/render/station/lureFlare';
@@ -20,9 +26,6 @@ import type { PretenderState } from '../../../src/games/pacman/render/station/pr
 type CandState = PretenderState;
 
 
-import { SICK_RGB, WallHive, type WallMaterial } from './wallHive';
-import { drawCousin, type CousinLook } from './cousinLooks';
-import { StationLight } from './lightPass';
 const view = document.getElementById('view') as HTMLCanvasElement;
 const ctx = view.getContext('2d') as CanvasRenderingContext2D;
 const bar = document.getElementById('bar') as HTMLDivElement;
@@ -37,72 +40,9 @@ orange.setFeel(GAME_FEEL);
 melon.setFeel(GAME_FEEL);
 world.setQuality('medium');
 
-// ------------------------------------------------------------------ the v4 candidates
-// «Кандидат v4»: the walls taken whole by the hive's mass (`wallHive`) in place of the game's hive
-// layer. «Свет v4»: one value plan held by the station's lamps (`lightPass`): the corridors lit in
-// pools, the walls' feet and cast shadows dark, the steel under the floor's value, the gloss
-// catching the lamps; the food the game's own capsule at about half its size. The hull is the game's.
-type HiveLayer = {
-	update(i: number, dt: number): void;
-	draw(c: CanvasRenderingContext2D): void;
-	drawPulse(c: CanvasRenderingContext2D, i: number, t: number): void;
-};
-const worldHive = world as unknown as { hive: HiveLayer };
-const gameHive = worldHive.hive;
-const gameLair = (gameHive as unknown as { lair: HTMLCanvasElement }).lair;
-const wallHives: Partial<Record<WallMaterial, WallHive>> = {};
-let stationLight: StationLight | null = null;
-const lightOn = () => (st.lit === 'lit' ? (stationLight ??= new StationLight(world.scene, GRID_STATION)) : null);
-function setLook(v: 'now' | WallMaterial): void {
-	if (v === 'now') worldHive.hive = gameHive;
-	else {
-		const h = (wallHives[v] ??= new WallHive(world.scene, GRID_STATION, gameLair, v));
-		h.setLight(lightOn());
-		worldHive.hive = h;
-	}
-}
-function setLit(): void {
-	for (const h of Object.values(wallHives)) h?.setLight(lightOn());
-}
-type SceneHooks = {
-	drawBioSpores(g: CanvasRenderingContext2D, time: number, showProps: boolean): void;
-	drawLiveRoofFans(c: CanvasRenderingContext2D, t: number, ph: number): void;
-};
-const hooks = world.scene as unknown as SceneHooks;
-const spores = hooks.drawBioSpores;
-// the resin's light is amber: its food turns cold so the two do not meet (tinted once, cached)
-const coldCache = new Map<CanvasImageSource, HTMLCanvasElement>();
-function coldOf(img: CanvasImageSource): HTMLCanvasElement {
-	let c = coldCache.get(img);
-	if (!c) {
-		const src = img as HTMLCanvasElement;
-		c = document.createElement('canvas');
-		c.width = src.width;
-		c.height = src.height;
-		const cg = c.getContext('2d') as CanvasRenderingContext2D;
-		cg.filter = 'hue-rotate(185deg) saturate(0.75) brightness(1.15)';
-		cg.drawImage(src, 0, 0);
-		coldCache.set(img, c);
-	}
-	return c;
-}
-hooks.drawBioSpores = (g, time, showProps) => {
-	if (st.lit === 'now') return spores(g, time, showProps);
-	// the same capsule, smaller about its own centre
-	const k = 0.55;
-	const cold = st.look === 'resin';
-	const small = {
-		drawImage: (img: CanvasImageSource, x: number, y: number, w: number, h: number) =>
-			g.drawImage(cold ? coldOf(img) : img, x + (w * (1 - k)) / 2, y + (h * (1 - k)) / 2, w * k, h * k)
-	} as unknown as CanvasRenderingContext2D;
-	spores(small, time, showProps);
-};
-// the floor's light goes over the scene's base and its live props, under the hive
-const fans = hooks.drawLiveRoofFans;
-hooks.drawLiveRoofFans = (c, t, ph) => {
-	fans(c, t, ph);
-	lightOn()?.drawFloor(c);
-};
+// The v4 look (the lamps' light, the walls' lacquer, the smaller food, the soft escape) and the
+// centipedes are the game's own since 2026-11-29; the stepper stays on «Мимики → Шагатель» (kept
+// for another world, `drawStepperCreature`).
 const grid = GRID_STATION;
 const H = grid.length;
 const W = grid[0].length;
@@ -113,8 +53,7 @@ const open = (x: number, y: number) => y >= 0 && y < H && x >= 0 && x < W && OPE
 
 type RingMode = 'cycle' | 'guide' | 'charge' | 'lit' | 'press' | 'torn' | 'off';
 type Pick = 'now' | 'off';
-type Mim = 'now' | 'off' | CousinLook;
-const isCousin = (m: Mim): m is CousinLook => m === 'caterpillar' || m === 'centipede' || m === 'brood' || m === 'diver';
+type Mim = 'now' | 'stepper' | 'off';
 type Lure = 'on' | 'off';
 const st = {
 	inf: 0.65,
@@ -125,10 +64,7 @@ const st = {
 	rage: 'off' as Pick,
 	lure: 'off' as Lure,
 	big: false,
-	look: 'lacquer' as 'now' | WallMaterial,
-	lit: 'lit' as 'now' | 'lit',
-	hero: 'fruit' as 'fruit' | 'red',
-	mute: 'off' as 'off' | 'soft' | 'full'
+	hero: 'fruit' as 'fruit' | 'red'
 };
 
 const NOTES: Record<string, string> = {
@@ -180,27 +116,8 @@ const GROUPS: Group[] = [
 			['Зона', 2]
 		]
 	},
-	{
-		label: 'Улей',
-		key: 'look',
-		items: [
-			['Как в игре', 'now'],
-			['Лак + лайм', 'lacquer'],
-			['Хитин', 'chitin'],
-			['Смола', 'resin'],
-			['Мембрана', 'membrane']
-		],
-		after: (v) => setLook(v as 'now' | WallMaterial)
-	},
-	{
-		label: 'Свет v4',
-		key: 'lit',
-		items: [
-			['Как в игре', 'now'],
-			['Лампы и тени', 'lit']
-		],
-		after: () => setLit()
-	},
+
+
 	{
 		label: 'Герой',
 		key: 'hero',
@@ -209,24 +126,13 @@ const GROUPS: Group[] = [
 			['Красный (старый)', 'red']
 		]
 	},
-	{
-		label: 'Лайм в побеге',
-		key: 'mute',
-		items: [
-			['Как есть', 'off'],
-			['Мягко', 'soft'],
-			['Приглушить', 'full']
-		]
-	},
+
 	{
 		label: 'Мимики',
 		key: 'mimic',
 		items: [
-			['Шагатель', 'now'],
-			['Гусеница 2.0', 'caterpillar'],
-			['Сороконожка', 'centipede'],
-			['Выводок', 'brood'],
-			['Ныряльщик', 'diver'],
+			['Сороконожка (игра)', 'now'],
+			['Шагатель (резерв)', 'stepper'],
 			['Выкл', 'off']
 		]
 	},
@@ -311,9 +217,6 @@ function render(): void {
 	}
 	const lines = [
 		st.ring === 'cycle' ? NOTES['ring-cycle'] : '',
-		st.look !== 'now' ? NOTES[`look-${st.look}`] : '',
-		st.lit !== 'now' ? NOTES[`lit-${st.lit}`] : '',
-		st.mute !== 'off' ? NOTES[`mute-${st.mute}`] : '',
 		st.mimic !== 'off' ? NOTES[`mimic-${st.mimic}`] : '',
 		st.rage !== 'off' ? NOTES[`rage-${st.rage}`] : '',
 		st.lure !== 'off' ? NOTES[`lure-${st.lure}`] : ''
@@ -322,8 +225,6 @@ function render(): void {
 	bar.append(note);
 }
 render();
-// open on the v4 candidates (the light, the lacquer)
-setLook(st.look);
 
 // ------------------------------------------------------------------------- the ring's layout
 
@@ -575,10 +476,14 @@ function drawMimic(
 	trail: ReadonlyArray<{ x: number; y: number }> = []
 ): void {
 	if (st.mimic === 'off') return;
-	if (isCousin(st.mimic)) {
-		drawCousin(c, x, y, S, kind, cs, st.mimic, { ...o, trail });
+	if (st.mimic === 'stepper') {
+		drawStepperCreature(c, x, y, S, kind, cs, o);
 		return;
 	}
+	// the game's centipede: its body on its path (tiles), as long as the infection makes it
+	const segments = cs === 'rage' ? 4 : centipedeSegments(st.inf, false);
+	drawPretender(c, x, y, S, kind, cs, { ...o, trail: trail.map((q) => ({ x: q.x / S, y: q.y / S })), segments });
+	return;
 	drawPretender(c, x, y, S, kind, cs, o);
 }
 
@@ -728,27 +633,11 @@ function frame(now: number): void {
 		// the hero's flashlight, as if he stood by the lure
 		lights.push({ x: sc.MAZE_X + (lx - 2.5) * 34, y: sc.MAZE_Y + (ly + 0.5) * 34, r: 34 * 3.8, rgb: '236, 242, 230', alpha: 0.95 });
 	}
-	const sl = lightOn();
-	if (sl) {
-		sl.setSick(SICK_RGB[st.look === 'now' ? 'lacquer' : st.look]);
-		sl.setMute(st.alarm ? st.mute : 'off');
-		sl.setInfection(st.inf);
-		lights.push(...sl.extraLights());
-	}
 	sc.setExtraLights(lights);
 	world.drawScene(ctx, t, dt, st.inf, true);
 	const hero = heroAt(t);
 	world.drawLight(ctx, t, st.inf, st.alarm ? 'alert' : 'quarantine', true);
 	const L = world.layout;
-	if (sl) {
-		// the infection in the air: the spores in the pools, the heartbeat's wave (stage space)
-		const zk = L.tileSize / sc.TILE;
-		ctx.save();
-		ctx.translate(L.offsetX - sc.tx(0) * zk, L.offsetY - sc.ty(0) * zk);
-		ctx.scale(zk, zk);
-		sl.drawAir(ctx, t);
-		ctx.restore();
-	}
 	const S = L.tileSize;
 	const ph = ringPhase(t);
 	if (ph) {

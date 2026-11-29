@@ -16,7 +16,8 @@ import {
 	drawHeroGlow,
 	drawLurkerEye,
 	drawPretender,
-	pretenderStateFor
+	pretenderStateFor,
+	centipedeSegments
 } from './pretender';
 import type { PretenderOpts, PretenderState } from './pretender';
 import { KIND_COLOR, drawDoor, drawLane, drawShaft } from './squadMarks';
@@ -56,6 +57,8 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 	private quality: RenderQuality = 'high';
 	/** How each creature walks the rails (the squad by kind, the rush by id). */
 	private readonly gaits = new Map<string, RailGait>();
+	/** The centipedes' length this frame (it grows with the infection; the longest in the escape). */
+	private segments = 1;
 	/** The power cell's time left (the fright's blink at its end). */
 	private powerTimer = 0;
 	/** Where each lurker's disguise is drawn (it glides a creep), and the frame's step, s. */
@@ -129,6 +132,7 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 				: lureLights
 		);
 
+		this.segments = centipedeSegments(infection, escaping);
 		world.drawScene(ctx, time, dt, infection, true);
 		// the lurkers lie with the food, under the same light
 		const disguises = (c: CanvasRenderingContext2D) => {
@@ -430,7 +434,9 @@ export class StationLevelRenderer implements LevelRenderer, WorldPreview {
 			step: gait.step,
 			reveal: gait.reveal,
 			flashing,
-			white: flashing && Math.floor(this.powerTimer * 4) % 2 === 0
+			white: flashing && Math.floor(this.powerTimer * 4) % 2 === 0,
+			trail: gait.trail(),
+			segments: this.segments
 		};
 	}
 
