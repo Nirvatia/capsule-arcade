@@ -93,7 +93,7 @@ export class StationLight implements LightField {
 	private sickRgb: readonly [number, number, number] = [176, 236, 112];
 	/** The escape's muted light (the owner's button): the sick light grey-olive, tighter, darker
 	 *  pools, deeper shadows at the walls' feet, so the corridors get depth and the squad stands out. */
-	private mute = false;
+	private mute: 'off' | 'soft' | 'full' = 'off';
 
 	constructor(
 		private readonly scene: Scene,
@@ -168,7 +168,7 @@ export class StationLight implements LightField {
 	}
 
 	/** The infection's colour for the failed lamps, the spores and the wave. */
-	setMute(on: boolean): void {
+	setMute(on: 'off' | 'soft' | 'full'): void {
 		if (on === this.mute) return;
 		this.mute = on;
 		this.k = -1;
@@ -194,9 +194,11 @@ export class StationLight implements LightField {
 		const T = scene.TILE;
 		const shade = new ImageData(W, H);
 		const lift = new ImageData(W, H);
-		const mute = this.mute;
+		// `soft`: only the colour (the floor's value kept, the shadows a little deeper); `full`: darker too
+		const soft = this.mute === 'soft';
+		const mute = this.mute === 'full';
 		const grey = (this.sickRgb[0] * 0.3 + this.sickRgb[1] * 0.59 + this.sickRgb[2] * 0.11) * 0.8;
-		const SICK = mute ? (this.sickRgb.map((v) => v + (grey - v) * 0.65) as unknown as readonly [number, number, number]) : this.sickRgb;
+		const SICK = mute || soft ? (this.sickRgb.map((v) => v + (grey - v) * (mute ? 0.65 : 0.42)) as unknown as readonly [number, number, number]) : this.sickRgb;
 		const amb = mute ? 0.17 : 0.22;
 		const poolR = mute ? POOL_R * 0.9 : POOL_R;
 		// the scene's light map sinks with the infection; the floor's lift grows to keep its place
@@ -234,7 +236,7 @@ export class StationLight implements LightField {
 				let li = 0;
 				if (kind === 1) {
 					// the contact shadow at the walls' feet and the walls' cast shadow (to the bottom right)
-					const ao = mute ? 0.4 + 0.6 * smooth(0, 12 * HS, this.dOut[i]) : 0.48 + 0.52 * smooth(0, 9 * HS, this.dOut[i]);
+					const ao = mute ? 0.4 + 0.6 * smooth(0, 12 * HS, this.dOut[i]) : soft ? 0.42 + 0.58 * smooth(0, 11 * HS, this.dOut[i]) : 0.48 + 0.52 * smooth(0, 9 * HS, this.dOut[i]);
 					const us = u - Math.round(5 * HS);
 					const vs = v - Math.round(7 * HS);
 					const ds = us >= 0 && vs >= 0 ? this.dOut[vs * W + us] : 99;
@@ -329,7 +331,7 @@ export class StationLight implements LightField {
 			const R = (2 + u * 13) * T * HS;
 			const band = 1.5 * T * HS;
 			const g = wg.createRadialGradient(cx, cy, Math.max(0, R - band), cx, cy, R + band);
-			const a = 0.26 * k * (1 - u) * (this.mute ? 0.5 : 1);
+			const a = 0.26 * k * (1 - u) * (this.mute === 'full' ? 0.5 : this.mute === 'soft' ? 0.75 : 1);
 			const c = this.sickRgb.join(', ');
 			g.addColorStop(0, `rgba(${c}, 0)`);
 			g.addColorStop(0.5, `rgba(${c}, ${a})`);
