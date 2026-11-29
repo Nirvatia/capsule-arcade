@@ -64,7 +64,8 @@ const TOOLS: Tool[] = [
 	{ id: 'WL', label: 'Стена', key: '1' },
 	{ id: 'DT', label: 'Еда', key: '2' },
 	{ id: 'EU', label: 'Энерджайзер', key: '3' },
-	{ id: 'TP', label: 'Телепорт', key: '4' },
+	{ id: 'TP', label: 'Телепорт ↔', key: '4' },
+	{ id: 'TV', label: 'Телепорт ↕', key: '=' },
 	{ id: 'PM', label: 'Старт игрока', key: '5' },
 	{ id: 'FT', label: 'Фрукт', key: '6' },
 	{ id: 'LAIR', label: 'Логово', key: '7' },
@@ -234,6 +235,15 @@ function validate(G: Grid): Issue[] {
 			row ? G[r - 1]?.[c] !== 'WL' || G[r + 1]?.[c] !== 'WL' : G[r]?.[c - 1] !== 'WL' || G[r]?.[c + 1] !== 'WL'
 		);
 		if (uns.length) add('err', `Телепорт ${L}: закройте стенами по бокам`, uns);
+		if (row || col) {
+			const inner = (r: number, c: number): Cell =>
+				row ? [r, c === 1 ? 2 : W - 3] : [r === 1 ? 2 : H - 3, c];
+			const shut = v.filter(([r, c]) => {
+				const [a, b] = inner(r, c);
+				return !WALK(G[a]?.[b]);
+			});
+			if (shut.length) add('err', `Телепорт ${L}: к нему не ведёт коридор`, shut);
+		}
 	}
 	const dead: Cell[] = [];
 	for (let r = 0; r < H; r++)
@@ -331,29 +341,68 @@ function placeLair(r: number, c: number): void {
 	for (let a = 0; a < gh(); a++) for (let b = 0; b < gw(); b++) if (LAIR_SET.has(grid[a][b])) set(a, b, 'WL');
 	for (let i = 0; i < 5; i++) for (let j = 0; j < 7; j++) set(r0 + i, c0 + j, LAIR_T[i][j]);
 }
-/** A pair of portals: on the side edges (in one row) or, for the station's vents, on the top and
- *  the bottom (in one column); the mirror places the twin straight across. */
-function placeTeleport(r: number, c: number): void {
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+/** The first letter no portal uses yet. */
+function freeLetter(): string | undefined {
+	const used = new Set<string>();
+	for (const row of grid) for (const t of row) if (t[0] === '0') used.add(t[1]);
+	return LETTERS.find((k) => !used.has(k));
+}
+/** A click on a portal with a portal tool takes its pair away (both ends; with the mirror, the
+ *  mirrored pair too). The ends become wall. */
+function removeTeleport(r: number, c: number): void {
+	const toks = new Set([grid[r][c]]);
+	const mc = gw() - 1 - c;
+	if (mirror && grid[r][mc]?.[0] === '0') toks.add(grid[r][mc]);
+	for (let a = 0; a < gh(); a++) for (let b = 0; b < gw(); b++) if (toks.has(grid[a][b])) set(a, b, 'WL');
+}
+/** A pair of portals, placed whole by one click anywhere in its line:
+ *  ↔ (TP) on the row clicked, at the left and the right edge (the side tunnels);
+ *  ↕ (TV) on the column clicked, in the top and the bottom wall of the hull (the station's vents);
+ *  with the mirror the column across gets its own pair. Each end gets walls at its sides. */
+function placeTeleport(r: number, c: number, vertical: boolean): void {
 	const W = gw();
 	const H = gh();
-	const side = c === 1 || c === W - 2;
-	const end = r === 1 || r === H - 2;
-	if (!side && !end) return toast('Телепорт ставится в крайнюю клетку у рамки (слева/справа или сверху/снизу)');
-	if (grid[r][c][0] === '0') return;
-	const cnt: Record<string, number> = {};
-	for (const row of grid) for (const t of row) if (t[0] === '0') cnt[t[1]] = (cnt[t[1]] || 0) + 1;
-	let L = Object.keys(cnt).find((k) => cnt[k] === 1 && !mirror);
-	if (!L) L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find((k) => !cnt[k]) as string;
-	const put = (rr: number, cc: number) => {
-		set(rr, cc, '0' + L);
-		if (side) {
-			for (const a of [rr - 1, rr + 1]) if (!LAIR_SET.has(grid[a][cc])) set(a, cc, 'WL');
-		} else for (const b of [cc - 1, cc + 1]) if (!LAIR_SET.has(grid[rr][b])) set(rr, b, 'WL');
-	};
-	put(r, c);
-	if (mirror) {
-		if (side && c !== W - 1 - c) put(r, W - 1 - c);
-		else if (end) put(H - 1 - r, c);
+	if (grid[r]?.[c]?.[0] === '0') return removeTeleport(r, c);
+	const pairs: Array<[Cell, Cell]> = [];
+	if (vertical) {
+		if (c < 2 || c > W - 3) return toast('Вертикальная пара ставится в столбец внутри лабиринта (не у боковой рамки)');
+		pairs.push([
+			[1, c],
+			[H - 2, c]
+		]);
+		if (mirror && W - 1 - c !== c)
+			pairs.push([
+				[1, W - 1 - c],
+				[H - 2, W - 1 - c]
+			]);
+	} else {
+		if (r < 2 || r > H - 3) return toast('Горизонтальная пара ставится в строку внутри лабиринта (не у верхней/нижней рамки)');
+		pairs.push([
+			[r, 1],
+			[r, W - 2]
+		]);
+	}
+	for (const pair of pairs) {
+		if (pair.some(([a, b]) => grid[a][b][0] === '0' || LAIR_SET.has(grid[a][b]) || locked(grid[a][b]))) {
+			toast('Здесь уже стоит портал или занятая клетка');
+			continue;
+		}
+		const L = freeLetter();
+		if (!L) return toast('Кончились буквы для телепортов', true);
+		for (const [a, b] of pair) {
+			set(a, b, '0' + L);
+			const sides: Cell[] = vertical
+				? [
+						[a, b - 1],
+						[a, b + 1]
+					]
+				: [
+						[a - 1, b],
+						[a + 1, b]
+					];
+			for (const [x, y] of sides) if (!LAIR_SET.has(grid[x][y]) && grid[x][y][0] !== '0') set(x, y, 'WL');
+		}
 	}
 }
 
@@ -371,7 +420,7 @@ function applyAt(r: number, c: number, btn: number, first: boolean): void {
 	if (btn === 2) return brush(r, c, 'DT');
 	if (BRUSH_TOOLS.has(tool)) return brush(r, c, tool);
 	if (!first) return;
-	if (tool === 'TP') placeTeleport(r, c);
+	if (tool === 'TP' || tool === 'TV') placeTeleport(r, c, tool === 'TV');
 	else if (tool === 'PM' || tool === 'FT' || tool === 'EX' || tool === 'CN') placeSingle(r, c, tool);
 	else if (tool === 'LAIR') placeLair(r, c);
 }
@@ -771,12 +820,11 @@ function drawEditorMarks(t: number): void {
 			ctx.globalAlpha = 1;
 		}
 	}
-	if (hover && !(perim(hover[0], hover[1]) && tool !== 'TP' && tool !== 'EX')) {
+	if (hover && (tool === 'TP' || tool === 'TV') && hover[0] >= 0 && hover[1] >= 0 && hover[0] < gh() && hover[1] < gw()) {
+		drawPortalPreview(hover[0], hover[1], tool === 'TV');
+	} else if (hover && !(perim(hover[0], hover[1]) && tool !== 'EX')) {
 		const pts: Cell[] = [[hover[0], hover[1]]];
-		if (mirror && (BRUSH_TOOLS.has(tool) || tool === 'TP')) {
-			if (tool === 'TP' && (hover[0] === 1 || hover[0] === gh() - 2)) pts.push([gh() - 1 - hover[0], hover[1]]);
-			else pts.push([hover[0], gw() - 1 - hover[1]]);
-		}
+		if (mirror && BRUSH_TOOLS.has(tool)) pts.push([hover[0], gw() - 1 - hover[1]]);
 		ctx.fillStyle = 'rgba(255,255,255,.3)';
 		ctx.strokeStyle = 'rgba(255,255,255,.95)';
 		ctx.lineWidth = 2;
@@ -795,6 +843,61 @@ function drawEditorMarks(t: number): void {
 				ctx.stroke();
 			}
 	}
+}
+
+/** Where a portal tool's click lands: the pair's two ends joined by a dashed line (and the
+ *  mirrored pair); over a portal, its pair in red (the click takes it away). */
+function drawPortalPreview(r: number, c: number, vertical: boolean): void {
+	const W = gw();
+	const H = gh();
+	const pairs: Array<[Cell, Cell]> = [];
+	let remove = false;
+	if (grid[r][c][0] === '0') {
+		remove = true;
+		const toks = new Set([grid[r][c]]);
+		if (mirror && grid[r][W - 1 - c]?.[0] === '0') toks.add(grid[r][W - 1 - c]);
+		for (const tk of toks) {
+			const ends = findAll(grid, tk);
+			if (ends.length === 2) pairs.push([ends[0], ends[1]]);
+			else for (const e of ends) pairs.push([e, e]);
+		}
+	} else if (vertical) {
+		if (c < 2 || c > W - 3) return;
+		pairs.push([
+			[1, c],
+			[H - 2, c]
+		]);
+		if (mirror && W - 1 - c !== c)
+			pairs.push([
+				[1, W - 1 - c],
+				[H - 2, W - 1 - c]
+			]);
+	} else {
+		if (r < 2 || r > H - 3) return;
+		pairs.push([
+			[r, 1],
+			[r, W - 2]
+		]);
+	}
+	ctx.save();
+	ctx.lineWidth = 2;
+	ctx.strokeStyle = remove ? 'rgba(200,50,58,.95)' : 'rgba(255,255,255,.95)';
+	ctx.fillStyle = remove ? 'rgba(200,50,58,.3)' : 'rgba(255,255,255,.3)';
+	for (const [a, b] of pairs) {
+		ctx.setLineDash([5, 5]);
+		ctx.beginPath();
+		ctx.moveTo((a[1] + 0.5) * T, (a[0] + 0.5) * T);
+		ctx.lineTo((b[1] + 0.5) * T, (b[0] + 0.5) * T);
+		ctx.stroke();
+		ctx.setLineDash([]);
+		for (const [rr, cc] of [a, b]) {
+			ctx.beginPath();
+			ctx.roundRect(cc * T + 1, rr * T + 1, T - 2, T - 2, 5);
+			ctx.fill();
+			ctx.stroke();
+		}
+	}
+	ctx.restore();
 }
 
 // ------------------------------------------------------------------------------------ the pointer
@@ -823,7 +926,8 @@ cv.addEventListener('pointerdown', (e) => {
 	if (e.altKey && r >= 0 && c >= 0 && r < gh() && c < gw()) {
 		// the eyedropper: the tile under the pointer becomes the tool
 		const tk = grid[r][c];
-		const id = tk[0] === '0' ? 'TP' : LAIR_SET.has(tk) ? 'LAIR' : tk;
+		const vert = tk[0] === '0' && findAll(grid, tk).every((p) => p[1] === c);
+		const id = tk[0] === '0' ? (vert ? 'TV' : 'TP') : LAIR_SET.has(tk) ? 'LAIR' : tk;
 		if (TOOLS.some((x) => x.id === id)) {
 			tool = id;
 			renderTools();
@@ -904,18 +1008,36 @@ function toolIcon(id: string): HTMLCanvasElement {
 	} else if (id === 'EU') {
 		bg(floor);
 		x.drawImage(enIm, 2, 2, 22, 22);
-	} else if (id === 'TP') {
+	} else if (id === 'TP' || id === 'TV') {
+		// two small pads joined by an arrow, across or down
 		bg(floor);
-		x.strokeStyle = '#4aa6d8';
-		x.lineWidth = 2.4;
+		const v = id === 'TV';
+		const ends: Array<[number, number]> = v
+			? [
+					[13, 5],
+					[13, 21]
+				]
+			: [
+					[5, 13],
+					[21, 13]
+				];
+		x.strokeStyle = '#2f6f9a';
+		x.lineWidth = 1.6;
+		x.setLineDash([2, 2]);
 		x.beginPath();
-		x.arc(13, 13, 8, 0, 7);
+		x.moveTo(ends[0][0], ends[0][1]);
+		x.lineTo(ends[1][0], ends[1][1]);
 		x.stroke();
-		x.strokeStyle = '#bfe8ff';
-		x.lineWidth = 1;
-		x.beginPath();
-		x.arc(13, 13, 5, 0, 7);
-		x.stroke();
+		x.setLineDash([]);
+		for (const [ex, ey] of ends) {
+			x.fillStyle = '#bfe8ff';
+			x.strokeStyle = '#4aa6d8';
+			x.lineWidth = 2;
+			x.beginPath();
+			x.arc(ex, ey, 3.8, 0, 7);
+			x.fill();
+			x.stroke();
+		}
 	} else if (id === 'PM') {
 		bg(floor);
 		x.fillStyle = '#ff9a1c';
