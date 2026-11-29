@@ -4,6 +4,7 @@ import { validateMaze } from './validateMaze';
 import { GRID_01, GRID_02, GRID_03, GRID_04, GRID_CLASSIC, SEASON_MAZES } from './index';
 import { GRID_DOOM as GRID_DOOM_NEXT } from './grid_doom';
 import { GRID_STATION } from './grid_station';
+import { GRID_STATION_V4 } from './grid_station_v4';
 
 const TUNNELS: Record<string, number> = { grid_01: 2, grid_02: 4, grid_03: 2, grid_04: 4 };
 
@@ -98,5 +99,11 @@ describe('validateMaze', () => {
 			rows[2] = 'ES WL FL FL FL PM FL FL FL WL ES';
 		});
 		expect(validateMaze(grid, { requireDots: false }).join('\n')).not.toMatch(/dots|energizers/);
+	});
+});
+
+describe('the station v4 maze (a candidate)', () => {
+	it('passes the validator', () => {
+		expect(validateMaze(GRID_STATION_V4)).toEqual([]);
 	});
 });

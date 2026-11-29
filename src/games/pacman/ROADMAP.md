@@ -416,6 +416,12 @@ centipede`, 1.14 × the stepper, 1-4 segments by the infection, 4 in the escape)
          the owner's play; a real weak GPU; whether the tile-by-tile front (it was per pixel in the
          prototype) reads ragged enough; the old `B7Hive` bake code (veins, flesh, pulse) is unused
          now, delete when he is sure.
+         **The maze, a candidate** (2026-11-29, `config/mazes/grid_station_v4`, validated; on the
+         page `?map=v4`; awaits the owner): zones (the hangar's long straights with the hatch, the
+         lab ring round the lair, the crew quarters' spine with four cabins, the reactor ring, the
+         labs with the console and the start), vents straight across (0C column 18, 0D row 7), 204
+         food (268 now). Not wired into the game: the mechanics (acts, bulkheads, the relay, the
+         squad by act) wait on the maze, since their places are its zones' doors.
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
          the station's HUD; both heroes' station look (a prototype first); the hatch, the doors
          and the route's art; the caught transition and the world turn; sound; a performance

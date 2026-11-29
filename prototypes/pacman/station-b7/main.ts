@@ -3,7 +3,10 @@
 // quarantine ring, its lure (the cyan flare) and its squad, the centipedes, running the maze; the
 // game's heroes (the orange and the watermelon) walk a corridor. Everything is switched by
 // the buttons on top; a panel shows the squad large.
-import { GRID_STATION } from '../../../src/games/pacman/config/mazes';
+import { GRID_STATION as GRID_NOW } from '../../../src/games/pacman/config/mazes';
+import { GRID_STATION_V4 } from '../../../src/games/pacman/config/mazes/grid_station_v4';
+// `?map=v4`: the v4 maze candidate in place of the game's
+const GRID_STATION = new URLSearchParams(location.search).get('map') === 'v4' ? GRID_STATION_V4 : GRID_NOW;
 import type { GhostKind } from '../../../src/games/pacman/logic/actors/GhostModel';
 import type { QuarantineRing } from '../../../src/games/pacman/logic/station/StationSquad';
 import { B7World } from '../../../src/games/pacman/render/station/b7/B7World';
