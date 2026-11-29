@@ -58,6 +58,7 @@ export interface CousinOpts {
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
+const INK_LINE = '#1b0f15';
 const SIZE = 0.9;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -76,7 +77,28 @@ function moodOf(kind: GhostKind, st: CousinState, o: CousinOpts): Mood {
 	const tell = st === 'tell' ? 1 : st === 'rage' ? clamp(1 - reveal * 2.2, 0, 1) : 0;
 	const fright = st === 'fright' ? 1 : 0;
 	const so: StepperOpts = { ...o, heat, tell, fright, white: st === 'fright' && !!o.white };
-	return { p: palette(kind, heat, fright, so.white), kindPal: palette(kind, 0.12 * heat, fright, so.white), heat, tell, fright, o: so };
+	// the rage in the hive's palette (the owner: the red reads on the lime but is not the
+	// infection's): the hive takes the body, acid lime; the kind's parts keep the kind's colour
+	const calmPal = palette(kind, 0, fright, so.white);
+	return { p: heat > 0 ? limePal(calmPal, heat) : calmPal, kindPal: calmPal, heat, tell, fright, o: so };
+}
+
+const LIME_PAL = { shade: [44, 96, 20], base: [124, 208, 48], light: [200, 252, 116], rim: [228, 255, 172], glow: [176, 240, 96] } as const;
+const rgbIn = (css: string): [number, number, number] => {
+	const m = css.match(/[\d.]+/g) ?? ['0', '0', '0'];
+	return [Number(m[0]), Number(m[1]), Number(m[2])];
+};
+function limePal(from: Pal, k: number): Pal {
+	const h = smooth(0, 1, k);
+	const mix = (a: readonly number[], b: readonly number[]) => lerpRGB(a as [number, number, number], b as [number, number, number], h);
+	return {
+		shade: rgba(mix(rgbIn(from.shade), LIME_PAL.shade), 1),
+		base: rgba(mix(rgbIn(from.base), LIME_PAL.base), 1),
+		light: rgba(mix(rgbIn(from.light), LIME_PAL.light), 1),
+		rim: mix(from.rim, LIME_PAL.rim),
+		edge: mix(from.edge, LIME_PAL.light),
+		glow: mix(from.glow, LIME_PAL.glow)
+	};
 }
 
 /** The floor's contact shadow (`k` shrinks it as the body rises) and the glow of its colour. */
@@ -212,6 +234,28 @@ function segment(c: Ctx, kind: GhostKind, m: Mood, s: Seg, ph: number, px: numbe
 			{ ink: 0.024, sh: 0.016, lightK: 0.55, lightOff: 0.012 }
 		);
 	cel(c, ell(s.x, y, s.r, s.r * 0.9), m.p, px, { ink: 0.036, sh: s.r * 0.22, lightK: 0.62, lightOff: s.r * 0.18 });
+	if (m.heat > 0.05) {
+		// the hive's black lacquer grown over its back as a plate, a cold glint on it
+		c.save();
+		c.globalAlpha *= smooth(0.05, 0.6, m.heat);
+		c.beginPath();
+		c.ellipse(s.x, y, s.r, s.r * 0.9, 0, 0, TAU);
+		c.clip();
+		const g = c.createRadialGradient(s.x - s.r * 0.3, y - s.r * 0.6, 0, s.x, y - s.r * 0.3, s.r);
+		g.addColorStop(0, 'rgb(70, 74, 86)');
+		g.addColorStop(0.5, 'rgb(20, 21, 28)');
+		g.addColorStop(1, 'rgb(8, 8, 11)');
+		c.fillStyle = g;
+		c.beginPath();
+		c.ellipse(s.x, y - s.r * 0.42, s.r * 0.82, s.r * 0.5, 0, 0, TAU);
+		c.fill();
+		c.strokeStyle = 'rgba(235, 240, 255, 0.7)';
+		c.lineWidth = Math.max(px * 1.4, 0.016);
+		c.beginPath();
+		c.ellipse(s.x, y - s.r * 0.42, s.r * 0.62, s.r * 0.32, 0, Math.PI * 1.15, Math.PI * 1.5);
+		c.stroke();
+		c.restore();
+	}
 	if (kind === 'PINKY') {
 		c.save();
 		c.beginPath();
@@ -246,10 +290,10 @@ function drawCrawler(c: Ctx, kind: GhostKind, m: Mood, px: number, tr: ReadonlyA
 	const ph = o.step * soul.speed * (1 + 0.75 * m.heat + 0.9 * m.fright);
 	const fat = kind === 'CLYDE' ? 1.15 : 1;
 	// the spacing: stretched as it runs, bunched up in the fright, dragging for the dozy one
-	const gap = (0.2 + 0.03 * speed) * (1 - 0.42 * m.fright) * (kind === 'CLYDE' ? 1.1 : 1);
+	const gap = (0.155 + 0.025 * speed) * (1 - 0.42 * m.fright) * (kind === 'CLYDE' ? 1.1 : 1);
 	const segs: Seg[] = [];
 	for (let i = 0; i < n; i++) {
-		const [bx, by] = back(tr, 0.2 + gap * i, dx, dy);
+		const [bx, by] = back(tr, 0.16 + gap * i, dx, dy);
 		// the rage: a wave of swelling runs from the tail to the head, the body gallops
 		const wave = Math.sin(t * 14 + i * 1.1);
 		const r = (0.17 - 0.012 * i) * fat * (1 + m.heat * (0.16 + 0.1 * wave));
@@ -265,6 +309,24 @@ function drawCrawler(c: Ctx, kind: GhostKind, m: Mood, px: number, tr: ReadonlyA
 		});
 	}
 	ground(c, m, 0.95);
+	// one body: a tube from under the head through every segment, so they read as one creature
+	const chain: Array<[number, number]> = [[dx * 0.03, 0.08], ...segs.map((q) => [q.x, q.y - q.lift] as [number, number])];
+	const tube = (w: number, col: string, oy = 0) => {
+		c.beginPath();
+		c.moveTo(chain[0][0], chain[0][1] + oy);
+		for (let j = 1; j < chain.length; j++) c.lineTo(chain[j][0], chain[j][1] + oy);
+		c.lineCap = 'round';
+		c.lineJoin = 'round';
+		c.strokeStyle = col;
+		c.lineWidth = w;
+		c.stroke();
+	};
+	if (segs.length) {
+		tube(0.27, INK_LINE, 0.012);
+		tube(0.21, m.p.shade);
+		tube(0.15, m.p.base, -0.01);
+		tube(0.05, m.p.light, -0.045);
+	}
 	const order = [...segs].sort((a, b) => a.y - b.y);
 	const before = order.filter((s) => s.y <= 0.12);
 	const after = order.filter((s) => s.y > 0.12);
@@ -363,7 +425,7 @@ export function drawCousin(c: Ctx, x: number, y: number, tile: number, kind: Gho
 		return;
 	}
 	// the diver 20% larger, the centipede 10% (the owner)
-	const Sk = S * (look === 'diver' ? 1.2 : look === 'centipede' ? 1.1 : 1);
+	const Sk = S * (look === 'diver' ? 1.2 : look === 'centipede' ? 1.1 * 1.15 : 1);
 	const tr = trPx.map((q) => ({ x: q.x / Sk, y: q.y / Sk }));
 	const px = 1 / Sk;
 	c.save();
@@ -377,7 +439,8 @@ export function drawCousin(c: Ctx, x: number, y: number, tile: number, kind: Gho
 	c.translate(0, fold * tile * 0.06);
 	c.globalAlpha *= 1 - smooth(0.6, 0.97, fold);
 	c.scale(Sk * (1 - 0.6 * fold), Sk * (1 - 0.6 * fold));
-	const n = look === 'caterpillar' ? 3 : { BLINKY: 1, PINKY: 2, INKY: 3, CLYDE: 4 }[kind];
+	// the centipede at its longest in the rage (the owner); otherwise by kind, to see the lengths
+	const n = look === 'caterpillar' ? 3 : st === 'rage' ? 4 : { BLINKY: 1, PINKY: 2, INKY: 3, CLYDE: 4 }[kind];
 	drawCrawler(c, kind, m, px, tr, n);
 	c.restore();
 }

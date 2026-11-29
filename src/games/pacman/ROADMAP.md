@@ -398,6 +398,11 @@ cousinLooks.ts`): the hopper (frog legs, hops), the caterpillar (a head and two 
          leaps, the head jumping out); and the squad on the page **runs the maze** (`main.ts`
          runners: a way picked at each junction, back only from a dead end, corners rounded on an
          arc, the head's points kept so a body follows them round the corner).
+         The owner: the centipede is the most interesting. Done: one body (a tube from under the head
+         through the segments, the segments overlapping), 15% larger again (1.265 of the stepper);
+         the rage in the hive's palette, not red (acid lime, a black lacquer plate grown on each
+         segment, the kind's parts in the kind's colour); in the rage all at their longest (4) and
+         eight of them on the page.
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
          the station's HUD; both heroes' station look (a prototype first); the hatch, the doors
          and the route's art; the caught transition and the world turn; sound; a performance

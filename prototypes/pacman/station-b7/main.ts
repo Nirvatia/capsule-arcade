@@ -397,7 +397,7 @@ function runs(): Array<{ x0: number; y0: number; dx: number; dy: number; n: numb
 				out.push({ x0: x, y0: y, dx, dy, n, d: Math.hypot(mx - lx, my - ly) });
 			}
 	}
-	return out.sort((a, b) => a.d - b.d).slice(0, 4);
+	return out.sort((a, b) => a.d - b.d).slice(0, 8);
 }
 const KINDS: GhostKind[] = ['BLINKY', 'PINKY', 'INKY', 'CLYDE'];
 const SPEED = 5.2;
@@ -415,8 +415,9 @@ interface Runner {
 	seed: number;
 }
 const ROUND = 0.42;
+// eight of them: four calm, all eight in the rage (the owner)
 const runners: Runner[] = runs().map((r, i) => ({
-	kind: KINDS[i],
+	kind: KINDS[i % 4],
 	gait: new RailGait(),
 	path: [
 		[r.x0, r.y0],
@@ -748,7 +749,8 @@ function frame(now: number): void {
 		}
 	}
 	if (st.rage !== 'off' || st.mimic !== 'off') {
-		for (const w of runners) {
+		for (const [ri, w] of runners.entries()) {
+			if (ri >= 4 && st.rage === 'off') continue;
 			const p = runStep(w, dt, SPEED * (st.rage !== 'off' ? 1.15 : 1));
 			w.gait.update(dt, p.x, p.y, p.dx, p.dy, st.rage !== 'off');
 			const o = look(w.gait, p.dx, p.dy, t);
