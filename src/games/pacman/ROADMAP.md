@@ -417,11 +417,13 @@ centipede`, 1.14 × the stepper, 1-4 segments by the infection, 4 in the escape)
          prototype) reads ragged enough; the old `B7Hive` bake code (veins, flesh, pulse) is unused
          now, delete when he is sure.
          **The maze, a candidate** (2026-11-29, `config/mazes/grid_station_v4`, validated; on the
-         page `?map=v4`; awaits the owner): zones (the hangar's long straights with the hatch, the
-         lab ring round the lair, the crew quarters' spine with four cabins, the reactor ring, the
-         labs with the console and the start), vents straight across (0C column 18, 0D row 7), 204
-         food (268 now). Not wired into the game: the mechanics (acts, bulkheads, the relay, the
-         squad by act) wait on the maze, since their places are its zones' doors.
+         page «Карта → Кандидат v4»; awaits the owner). The first one broke the owner's maze rules
+         (asymmetric, thick blocks, dead ends); the rules are now written down (`DESIGN.md` §4, "The
+         maze rules") and the candidate redrawn by them: mirrored, thin walls, no dead ends, 259
+         food, the hatch and the console on the axis, the vents straight down in a mirrored pair of
+         pairs (0C column 6, 0D column 18). The owner wants buttons on the prototype pages, no URL
+         flags (`prototypes/pacman/AGENTS.md`). Not wired into the game yet: the mechanics (acts,
+         bulkheads, the relay, the squad by act) wait on the maze.
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
          the station's HUD; both heroes' station look (a prototype first); the hatch, the doors
          and the route's art; the caught transition and the world turn; sound; a performance

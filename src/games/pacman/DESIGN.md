@@ -87,6 +87,28 @@ size of one tile.
 - **Death**: touching an active ghost costs a life; the board shatters and rebuilds from
   the respawn point (§10). No lives left: game over.
 
+### The maze rules (the owner's, every maze: the seasons, the hell, the boss worlds)
+
+Read from the owner's own mazes (`grid_01`-`grid_04`, `grid_doom`) on 2026-11-29, after a station
+candidate broke them. A maze is 25 × 27 tokens (the void `ES` round a hull of `WL`), and:
+
+- **Mirrored left to right**: every wall has its twin across the middle column (12). The tokens on
+  the axis (the hatch, the console, the hero's start) sit on it; a pair of side things is mirrored.
+- **Thin walls**: walls are lines one tile thick; a block is at most 2 × 2 (the hell's pillars). No
+  wall mass of 3 × 3 or more, no one-tile pillars.
+- **Corridors one tile wide**: no 2 × 2 of open floor.
+- **No dead ends**: every corridor tile has at least two ways on (a vent or a tunnel's mouth counts
+  as one).
+- **The lair in the middle** where the scene draws it (columns 9-15, rows 11-15), its door on top
+  onto a corridor (row 10), the fruit's place under it (row 16), the hero's start at the bottom
+  middle (row 20), the four power cells in the corners (rows 2 and 24).
+- **Long runs**: a corridor along the whole bottom (row 24) and usually the top (row 2); the side
+  tunnels in pairs on one row, mirrored, often with the void's pockets round them.
+- **Food everywhere** on the corridors: about 245-275 dots.
+
+The checks: symmetry, dead ends, pillars, the largest wall square, 2 × 2 floor, the dots (the
+script that read them, `config/mazes` test for the validator).
+
 ### Ghosts (season levels)
 
 Four ghosts with fixed names and colours: Blinky (red), Pinky (pink), Inky (cyan), Clyde
@@ -387,11 +409,11 @@ squad, one tactic and one or two goal marks, no more.
   black lacquer plates, a dark aura), not red. The ambush still folds it into the level's spore. Tried
   and dropped on the way: the shade (smoke, hood), lamps with carved faces, a drop, a tick, an
   octopus, a hopper, a strider, a brood, a diver.
-- **The maze, redrawn**: asymmetric, by zones with a character (the biolab round the lair with
-  tight rooms, the reactor's ring, the crew's comb of cabins for ambushes, the hangar's long
-  straights with the hatch); every vent leads straight across (the same row or column, like the
-  side tunnels), two pairs, each with its colour mark on both ends and its duct drawn along the
-  hull; dead ends only at the vents and the cabins; the bulkheads where the zones meet.
+- **The maze, redrawn** by the maze rules above (§4; a first candidate broke them: asymmetric,
+  thick blocks, dead ends): the station's character comes from its art and the places in it (the
+  hatch on the axis at the top, the console at the bottom, long straights with blind corners), not
+  from breaking the symmetry; vents lead straight across, in mirrored pairs (top to bottom), each
+  pair with its mark on both ends; the bulkheads where the zones meet.
 - In reserve: doors that slam behind the hero on his own way (a new thing all over the maze, like
   the Port's gates), a survivor led to the hatch.
 
