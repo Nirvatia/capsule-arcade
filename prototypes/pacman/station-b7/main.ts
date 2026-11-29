@@ -23,6 +23,7 @@ type CandState = PretenderState;
 import { SICK_RGB, WallHive, type WallMaterial } from './wallHive';
 import { StationLight } from './lightPass';
 import { drawAlien, type AlienLook, type AlienOpts } from './alienLooks';
+import { drawSketch, SKETCH_NAMES } from './sketchLooks';
 const view = document.getElementById('view') as HTMLCanvasElement;
 const ctx = view.getContext('2d') as CanvasRenderingContext2D;
 const bar = document.getElementById('bar') as HTMLDivElement;
@@ -113,7 +114,7 @@ const open = (x: number, y: number) => y >= 0 && y < H && x >= 0 && x < W && OPE
 
 type RingMode = 'cycle' | 'guide' | 'charge' | 'lit' | 'press' | 'torn' | 'off';
 type Pick = 'now' | 'off';
-type Mim = 'now' | 'off' | AlienLook;
+type Mim = 'now' | 'off' | 'sketch' | AlienLook;
 const isAlien = (m: Mim): m is AlienLook => m === 'drop' || m === 'lantern' || m === 'tick' || m === 'octo';
 type Lure = 'on' | 'off';
 const st = {
@@ -141,6 +142,7 @@ const NOTES: Record<string, string> = {
 	'mimic-drop': 'Капля: лак улья цвета вида, купол с каплями; капли отстают и падают на пол',
 	'mimic-lantern': 'Фонарь: чёрная лаковая скорлупа, окно светится цветом вида, тёмные глаза в свете, усики и ножки',
 	'mimic-tick': 'Клещ: вид сверху, глянцевый панцирь цвета вида, шесть ножек, жвалы; свет не крутится с телом',
+	'mimic-sketch': 'Эскизы: живой свет в лаковой оболочке, лицо прорезано и светится; 10 силуэтов в верхнем коридоре (слева направо 1-10), «Крупно» — подписи',
 	'mimic-octo': 'Осьминог (как в «Живом»): мантия с глазами и 8-10 щупалец, вечно в движении',
 	'lure-on': 'Приманка: циановая шашка, как в игре',
 	'ring-cycle': 'Круг, как в игре: контур → зарядка по контуру → горит',
@@ -215,6 +217,7 @@ const GROUPS: Group[] = [
 			['Фонарь', 'lantern'],
 			['Клещ', 'tick'],
 			['Осьминог', 'octo'],
+			['Эскизы', 'sketch'],
 			['Выкл', 'off']
 		]
 	},
@@ -488,7 +491,7 @@ function drawMimic(
 	o: PretenderOpts,
 	extra: Partial<AlienOpts> = {}
 ): void {
-	if (st.mimic === 'off') return;
+	if (st.mimic === 'off' || st.mimic === 'sketch') return;
 	if (isAlien(st.mimic)) {
 		drawAlien(c, x, y, S, kind, cs, st.mimic, {
 			lookX: o.lookX,
@@ -568,6 +571,27 @@ function sheet(c: CanvasRenderingContext2D, vw: number, t: number): void {
 	c.restore();
 }
 
+/** The sketches large, on the floor's tone, numbered and named. */
+function sketchSheet(c: CanvasRenderingContext2D, vw: number): void {
+	const w = 452;
+	const x0 = vw - w - 14;
+	const y0 = 150;
+	const h = 330;
+	c.save();
+	c.fillStyle = 'rgb(58, 64, 56)';
+	c.fillRect(x0, y0, w, h);
+	c.font = '11px ui-monospace, monospace';
+	c.textAlign = 'center';
+	SKETCH_NAMES.forEach((name, i) => {
+		const cx = x0 + 46 + (i % 5) * 90;
+		const cy = y0 + 70 + Math.floor(i / 5) * 160;
+		drawSketch(c, cx, cy, 72, i, [240, 62, 52]);
+		c.fillStyle = '#e8ece6';
+		c.fillText(`${i + 1}. ${name}`, cx, cy + 66);
+	});
+	c.restore();
+}
+
 function smoothstep(e0: number, e1: number, x: number): number {
 	const k = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
 	return k * k * (3 - 2 * k);
@@ -576,6 +600,10 @@ function smoothstep(e0: number, e1: number, x: number): number {
 /** The panel: the picked rage in its four headings and the lure, large. */
 function panel(c: CanvasRenderingContext2D, vw: number, t: number): void {
 	if (!st.big) return;
+	if (st.mimic === 'sketch') {
+		sketchSheet(c, vw);
+		return;
+	}
 	if (st.mimic !== 'off') {
 		sheet(c, vw, t);
 		return;
@@ -725,6 +753,9 @@ function frame(now: number): void {
 			view.draw(ctx);
 		}
 	}
+	if (st.mimic === 'sketch')
+		// the ten sketches in the top corridor, left to right, the red kind's light
+		SKETCH_NAMES.forEach((_, i) => drawSketch(ctx, L.offsetX + (3 + i * 2 + 0.5) * S, L.offsetY + 2.5 * S, S, i, [240, 62, 52]));
 	if (st.lure !== 'off') drawLureFlare(ctx, L.offsetX + (lx + 0.5) * S, L.offsetY + (ly + 0.5) * S, S, t, 1);
 	world.drawGrain(ctx, t);
 	ctx.setTransform(Dv, 0, 0, Dv, 0, 0);
