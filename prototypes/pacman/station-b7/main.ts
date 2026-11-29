@@ -127,7 +127,8 @@ const st = {
 	big: false,
 	look: 'lacquer' as 'now' | WallMaterial,
 	lit: 'lit' as 'now' | 'lit',
-	hero: 'fruit' as 'fruit' | 'red'
+	hero: 'fruit' as 'fruit' | 'red',
+	mute: false
 };
 
 const NOTES: Record<string, string> = {
@@ -141,6 +142,7 @@ const NOTES: Record<string, string> = {
 	'mimic-centipede': 'Сороконожка: та же, но длина растёт с заражением; здесь по видам: BLINKY 1, PINKY 2, INKY 3, CLYDE 4 сегмента',
 	'mimic-brood': 'Выводок: шагатель и двое малышей гуськом; копируют её с запозданием, в испуге разбегаются',
 	'mimic-diver': 'Ныряльщик: голова плывёт сквозь пол, тело выгибается из пола и обратно; в засаде уходит под пол',
+	'mute-true': 'Лайм в побеге приглушён (только в тревоге): больной свет серо-оливковый, пятна меньше и темнее, тени у стен глубже',
 	'mimic-now': 'Мимики как в игре: степперы',
 	'lure-on': 'Приманка: циановая шашка, как в игре',
 	'ring-cycle': 'Круг, как в игре: контур → зарядка по контуру → горит',
@@ -204,6 +206,14 @@ const GROUPS: Group[] = [
 		items: [
 			['Апельсин и арбуз', 'fruit'],
 			['Красный (старый)', 'red']
+		]
+	},
+	{
+		label: 'Лайм в побеге',
+		key: 'mute',
+		items: [
+			['Как есть', false],
+			['Приглушить', true]
 		]
 	},
 	{
@@ -301,6 +311,7 @@ function render(): void {
 		st.ring === 'cycle' ? NOTES['ring-cycle'] : '',
 		st.look !== 'now' ? NOTES[`look-${st.look}`] : '',
 		st.lit !== 'now' ? NOTES[`lit-${st.lit}`] : '',
+		st.mute ? NOTES['mute-true'] : '',
 		st.mimic !== 'off' ? NOTES[`mimic-${st.mimic}`] : '',
 		st.rage !== 'off' ? NOTES[`rage-${st.rage}`] : '',
 		st.lure !== 'off' ? NOTES[`lure-${st.lure}`] : ''
@@ -718,6 +729,7 @@ function frame(now: number): void {
 	const sl = lightOn();
 	if (sl) {
 		sl.setSick(SICK_RGB[st.look === 'now' ? 'lacquer' : st.look]);
+		sl.setMute(st.mute && st.alarm);
 		sl.setInfection(st.inf);
 		lights.push(...sl.extraLights());
 	}
