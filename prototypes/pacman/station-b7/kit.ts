@@ -776,3 +776,126 @@ export function drawHiveZone(c: Ctx, L: ZoneLayout, ring: QuarantineRing, look: 
 		c.restore();
 	}
 }
+
+// -------------------------------------------------------------------------- the vibration
+
+/** The vibration (a candidate in place of the lure, 2026-11-29): the hero sends a wave along the
+ *  corridors (not a circle through the walls); a thin pale violet line across each corridor and two
+ *  ripples after it, fading toward its reach; whoever it reaches is stunned, shorter the farther.
+ *  Violet: the lime's opposite, clear on it and on the alarm's red. */
+export const WAVE = { speed: 15, reach: 30, rgb: '214, 196, 255', stun: 2.4, stunMin: 0.7 } as const;
+
+/** Steps from (x0, y0) along the open tiles (Infinity elsewhere). */
+export function stepField(open: (x: number, y: number) => boolean, W: number, H: number, x0: number, y0: number): Float32Array {
+	const d = new Float32Array(W * H).fill(Infinity);
+	if (!open(x0, y0)) return d;
+	d[y0 * W + x0] = 0;
+	const q = [y0 * W + x0];
+	for (let i = 0; i < q.length; i++) {
+		const k = q[i];
+		const x = k % W;
+		const y = (k - x) / W;
+		for (const [dx, dy] of [
+			[1, 0],
+			[-1, 0],
+			[0, 1],
+			[0, -1]
+		]) {
+			const nx = x + dx;
+			const ny = y + dy;
+			if (nx < 0 || ny < 0 || nx >= W || ny >= H || !open(nx, ny) || d[ny * W + nx] !== Infinity) continue;
+			d[ny * W + nx] = d[k] + 1;
+			q.push(ny * W + nx);
+		}
+	}
+	return d;
+}
+
+export interface Wave {
+	readonly field: Float32Array;
+	readonly W: number;
+	readonly H: number;
+	readonly t0: number;
+	readonly x: number;
+	readonly y: number;
+}
+
+/** How far the wave has run, tiles. */
+export const waveRadius = (w: Wave, t: number) => (t - w.t0) * WAVE.speed;
+/** How long the wave stuns one it reaches at `d` steps. */
+export const stunFor = (d: number) => Math.max(WAVE.stunMin, WAVE.stun * (1 - d / WAVE.reach));
+
+export function drawVibration(c: Ctx, L: ZoneLayout, w: Wave, t: number): void {
+	const r = waveRadius(w, t);
+	if (r > WAVE.reach + 2) return;
+	const S = L.tileSize;
+	const { field: d, W, H } = w;
+	c.save();
+	c.globalCompositeOperation = 'lighter';
+	c.lineCap = 'round';
+	// the burst at the hero
+	if (r < 1.5) glowDot(c, L.offsetX + (w.x + 0.5) * S, L.offsetY + (w.y + 0.5) * S, (0.6 + r) * S, WAVE.rgb, 0.35 * (1 - r / 1.5));
+	for (let y = 0; y < H; y++)
+		for (let x = 0; x < W; x++) {
+			const dv = d[y * W + x];
+			if (dv === Infinity || dv === 0 || dv < r - 2.4 || dv > r + 0.6) continue;
+			// outward: from the neighbour one step nearer the hero
+			let ox = 0;
+			let oy = 0;
+			for (const [dx, dy] of [
+				[1, 0],
+				[-1, 0],
+				[0, 1],
+				[0, -1]
+			])
+				if (d[(y - dy) * W + (x - dx)] === dv - 1 && x - dx >= 0 && x - dx < W) {
+					ox = dx;
+					oy = dy;
+					break;
+				}
+			const cx = L.offsetX + (x + 0.5) * S;
+			const cy = L.offsetY + (y + 0.5) * S;
+			for (let k = 0; k < 3; k++) {
+				const rk = r - k * 0.8;
+				const local = rk - dv;
+				if (local < -0.5 || local > 0.5) continue;
+				const fade = Math.max(0, 1 - rk / WAVE.reach) * (1 - k * 0.38);
+				if (fade <= 0) continue;
+				const px = cx + ox * local * S;
+				const py = cy + oy * local * S;
+				const hx = -oy * 0.4 * S;
+				const hy = ox * 0.4 * S;
+				c.strokeStyle = rgba('180, 150, 255', 0.26 * fade);
+				c.lineWidth = 0.24 * S;
+				c.beginPath();
+				c.moveTo(px - hx, py - hy);
+				c.lineTo(px + hx, py + hy);
+				c.stroke();
+				c.strokeStyle = rgba(k === 0 ? '236, 226, 255' : WAVE.rgb, 0.85 * fade);
+				c.lineWidth = (k === 0 ? 0.055 : 0.035) * S;
+				c.beginPath();
+				c.moveTo(px - hx, py - hy);
+				c.lineTo(px + hx, py + hy);
+				c.stroke();
+			}
+		}
+	c.restore();
+}
+
+/** A stunned one: three small violet sparks circling over its head. */
+export function drawStun(c: Ctx, x: number, y: number, S: number, t: number, left: number): void {
+	const a = Math.min(1, left / 0.4);
+	c.save();
+	c.globalCompositeOperation = 'lighter';
+	for (let k = 0; k < 3; k++) {
+		const ang = t * 6 + (k / 3) * TAU;
+		const sx = x + Math.cos(ang) * 0.32 * S;
+		const sy = y - 0.55 * S + Math.sin(ang) * 0.1 * S;
+		glowDot(c, sx, sy, 0.12 * S, WAVE.rgb, 0.8 * a);
+		c.fillStyle = rgba('250, 246, 255', a);
+		c.beginPath();
+		c.arc(sx, sy, 0.03 * S, 0, TAU);
+		c.fill();
+	}
+	c.restore();
+}

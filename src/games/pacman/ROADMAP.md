@@ -443,7 +443,12 @@ centipede`, 1.14 × the stepper, 1-4 segments by the infection, 4 in the escape)
          crisp (no fine noise, a pixel or two of anti-aliasing, a thin lime lip); 'islands', a wall
          piece at a time from the lair out, flooded whole in a second or three (0.0015 a tile) with
          the lime on its running front, so at rest a wall is all steel or all lacquer. Awaits the
-         owner (the game keeps 'edge' until then).
+         owner (the game keeps 'edge' until then). The owner kept 'edge' (islands removed).
+         The escape: the hero's flashlight (in the game already, a round pool on him; on the page
+         now too, it hung by the lure); in place of the cyan lure, a candidate **vibration**
+         («Вибрация»): a wave from the hero along the corridors (BFS steps, not a circle through the
+         walls), a thin pale violet line across each corridor and two ripples, fading by 30 steps;
+         whoever it reaches stands stunned (2.4 s near, 0.7 s far) with violet sparks over its head.
          Then the props into the game, the acts, the bulkheads and the relay (their art with them).
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
          the station's HUD; both heroes' station look (a prototype first); the hatch, the doors

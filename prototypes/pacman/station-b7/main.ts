@@ -70,8 +70,8 @@ const st = {
 	big: false,
 	hero: 'fruit' as 'fruit' | 'red',
 	art: 'now' as 'now' | 'new' | 'sheet',
-	front: 'edge' as 'edge' | 'islands',
 	grow: false,
+	wave: false,
 	goal: 'console' as 'console' | 'hatch'
 };
 
@@ -114,23 +114,20 @@ const GROUPS: Group[] = [
 				if (!bareWorld) {
 					bareWorld = new B7World(GRID_STATION, { props: false });
 					bareWorld.setQuality('medium');
-					bareWorld.setLacquerFront(st.front);
 				}
 				world = bareWorld;
 			}
 		}
 	},
 	{
-		label: 'Лак',
-		key: 'front',
+		label: 'Вибрация',
+		key: 'wave',
 		items: [
-			['Кромка', 'edge'],
-			['Островки', 'islands']
+			['Волна каждые 4 с', true],
+			['Выкл', false]
 		],
 		after: (v) => {
-			const f = v === 'islands' ? 'islands' : 'edge';
-			mainWorld.setLacquerFront(f);
-			bareWorld?.setLacquerFront(f);
+			if (v) st.alarm = true;
 		}
 	},
 	{
@@ -390,6 +387,9 @@ interface Runner {
 	s: number;
 	hist: Array<{ x: number; y: number }>;
 	seed: number;
+	/** Stunned by the vibration until then (s); the wave that did it. */
+	stun: number;
+	stunBy: number;
 }
 const ROUND = 0.42;
 // eight of them: four calm, all eight in the rage (the owner)
@@ -402,7 +402,9 @@ const runners: Runner[] = runs().map((r, i) => ({
 	],
 	s: 0.3,
 	hist: [],
-	seed: 17 + i * 31
+	seed: 17 + i * 31,
+	stun: 0,
+	stunBy: -1
 }));
 function rnd(r: Runner): number {
 	r.seed = (r.seed * 16807) % 2147483647;
@@ -820,6 +822,34 @@ function kitSheet(c: CanvasRenderingContext2D, vw: number, vh: number, t: number
 	kit.drawGoal(c, gx, gy + cellH * 1.1, S, t, 'ПУЛЬТ', false);
 }
 
+let wave: kit.Wave | null = null;
+let waveN = 0;
+function waveTick(t: number): void {
+	if (!st.wave) {
+		wave = null;
+		return;
+	}
+	const n = Math.floor(t / 4);
+	if (n !== waveN || !wave) {
+		waveN = n;
+		const h = heroAt(t);
+		const x = Math.floor(h.x);
+		const y = Math.floor(h.y);
+		wave = { field: kit.stepField(open, W, H, x, y), W, H, t0: t, x, y };
+	}
+	// whoever the front has passed is stunned, once a wave
+	const r = kit.waveRadius(wave, t);
+	for (const w of runners) {
+		const p = w.hist[0];
+		if (!p || w.stunBy === waveN) continue;
+		const dv = wave.field[Math.floor(p.y) * W + Math.floor(p.x)];
+		if (dv !== Infinity && dv <= r && dv <= kit.WAVE.reach) {
+			w.stun = t + kit.stunFor(dv);
+			w.stunBy = waveN;
+		}
+	}
+}
+
 let last = 0;
 function frame(now: number): void {
 	const t = now / 1000;
@@ -851,12 +881,18 @@ function frame(now: number): void {
 			alpha: 0.8 + 0.15 * Math.sin(t * 5)
 		});
 	}
-	if (st.alarm && st.rage !== 'off') {
-		// the hero's flashlight, as if he stood by the lure
-		lights.push({ x: sc.MAZE_X + (lx - 2.5) * 34, y: sc.MAZE_Y + (ly + 0.5) * 34, r: 34 * 3.8, rgb: '236, 242, 230', alpha: 0.95 });
+	if (st.alarm) {
+		// the hero's flashlight in the escape, as the game's (StationLevelRenderer: FLASHLIGHT): a
+		// round pool on him and a brighter core
+		const h0 = heroAt(t);
+		const fx = sc.MAZE_X + h0.x * 34;
+		const fy = sc.MAZE_Y + h0.y * 34;
+		lights.push({ x: fx, y: fy, r: 34 * 3.8, rgb: '236, 242, 230', alpha: 0.95 });
+		lights.push({ x: fx, y: fy, r: 34 * 1.6, rgb: '236, 242, 230', alpha: 0.95 });
 	}
 	sc.setExtraLights(lights);
 	if (st.grow) st.inf = Math.min(1, (t / 60) % 1.08);
+	waveTick(t);
 	world.drawScene(ctx, t, dt, st.inf, true);
 	const hero = heroAt(t);
 	if (st.art !== 'now') drawKit(ctx, world.layout, t, 'body');
@@ -864,6 +900,7 @@ function frame(now: number): void {
 	const L = world.layout;
 	const S = L.tileSize;
 	if (st.art !== 'now') drawKit(ctx, L, t, 'glow');
+	if (wave) kit.drawVibration(ctx, L, wave, t);
 	const ph = ringPhase(t);
 	if (ph) {
 		ring.lit = ph.lit;
@@ -880,7 +917,9 @@ function frame(now: number): void {
 	if (st.rage !== 'off' || st.mimic !== 'off') {
 		for (const [ri, w] of runners.entries()) {
 			if (ri >= 4 && st.rage === 'off') continue;
-			const p = runStep(w, dt, SPEED * (st.rage !== 'off' ? 1.15 : 1));
+			const stunned = w.stun > t;
+			const p = runStep(w, dt, stunned ? 0 : SPEED * (st.rage !== 'off' ? 1.15 : 1));
+			if (stunned) p.x += Math.sin(t * 47 + ri) * 0.025;
 			w.gait.update(dt, p.x, p.y, p.dx, p.dy, st.rage !== 'off');
 			const o = look(w.gait, p.dx, p.dy, t);
 			if (st.mimic !== 'off') {
@@ -888,7 +927,8 @@ function frame(now: number): void {
 				const py = L.offsetY + p.y * S;
 				// its head's past points, newest first: the body follows them round the corners
 				const trail = w.hist.slice(1).map((q) => ({ x: L.offsetX + q.x * S - px, y: L.offsetY + q.y * S - py }));
-				drawMimic(ctx, px, py, S, w.kind, st.rage !== 'off' ? 'rage' : 'hunt', o, trail);
+				drawMimic(ctx, px, py, S, w.kind, st.rage !== 'off' && !stunned ? 'rage' : 'hunt', o, trail);
+				if (stunned) kit.drawStun(ctx, px, py, S, t, w.stun - t);
 			} else drawRage(ctx, L.offsetX + p.x * S, L.offsetY + p.y * S, S, w.kind, o);
 		}
 	}
