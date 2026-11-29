@@ -43,7 +43,6 @@ const lampFails = (i: number) => 0.3 + 0.62 * ((((Math.sin(i * 12.9898) * 43758.
 const POOL_R = 3.3;
 const LIFT = 0.36;
 const LAMP: readonly [number, number, number] = [228, 236, 242];
-const SICK: readonly [number, number, number] = [176, 236, 112];
 /** A lamp's reflection spot in the lacquer, tiles. */
 const SPOT_R = 1.5;
 /** The lair's centre, tiles (the heartbeat's wave starts there). */
@@ -90,6 +89,8 @@ export class StationLight implements LightField {
 	private readonly shade: HTMLCanvasElement;
 	private readonly lift: HTMLCanvasElement;
 	private k = -1;
+	/** The sick colour the failed lamps turn (the infection's, `SICK_RGB`). */
+	private sickRgb: readonly [number, number, number] = [176, 236, 112];
 
 	constructor(
 		private readonly scene: Scene,
@@ -163,6 +164,13 @@ export class StationLight implements LightField {
 		this.shade.height = this.lift.height = H;
 	}
 
+	/** The infection's colour for the failed lamps, the spores and the wave. */
+	setSick(rgb: readonly [number, number, number]): void {
+		if (rgb.join() === this.sickRgb.join()) return;
+		this.sickRgb = rgb;
+		this.k = -1;
+	}
+
 	/** The lamps fail one by one with the infection (each keeps half its light). */
 	setInfection(k: number): void {
 		if (Math.abs(this.k - k) < 0.002) return;
@@ -177,6 +185,7 @@ export class StationLight implements LightField {
 		const T = scene.TILE;
 		const shade = new ImageData(W, H);
 		const lift = new ImageData(W, H);
+		const SICK = this.sickRgb;
 		const amb = 0.22;
 		// the scene's light map sinks with the infection; the floor's lift grows to keep its place
 		const lift0 = LIFT + 0.34 * k;
@@ -251,7 +260,7 @@ export class StationLight implements LightField {
 				x: s.tx(0) + l.x * s.TILE,
 				y: s.ty(0) + l.y * s.TILE,
 				r: s.TILE * POOL_R * 1.3,
-				rgb: l.sick > 0.5 ? '176, 236, 112' : '226, 236, 242',
+				rgb: l.sick > 0.5 ? this.sickRgb.join(', ') : '226, 236, 242',
 				alpha: 0.55 * l.power
 			}));
 	}
@@ -290,7 +299,7 @@ export class StationLight implements LightField {
 			const [I] = this.at(x * T, y * T);
 			const a = Math.min(1, I) * (0.25 + 0.2 * Math.sin(time * 1.7 + p.ph)) * Math.min(1, k * 1.5);
 			if (a < 0.03) continue;
-			ctx.fillStyle = `rgba(214, 246, 176, ${a})`;
+			ctx.fillStyle = `rgba(${this.sickRgb.map((v) => Math.round(v + (255 - v) * 0.4)).join(', ')}, ${a})`;
 			ctx.beginPath();
 			ctx.arc(ox + x * T, oy + y * T, p.r, 0, Math.PI * 2);
 			ctx.fill();
@@ -309,9 +318,10 @@ export class StationLight implements LightField {
 			const band = 1.5 * T * HS;
 			const g = wg.createRadialGradient(cx, cy, Math.max(0, R - band), cx, cy, R + band);
 			const a = 0.26 * k * (1 - u);
-			g.addColorStop(0, 'rgba(176, 236, 112, 0)');
-			g.addColorStop(0.5, `rgba(176, 236, 112, ${a})`);
-			g.addColorStop(1, 'rgba(176, 236, 112, 0)');
+			const c = this.sickRgb.join(', ');
+			g.addColorStop(0, `rgba(${c}, 0)`);
+			g.addColorStop(0.5, `rgba(${c}, ${a})`);
+			g.addColorStop(1, `rgba(${c}, 0)`);
 			wg.fillStyle = g;
 			wg.fillRect(0, 0, W, H);
 			wg.globalCompositeOperation = 'destination-in';

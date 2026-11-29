@@ -20,9 +20,9 @@ import type { PretenderState } from '../../../src/games/pacman/render/station/pr
 type CandState = PretenderState;
 
 
-import { WallHive, type WallMaterial } from './wallHive';
+import { SICK_RGB, WallHive, type WallMaterial } from './wallHive';
 import { StationLight } from './lightPass';
-import { drawShade, type ShadeLook, type ShadeOpts } from './shadeLooks';
+import { drawAlien, type AlienLook, type AlienOpts } from './alienLooks';
 const view = document.getElementById('view') as HTMLCanvasElement;
 const ctx = view.getContext('2d') as CanvasRenderingContext2D;
 const bar = document.getElementById('bar') as HTMLDivElement;
@@ -70,13 +70,30 @@ type SceneHooks = {
 };
 const hooks = world.scene as unknown as SceneHooks;
 const spores = hooks.drawBioSpores;
+// the resin's light is amber: its food turns cold so the two do not meet (tinted once, cached)
+const coldCache = new Map<CanvasImageSource, HTMLCanvasElement>();
+function coldOf(img: CanvasImageSource): HTMLCanvasElement {
+	let c = coldCache.get(img);
+	if (!c) {
+		const src = img as HTMLCanvasElement;
+		c = document.createElement('canvas');
+		c.width = src.width;
+		c.height = src.height;
+		const cg = c.getContext('2d') as CanvasRenderingContext2D;
+		cg.filter = 'hue-rotate(185deg) saturate(0.75) brightness(1.15)';
+		cg.drawImage(src, 0, 0);
+		coldCache.set(img, c);
+	}
+	return c;
+}
 hooks.drawBioSpores = (g, time, showProps) => {
 	if (st.lit === 'now') return spores(g, time, showProps);
 	// the same capsule, smaller about its own centre
 	const k = 0.55;
+	const cold = st.look === 'resin';
 	const small = {
 		drawImage: (img: CanvasImageSource, x: number, y: number, w: number, h: number) =>
-			g.drawImage(img, x + (w * (1 - k)) / 2, y + (h * (1 - k)) / 2, w * k, h * k)
+			g.drawImage(cold ? coldOf(img) : img, x + (w * (1 - k)) / 2, y + (h * (1 - k)) / 2, w * k, h * k)
 	} as unknown as CanvasRenderingContext2D;
 	spores(small, time, showProps);
 };
@@ -96,33 +113,35 @@ const open = (x: number, y: number) => y >= 0 && y < H && x >= 0 && x < W && OPE
 
 type RingMode = 'cycle' | 'guide' | 'charge' | 'lit' | 'press' | 'torn' | 'off';
 type Pick = 'now' | 'off';
-type Mim = 'now' | 'off' | ShadeLook;
-const isShade = (m: Mim): m is ShadeLook => m === 'b1' || m === 'b2' || m === 'hood';
+type Mim = 'now' | 'off' | AlienLook;
+const isAlien = (m: Mim): m is AlienLook => m === 'drop' || m === 'lantern' || m === 'tick' || m === 'octo';
 type Lure = 'on' | 'off';
 const st = {
 	inf: 0.65,
 	alarm: false,
-	ring: 'cycle' as RingMode,
-	zoom: 2,
-	mimic: 'now' as Mim,
+	ring: 'off' as RingMode,
+	zoom: 1,
+	mimic: 'drop' as Mim,
 	rage: 'off' as Pick,
 	lure: 'off' as Lure,
 	big: false,
-	look: 'now' as 'now' | WallMaterial,
-	lit: 'now' as 'now' | 'lit',
+	look: 'lacquer' as 'now' | WallMaterial,
+	lit: 'lit' as 'now' | 'lit',
 	hero: 'fruit' as 'fruit' | 'red'
 };
 
 const NOTES: Record<string, string> = {
 	'rage-now': 'Ярость как в игре: красный маньяк',
-	'look-gloss': 'v4: стены забирает масса (глянец: чёрная, блик на горбах, лайм в складках)',
-	'look-lacquer': 'v4: стены — гладкий чёрный лак (без фактуры внутри, один мягкий отблеск ламп), лайм только на фронте роста',
-	'look-moss': 'v4: стены забирает масса (мох: матовый, бархатный, чёрно-оливковый)',
+	'look-lacquer': 'Лак + лайм: гладкий чёрный лак, больной свет лаймовый',
+	'look-chitin': 'Хитин: крупные гладкие пластины тёмного фиолетово-серого панциря, больной свет холодный фиолетовый',
+	'look-resin': 'Смола: тёмный янтарь, внутри тлеет тёплый свет, больной свет янтарный, еда холодная',
+	'look-membrane': 'Мембрана: матовая тёмная кожа, жилы под ней мягкими тенями, больной свет малиновый',
 	'lit-lit': 'Свет v4: пятна от ламп станции на полу, тени у подножия стен и падающие вниз-вправо, сталь стен темнее пола, глянец ловит лампы, еда мельче; лампы гаснут с заражением',
 	'mimic-now': 'Мимики как в игре: степперы',
-	'mimic-b1': 'Морок B1: голова из дыма в 0.8 клетки, острый капюшон назад, хвост дыма — движение',
-	'mimic-hood': 'Морок-капюшон: яркая мантия цвета вида (как красный герой), лицо — чёрная пустота-лак улья с глазами, подол рвётся назад клочьями',
-	'mimic-b2': 'Морок B2: голова из дыма в 0.8 клетки, круглый капюшон, хвост дыма — движение',
+	'mimic-drop': 'Капля: лак улья цвета вида, купол с каплями; капли отстают и падают на пол',
+	'mimic-lantern': 'Фонарь: чёрная лаковая скорлупа, окно светится цветом вида, тёмные глаза в свете, усики и ножки',
+	'mimic-tick': 'Клещ: вид сверху, глянцевый панцирь цвета вида, шесть ножек, жвалы; свет не крутится с телом',
+	'mimic-octo': 'Осьминог (как в «Живом»): мантия с глазами и 8-10 щупалец, вечно в движении',
 	'lure-on': 'Приманка: циановая шашка, как в игре',
 	'ring-cycle': 'Круг, как в игре: контур → зарядка по контуру → горит',
 };
@@ -159,13 +178,14 @@ const GROUPS: Group[] = [
 		]
 	},
 	{
-		label: 'Кандидат v4',
+		label: 'Улей',
 		key: 'look',
 		items: [
 			['Как в игре', 'now'],
-			['Глянец', 'gloss'],
-			['Мох', 'moss'],
-			['Лак', 'lacquer']
+			['Лак + лайм', 'lacquer'],
+			['Хитин', 'chitin'],
+			['Смола', 'resin'],
+			['Мембрана', 'membrane']
 		],
 		after: (v) => setLook(v as 'now' | WallMaterial)
 	},
@@ -191,9 +211,10 @@ const GROUPS: Group[] = [
 		key: 'mimic',
 		items: [
 			['Как в игре', 'now'],
-			['Морок B1', 'b1'],
-			['Морок B2', 'b2'],
-			['Морок-капюшон', 'hood'],
+			['Капля', 'drop'],
+			['Фонарь', 'lantern'],
+			['Клещ', 'tick'],
+			['Осьминог', 'octo'],
 			['Выкл', 'off']
 		]
 	},
@@ -288,6 +309,8 @@ function render(): void {
 	bar.append(note);
 }
 render();
+// open on the v4 candidates (the light, the lacquer)
+setLook(st.look);
 
 // ------------------------------------------------------------------------- the ring's layout
 
@@ -410,15 +433,6 @@ function heroAt(t: number): { x: number; y: number; dx: number; dy: number } {
 	};
 }
 
-/** How far a walker is into its 180 at a run's end: 0 formed .. 1 all smoke (the shade's turn). */
-function turnAt(w: (typeof walkers)[number], t: number): number {
-	const len = w.n - 1;
-	const f = ((t * SPEED) / len + w.off * 2) % 2;
-	const s = f < 1 ? f : 2 - f;
-	const secs = (Math.min(s, 1 - s) * len) / SPEED;
-	return 1 - smoothstep(0, 0.16, secs);
-}
-
 function walkerAt(w: (typeof walkers)[number], t: number) {
 	const len = w.n - 1;
 	const u = (t * SPEED) / len + w.off * 2;
@@ -472,11 +486,11 @@ function drawMimic(
 	kind: GhostKind,
 	cs: CandState,
 	o: PretenderOpts,
-	extra: Partial<ShadeOpts> = {}
+	extra: Partial<AlienOpts> = {}
 ): void {
 	if (st.mimic === 'off') return;
-	if (isShade(st.mimic)) {
-		drawShade(c, x, y, S, kind, cs, st.mimic, {
+	if (isAlien(st.mimic)) {
+		drawAlien(c, x, y, S, kind, cs, st.mimic, {
 			lookX: o.lookX,
 			lookY: o.lookY,
 			time: o.time,
@@ -643,6 +657,7 @@ function frame(now: number): void {
 	}
 	const sl = lightOn();
 	if (sl) {
+		sl.setSick(SICK_RGB[st.look === 'now' ? 'lacquer' : st.look]);
 		sl.setInfection(st.inf);
 		lights.push(...sl.extraLights());
 	}
@@ -670,7 +685,7 @@ function frame(now: number): void {
 		drawRing(ctx, L, ring, ringLook, t);
 		for (const p of ring.posts) {
 			const g = new RailGait();
-			if (isShade(st.mimic)) drawMimic(ctx, L.offsetX + (p.x + 0.5) * S, L.offsetY + (p.y + 0.5) * S, S, p.kind, ph.lit ? 'hunt' : 'tell', look(g, 0, 1, t));
+			if (isAlien(st.mimic)) drawMimic(ctx, L.offsetX + (p.x + 0.5) * S, L.offsetY + (p.y + 0.5) * S, S, p.kind, ph.lit ? 'hunt' : 'tell', look(g, 0, 1, t));
 			else drawPretender(ctx, L.offsetX + (p.x + 0.5) * S, L.offsetY + (p.y + 0.5) * S, S, p.kind, ph.lit ? 'hunt' : 'tell', look(g, 0, 1, t));
 		}
 	}
@@ -687,7 +702,7 @@ function frame(now: number): void {
 					const q = walkerAt(w, t - j * 0.032);
 					trail.push({ x: L.offsetX + q.x * S - px, y: L.offsetY + q.y * S - py });
 				}
-				drawMimic(ctx, px, py, S, w.kind, st.rage !== 'off' ? 'rage' : 'hunt', o, { trail, turn: turnAt(w, t) });
+				drawMimic(ctx, px, py, S, w.kind, st.rage !== 'off' ? 'rage' : 'hunt', o, { trail });
 			}
 			else drawRage(ctx, L.offsetX + p.x * S, L.offsetY + p.y * S, S, w.kind, o);
 		}

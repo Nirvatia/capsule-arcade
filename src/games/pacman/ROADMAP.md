@@ -360,6 +360,13 @@ last (see Later).
          `hood`: a bright solid robe in the kind's colour, the face a lacquer void with its eyes, the
          hem's wisps for the motion; 0.78 × 0.86 of a tile). The page shows the orange and the
          watermelon too («Герой»).
+         The owner (2026-11-29): the hooded shade read as a warped sticker turning on its axis; all
+         the shades deleted. Before approving the lacquer and the lime light he wants to compare:
+         three more infections («Улей»: `chitin` violet plates, `resin` dark amber glowing inside
+         with cold food, `membrane` matte skin with soft vein shadows, crimson; each its own sick
+         light; wall noise 1.7-2.7, the value order kept) and four squads («Мимики»,
+         `alienLooks`: the drop, the lantern, the tick, and his octopus as in "Life", 8-10 arms
+         always moving; rules: no flip or flattening, the room's light, ≤ 0.9 of a tile, no tail).
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
          the station's HUD; both heroes' station look (a prototype first); the hatch, the doors
          and the route's art; the caught transition and the world turn; sound; a performance
