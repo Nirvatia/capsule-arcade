@@ -250,7 +250,9 @@ function drawCrawler(c: Ctx, kind: GhostKind, m: Mood, px: number, tr: ReadonlyA
 	const segs: Seg[] = [];
 	for (let i = 0; i < n; i++) {
 		const [bx, by] = back(tr, 0.2 + gap * i, dx, dy);
-		const r = (0.17 - 0.012 * i) * fat * (1 + m.heat * (0.12 + 0.06 * Math.sin(t * 12 - i * 1.3)));
+		// the rage: a wave of swelling runs from the tail to the head, the body gallops
+		const wave = Math.sin(t * 14 + i * 1.1);
+		const r = (0.17 - 0.012 * i) * fat * (1 + m.heat * (0.16 + 0.1 * wave));
 		const jit = m.fright * 0.02;
 		segs.push({
 			x: bx * 0.95 + Math.sin(t * 43 + i * 2) * jit,
@@ -259,7 +261,7 @@ function drawCrawler(c: Ctx, kind: GhostKind, m: Mood, px: number, tr: ReadonlyA
 			i,
 			tail: i === n - 1,
 			// the tell: it rears up, the front segments rising after the head
-			lift: m.tell * Math.max(0, 0.06 - i * 0.03)
+			lift: m.tell * Math.max(0, 0.06 - i * 0.03) + m.heat * Math.max(0, wave) * 0.05
 		});
 	}
 	ground(c, m, 0.95);
@@ -268,7 +270,7 @@ function drawCrawler(c: Ctx, kind: GhostKind, m: Mood, px: number, tr: ReadonlyA
 	const after = order.filter((s) => s.y > 0.12);
 	for (const s of before) segment(c, kind, m, s, ph, px);
 	const hb = Math.max(0, Math.sin(ph)) * 0.025;
-	head(c, kind, m, px, 0.94, hb + m.tell * 0.09);
+	head(c, kind, m, px, 0.94, hb + m.tell * 0.09 + m.heat * Math.abs(Math.sin(t * 14)) * 0.04);
 	for (const s of after) segment(c, kind, m, s, ph, px);
 }
 
@@ -314,7 +316,7 @@ function drawDiver(c: Ctx, kind: GhostKind, m: Mood, px: number, tr: ReadonlyArr
 	const parts: Array<{ x: number; y: number; h: number; d: number }> = [];
 	for (let d = 0.24; d <= 0.84; d += 0.075) {
 		const [bx, by] = back(tr, d, dx, dy);
-		parts.push({ x: bx * 0.95, y: by * 0.62 + FLOOR, h: Math.sin(ph * 2 - d * 9), d });
+		parts.push({ x: bx * 0.95, y: by * 0.62 + FLOOR, h: Math.sin(ph * (2 + 1.5 * m.heat) - d * 9), d });
 	}
 	// the ripples where the arch crosses the floor
 	for (let j = 1; j < parts.length; j++)
@@ -323,7 +325,13 @@ function drawDiver(c: Ctx, kind: GhostKind, m: Mood, px: number, tr: ReadonlyArr
 	const back2 = parts.filter((p) => p.h > 0 && p.y <= FLOOR);
 	const front = parts.filter((p) => p.h > 0 && p.y > FLOOR);
 	const arch = (p: (typeof parts)[number]) =>
-		cel(c, ell(p.x, p.y - p.h * 0.16 - 0.04, 0.1 * (1 - p.d * 0.45), 0.09 * (1 - p.d * 0.45)), m.p, px, { ink: 0.032, sh: 0.018, lightK: 0.6, lightOff: 0.014 });
+		cel(
+			c,
+			ell(p.x, p.y - p.h * (0.16 + 0.16 * m.heat) - 0.04, 0.1 * (1 - p.d * 0.45) * (1 + 0.15 * m.heat), 0.09 * (1 - p.d * 0.45) * (1 + 0.15 * m.heat)),
+			m.p,
+			px,
+			{ ink: 0.032, sh: 0.018, lightK: 0.6, lightOff: 0.014 }
+		);
 	for (const p of back2) arch(p);
 	// the head out of the floor up to its chin, bobbing; in the ambush it sinks
 	c.save();
@@ -331,7 +339,9 @@ function drawDiver(c: Ctx, kind: GhostKind, m: Mood, px: number, tr: ReadonlyArr
 	c.rect(-0.6, -0.8, 1.2, 0.8 + FLOOR + 0.02);
 	c.clip();
 	const bob = Math.sin(ph * 2) * 0.02;
-	head(c, kind, m, px, 0.9, -0.06 + bob - fold * 0.55);
+	// the rage: the dives become leaps, the head jumping out of the floor
+	const leap = m.heat * (0.05 + 0.07 * Math.abs(Math.sin(o.time * 6)));
+	head(c, kind, m, px, 0.9, -0.06 + bob + leap - fold * 0.55);
 	c.restore();
 	for (const p of front) arch(p);
 }
@@ -352,19 +362,21 @@ export function drawCousin(c: Ctx, x: number, y: number, tile: number, kind: Gho
 		c.restore();
 		return;
 	}
-	const tr = trPx.map((q) => ({ x: q.x / S, y: q.y / S }));
-	const px = 1 / S;
+	// the diver 20% larger, the centipede 10% (the owner)
+	const Sk = S * (look === 'diver' ? 1.2 : look === 'centipede' ? 1.1 : 1);
+	const tr = trPx.map((q) => ({ x: q.x / Sk, y: q.y / Sk }));
+	const px = 1 / Sk;
 	c.save();
 	c.translate(x, y);
 	if (look === 'diver') {
-		c.scale(S, S);
+		c.scale(Sk, Sk);
 		drawDiver(c, kind, m, px, tr, fold);
 		c.restore();
 		return;
 	}
 	c.translate(0, fold * tile * 0.06);
 	c.globalAlpha *= 1 - smooth(0.6, 0.97, fold);
-	c.scale(S * (1 - 0.6 * fold), S * (1 - 0.6 * fold));
+	c.scale(Sk * (1 - 0.6 * fold), Sk * (1 - 0.6 * fold));
 	const n = look === 'caterpillar' ? 3 : { BLINKY: 1, PINKY: 2, INKY: 3, CLYDE: 4 }[kind];
 	drawCrawler(c, kind, m, px, tr, n);
 	c.restore();

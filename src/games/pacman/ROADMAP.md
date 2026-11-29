@@ -393,6 +393,11 @@ cousinLooks.ts`): the hopper (frog legs, hops), the caterpillar (a head and two 
          1-4 segments by kind), the brood (a stepper and two little ones in file), the diver (the
          head swims through the floor, the body arching out and back in). The body is longer than a
          tile on purpose: the head keeps the stepper's size.
+         Then (the owner): the diver 20% larger, the centipede 10%; a rage of their own (the
+         centipede: a swelling wave from the tail to the head, a gallop; the diver: its dives become
+         leaps, the head jumping out); and the squad on the page **runs the maze** (`main.ts`
+         runners: a way picked at each junction, back only from a dead end, corners rounded on an
+         arc, the head's points kept so a body follows them round the corner).
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
          the station's HUD; both heroes' station look (a prototype first); the hatch, the doors
          and the route's art; the caught transition and the world turn; sound; a performance

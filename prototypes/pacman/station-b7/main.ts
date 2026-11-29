@@ -400,8 +400,88 @@ function runs(): Array<{ x0: number; y0: number; dx: number; dy: number; n: numb
 	return out.sort((a, b) => a.d - b.d).slice(0, 4);
 }
 const KINDS: GhostKind[] = ['BLINKY', 'PINKY', 'INKY', 'CLYDE'];
-const walkers = runs().map((r, i) => ({ ...r, kind: KINDS[i], gait: new RailGait(), off: i * 0.37 }));
 const SPEED = 5.2;
+
+// ------------------------------------------------------------------ the squad running the maze
+// Each runs the maze from tile centre to tile centre, picks a way at a junction (back only from a
+// dead end), rounds every corner on an arc (its head is the path averaged over a short window), and
+// keeps its head's points so a body can follow it exactly round the corners.
+interface Runner {
+	kind: GhostKind;
+	gait: RailGait;
+	path: Array<[number, number]>;
+	s: number;
+	hist: Array<{ x: number; y: number }>;
+	seed: number;
+}
+const ROUND = 0.42;
+const runners: Runner[] = runs().map((r, i) => ({
+	kind: KINDS[i],
+	gait: new RailGait(),
+	path: [
+		[r.x0, r.y0],
+		[r.x0 + r.dx, r.y0 + r.dy]
+	],
+	s: 0.3,
+	hist: [],
+	seed: 17 + i * 31
+}));
+function rnd(r: Runner): number {
+	r.seed = (r.seed * 16807) % 2147483647;
+	return r.seed / 2147483647;
+}
+function extend(r: Runner): void {
+	const [ax, ay] = r.path[r.path.length - 2];
+	const [bx, by] = r.path[r.path.length - 1];
+	const dir: [number, number] = [bx - ax, by - ay];
+	const ways = (
+		[
+			[1, 0],
+			[-1, 0],
+			[0, 1],
+			[0, -1]
+		] as Array<[number, number]>
+	).filter(([dx, dy]) => open(bx + dx, by + dy) && !(dx === -dir[0] && dy === -dir[1]));
+	const pick = ways.length ? ways[Math.floor(rnd(r) * ways.length)] : ([-dir[0], -dir[1]] as [number, number]);
+	r.path.push([bx + pick[0], by + pick[1]]);
+}
+function pathAt(r: Runner, s: number): [number, number] {
+	const i = Math.max(0, Math.min(r.path.length - 2, Math.floor(s)));
+	const f = Math.max(0, Math.min(1, s - i));
+	const [ax, ay] = r.path[i];
+	const [bx, by] = r.path[i + 1];
+	return [ax + (bx - ax) * f + 0.5, ay + (by - ay) * f + 0.5];
+}
+/** The head: the path averaged over a short window, so a corner becomes an arc. */
+function headOf(r: Runner, s: number): [number, number] {
+	let x = 0;
+	let y = 0;
+	const n = 7;
+	for (let k = 0; k < n; k++) {
+		const [px, py] = pathAt(r, s + ((k / (n - 1)) * 2 - 1) * ROUND);
+		x += px;
+		y += py;
+	}
+	return [x / n, y / n];
+}
+function runStep(r: Runner, dt: number, speed: number): { x: number; y: number; dx: number; dy: number } {
+	r.s += speed * dt;
+	while (r.path.length - 1 < r.s + 2) extend(r);
+	while (r.s > 4) {
+		r.path.shift();
+		r.s -= 1;
+	}
+	const [x, y] = headOf(r, r.s);
+	const [ax, ay] = headOf(r, r.s - 0.12);
+	const [bx, by] = headOf(r, r.s + 0.12);
+	const l = Math.hypot(bx - ax, by - ay) || 1;
+	const last = r.hist[0];
+	if (!last || Math.hypot(last.x - x, last.y - y) > 0.03) {
+		r.hist.unshift({ x, y });
+		if (r.hist.length > 80) r.hist.pop();
+	}
+	return { x, y, dx: (bx - ax) / l, dy: (by - ay) / l };
+}
 
 /** A stand-in hero on the longest straight run, back and forth, for the walls to notice. */
 const heroRun = (() => {
@@ -433,14 +513,6 @@ function heroAt(t: number): { x: number; y: number; dx: number; dy: number } {
 	};
 }
 
-function walkerAt(w: (typeof walkers)[number], t: number) {
-	const len = w.n - 1;
-	const u = (t * SPEED) / len + w.off * 2;
-	const f = u % 2;
-	const s = f < 1 ? f : 2 - f;
-	const dir = f < 1 ? 1 : -1;
-	return { x: w.x0 + w.dx * s * len + 0.5, y: w.y0 + w.dy * s * len + 0.5, dx: w.dx * dir, dy: w.dy * dir };
-}
 
 // ------------------------------------------------------------------------------- the frame
 
@@ -676,21 +748,17 @@ function frame(now: number): void {
 		}
 	}
 	if (st.rage !== 'off' || st.mimic !== 'off') {
-		for (const w of walkers) {
-			const p = walkerAt(w, t);
+		for (const w of runners) {
+			const p = runStep(w, dt, SPEED * (st.rage !== 'off' ? 1.15 : 1));
 			w.gait.update(dt, p.x, p.y, p.dx, p.dy, st.rage !== 'off');
 			const o = look(w.gait, p.dx, p.dy, t);
 			if (st.mimic !== 'off') {
 				const px = L.offsetX + p.x * S;
 				const py = L.offsetY + p.y * S;
-				const trail = [];
-				for (let j = 1; j <= 9; j++) {
-					const q = walkerAt(w, t - j * 0.032);
-					trail.push({ x: L.offsetX + q.x * S - px, y: L.offsetY + q.y * S - py });
-				}
+				// its head's past points, newest first: the body follows them round the corners
+				const trail = w.hist.slice(1).map((q) => ({ x: L.offsetX + q.x * S - px, y: L.offsetY + q.y * S - py }));
 				drawMimic(ctx, px, py, S, w.kind, st.rage !== 'off' ? 'rage' : 'hunt', o, trail);
-			}
-			else drawRage(ctx, L.offsetX + p.x * S, L.offsetY + p.y * S, S, w.kind, o);
+			} else drawRage(ctx, L.offsetX + p.x * S, L.offsetY + p.y * S, S, w.kind, o);
 		}
 	}
 	{
