@@ -382,7 +382,7 @@ last (see Later).
          Why the stepper wins (agreed): its body is its colour; nothing on the floor round it; a real
          cartoon face; alive because it walks on the floor. The owner wants 2-3 ideas built that way:
          **cousins** from the stepper's own toolkit (`stepper.ts` exports it; `station-b7/
-         cousinLooks.ts`): the hopper (frog legs, hops), the caterpillar (a head and two segments
+cousinLooks.ts`): the hopper (frog legs, hops), the caterpillar (a head and two segments
          following its path), the strider (two long bird legs); 0.82 × 0.92 (at a hop's top),
          0.76 × 0.89, 0.56 × 0.90 of a tile.
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
