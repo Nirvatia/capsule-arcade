@@ -161,8 +161,10 @@ function validate(G: Grid): Issue[] {
 		const { r, c } = lairs[0];
 		if (!inb(r - 1, c + 3) || !WALK(G[r - 1][c + 3])) add('err', 'Над входом в логово нужен коридор', [[r - 1, c + 3]]);
 	}
+	// the station's hatch is a wall until the escape: it does not break the symmetry
+	const solid = (t: string) => t === 'WL' || t === 'EX';
 	const asym: Cell[] = [];
-	for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if ((G[r][c] === 'WL') !== (G[r][W - 1 - c] === 'WL')) asym.push([r, c]);
+	for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (solid(G[r][c]) !== solid(G[r][W - 1 - c])) asym.push([r, c]);
 	if (asym.length) add('warn', 'Лабиринт несимметричен', asym);
 	const wide = new Map<string, Cell>();
 	for (let r = 0; r < H - 1; r++)
