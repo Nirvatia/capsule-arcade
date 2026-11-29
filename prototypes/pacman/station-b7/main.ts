@@ -22,8 +22,7 @@ type CandState = PretenderState;
 
 import { SICK_RGB, WallHive, type WallMaterial } from './wallHive';
 import { StationLight } from './lightPass';
-import { drawAlien, type AlienLook, type AlienOpts } from './alienLooks';
-import { drawSketch, SKETCH_NAMES } from './sketchLooks';
+import { drawLamp, lampLight, type LampLook, type LampOpts } from './lampLooks';
 const view = document.getElementById('view') as HTMLCanvasElement;
 const ctx = view.getContext('2d') as CanvasRenderingContext2D;
 const bar = document.getElementById('bar') as HTMLDivElement;
@@ -114,8 +113,8 @@ const open = (x: number, y: number) => y >= 0 && y < H && x >= 0 && x < W && OPE
 
 type RingMode = 'cycle' | 'guide' | 'charge' | 'lit' | 'press' | 'torn' | 'off';
 type Pick = 'now' | 'off';
-type Mim = 'now' | 'off' | 'sketch' | AlienLook;
-const isAlien = (m: Mim): m is AlienLook => m === 'drop' || m === 'lantern' || m === 'tick' || m === 'octo';
+type Mim = 'now' | 'off' | LampLook;
+const isLamp = (m: Mim): m is LampLook => m === 'drop' || m === 'maw' || m === 'bell';
 type Lure = 'on' | 'off';
 const st = {
 	inf: 0.65,
@@ -139,11 +138,9 @@ const NOTES: Record<string, string> = {
 	'look-membrane': 'Мембрана: матовая тёмная кожа, жилы под ней мягкими тенями, больной свет малиновый',
 	'lit-lit': 'Свет v4: пятна от ламп станции на полу, тени у подножия стен и падающие вниз-вправо, сталь стен темнее пола, глянец ловит лампы, еда мельче; лампы гаснут с заражением',
 	'mimic-now': 'Мимики как в игре: степперы',
-	'mimic-drop': 'Капля: лак улья цвета вида, купол с каплями; капли отстают и падают на пол',
-	'mimic-lantern': 'Фонарь: чёрная лаковая скорлупа, окно светится цветом вида, тёмные глаза в свете, усики и ножки',
-	'mimic-tick': 'Клещ: вид сверху, глянцевый панцирь цвета вида, шесть ножек, жвалы; свет не крутится с телом',
-	'mimic-sketch': 'Эскизы: живой свет в лаковой оболочке, лицо прорезано и светится; 10 силуэтов в верхнем коридоре (слева направо 1-10), «Крупно» — подписи',
-	'mimic-octo': 'Осьминог (как в «Живом»): мантия с глазами и 8-10 щупалец, вечно в движении',
+	'mimic-drop': 'Капля: живой свет в лаковой оболочке, остриё отстаёт, лицо-прорези (свет плещется, следы, отблеск в стенах)',
+	'mimic-maw': 'Пасть: лаковый ком, почти весь — жующая зубастая пасть, глазки сверху',
+	'mimic-bell': 'Колокол: купол, подол бежит волной, глаза-дуги и дышащее «О»',
 	'lure-on': 'Приманка: циановая шашка, как в игре',
 	'ring-cycle': 'Круг, как в игре: контур → зарядка по контуру → горит',
 };
@@ -214,10 +211,8 @@ const GROUPS: Group[] = [
 		items: [
 			['Как в игре', 'now'],
 			['Капля', 'drop'],
-			['Фонарь', 'lantern'],
-			['Клещ', 'tick'],
-			['Осьминог', 'octo'],
-			['Эскизы', 'sketch'],
+			['Пасть', 'maw'],
+			['Колокол', 'bell'],
 			['Выкл', 'off']
 		]
 	},
@@ -489,11 +484,11 @@ function drawMimic(
 	kind: GhostKind,
 	cs: CandState,
 	o: PretenderOpts,
-	extra: Partial<AlienOpts> = {}
+	extra: Partial<LampOpts> = {}
 ): void {
-	if (st.mimic === 'off' || st.mimic === 'sketch') return;
-	if (isAlien(st.mimic)) {
-		drawAlien(c, x, y, S, kind, cs, st.mimic, {
+	if (st.mimic === 'off') return;
+	if (isLamp(st.mimic)) {
+		drawLamp(c, x, y, S, kind, cs, st.mimic, {
 			lookX: o.lookX,
 			lookY: o.lookY,
 			time: o.time,
@@ -560,34 +555,14 @@ function sheet(c: CanvasRenderingContext2D, vw: number, t: number): void {
 		};
 		const moving = cs !== 'mimic';
 		const trail = moving
-			? Array.from({ length: 7 }, (_, j) => ({ x: -dx * (j + 1) * S * 0.13, y: -dy * (j + 1) * S * 0.13 + Math.sin(t * 4 + j) * S * 0.02 }))
+			? Array.from({ length: 9 }, (_, j) => ({ x: -dx * (j + 1) * S * 0.08, y: -dy * (j + 1) * S * 0.08 }))
 			: [];
+		const prints = moving ? Array.from({ length: 3 }, (_, j) => ({ x: -dx * (j + 1) * S * 0.35, y: -dy * (j + 1) * S * 0.35, age: (j + 1) / 4 })) : [];
 		const eyeOpen = smoothstep(0.55, 0.62, (t % 3.1) / 3.1) * (1 - smoothstep(0.7, 0.78, (t % 3.1) / 3.1));
-		drawMimic(c, cx, cy, S, kind, cs, o, { trail, eyeOpen: fold > 0.95 ? eyeOpen : 0 });
+		drawMimic(c, cx, cy, S, kind, cs, o, { trail, prints, eyeOpen: fold > 0.95 ? eyeOpen : 0 });
 		c.fillStyle = '#9fb0aa';
 		c.textAlign = 'center';
 		c.fillText(label, cx, cy + 62);
-	});
-	c.restore();
-}
-
-/** The sketches large, on the floor's tone, numbered and named. */
-function sketchSheet(c: CanvasRenderingContext2D, vw: number): void {
-	const w = 452;
-	const x0 = vw - w - 14;
-	const y0 = 150;
-	const h = 330;
-	c.save();
-	c.fillStyle = 'rgb(58, 64, 56)';
-	c.fillRect(x0, y0, w, h);
-	c.font = '11px ui-monospace, monospace';
-	c.textAlign = 'center';
-	SKETCH_NAMES.forEach((name, i) => {
-		const cx = x0 + 46 + (i % 5) * 90;
-		const cy = y0 + 70 + Math.floor(i / 5) * 160;
-		drawSketch(c, cx, cy, 72, i, [240, 62, 52]);
-		c.fillStyle = '#e8ece6';
-		c.fillText(`${i + 1}. ${name}`, cx, cy + 66);
 	});
 	c.restore();
 }
@@ -600,10 +575,6 @@ function smoothstep(e0: number, e1: number, x: number): number {
 /** The panel: the picked rage in its four headings and the lure, large. */
 function panel(c: CanvasRenderingContext2D, vw: number, t: number): void {
 	if (!st.big) return;
-	if (st.mimic === 'sketch') {
-		sketchSheet(c, vw);
-		return;
-	}
 	if (st.mimic !== 'off') {
 		sheet(c, vw, t);
 		return;
@@ -701,6 +672,15 @@ function frame(now: number): void {
 		ctx.translate(L.offsetX - sc.tx(0) * zk, L.offsetY - sc.ty(0) * zk);
 		ctx.scale(zk, zk);
 		sl.drawAir(ctx, t);
+		// the squad's own light caught in the walls' lacquer near each
+		if (isLamp(st.mimic))
+			sl.drawGlints(
+				ctx,
+				walkers.map((w) => {
+					const p = walkerAt(w, t);
+					return { x: p.x, y: p.y, rgb: lampLight(w.kind, st.rage !== 'off' ? 'rage' : 'hunt'), power: 1 };
+				})
+			);
 		ctx.restore();
 	}
 	const S = L.tileSize;
@@ -713,7 +693,7 @@ function frame(now: number): void {
 		drawRing(ctx, L, ring, ringLook, t);
 		for (const p of ring.posts) {
 			const g = new RailGait();
-			if (isAlien(st.mimic)) drawMimic(ctx, L.offsetX + (p.x + 0.5) * S, L.offsetY + (p.y + 0.5) * S, S, p.kind, ph.lit ? 'hunt' : 'tell', look(g, 0, 1, t));
+			if (isLamp(st.mimic)) drawMimic(ctx, L.offsetX + (p.x + 0.5) * S, L.offsetY + (p.y + 0.5) * S, S, p.kind, ph.lit ? 'hunt' : 'tell', look(g, 0, 1, t));
 			else drawPretender(ctx, L.offsetX + (p.x + 0.5) * S, L.offsetY + (p.y + 0.5) * S, S, p.kind, ph.lit ? 'hunt' : 'tell', look(g, 0, 1, t));
 		}
 	}
@@ -730,7 +710,13 @@ function frame(now: number): void {
 					const q = walkerAt(w, t - j * 0.032);
 					trail.push({ x: L.offsetX + q.x * S - px, y: L.offsetY + q.y * S - py });
 				}
-				drawMimic(ctx, px, py, S, w.kind, st.rage !== 'off' ? 'rage' : 'hunt', o, { trail });
+				// its glowing prints on the floor, fading over about 1.5 s
+				const prints = [];
+				for (let j = 1; j <= 7; j++) {
+					const q = walkerAt(w, t - j * 0.22);
+					prints.push({ x: L.offsetX + q.x * S - px, y: L.offsetY + q.y * S - py, age: j / 8 });
+				}
+				drawMimic(ctx, px, py, S, w.kind, st.rage !== 'off' ? 'rage' : 'hunt', o, { trail, prints });
 			}
 			else drawRage(ctx, L.offsetX + p.x * S, L.offsetY + p.y * S, S, w.kind, o);
 		}
@@ -753,9 +739,6 @@ function frame(now: number): void {
 			view.draw(ctx);
 		}
 	}
-	if (st.mimic === 'sketch')
-		// the ten sketches in the top corridor, left to right, the red kind's light
-		SKETCH_NAMES.forEach((_, i) => drawSketch(ctx, L.offsetX + (3 + i * 2 + 0.5) * S, L.offsetY + 2.5 * S, S, i, [240, 62, 52]));
 	if (st.lure !== 'off') drawLureFlare(ctx, L.offsetX + (lx + 0.5) * S, L.offsetY + (ly + 0.5) * S, S, t, 1);
 	world.drawGrain(ctx, t);
 	ctx.setTransform(Dv, 0, 0, Dv, 0, 0);

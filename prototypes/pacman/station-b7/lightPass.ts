@@ -84,6 +84,8 @@ export class StationLight implements LightField {
 	private readonly SP: Float32Array;
 	private readonly floorMask: HTMLCanvasElement;
 	private readonly wave: HTMLCanvasElement;
+	private readonly wallMask: HTMLCanvasElement;
+	private readonly glints: HTMLCanvasElement;
 	private readonly spores: Spore[] = [];
 	private readonly lamps: Lamp[];
 	private readonly shade: HTMLCanvasElement;
@@ -150,6 +152,14 @@ export class StationLight implements LightField {
 		const fm = new ImageData(W, H);
 		for (let i = 0; i < W * H; i++) if (this.kind[i] === 1) fm.data[i * 4 + 3] = 255;
 		(this.floorMask.getContext('2d') as Ctx).putImageData(fm, 0, 0);
+		// the walls' mask (for the creatures' light in their lacquer)
+		this.wallMask = document.createElement('canvas');
+		this.glints = document.createElement('canvas');
+		this.wallMask.width = this.glints.width = W;
+		this.wallMask.height = this.glints.height = H;
+		const wm = new ImageData(W, H);
+		for (let i = 0; i < W * H; i++) if (this.kind[i] === 2) wm.data[i * 4 + 3] = 255;
+		(this.wallMask.getContext('2d') as Ctx).putImageData(wm, 0, 0);
 		let seed = 99;
 		const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 		for (let n = 0; n < 4000 && this.spores.length < 220; n++) {
@@ -329,6 +339,36 @@ export class StationLight implements LightField {
 			ctx.imageSmoothingEnabled = true;
 			ctx.drawImage(this.wave, ox, oy, this.rows[0].length * T, this.rows.length * T);
 		}
+		ctx.restore();
+	}
+
+	/** Over the light, in stage space: the creatures' own light caught in the walls' lacquer near
+	 *  them (a soft sheen of their colour sliding along the walls as they pass). `items` in tiles. */
+	drawGlints(ctx: Ctx, items: ReadonlyArray<{ x: number; y: number; rgb: readonly [number, number, number]; power: number }>): void {
+		if (!items.length) return;
+		const s = this.scene;
+		const T = s.TILE;
+		const gg = this.glints.getContext('2d') as Ctx;
+		gg.globalCompositeOperation = 'source-over';
+		gg.clearRect(0, 0, this.W, this.H);
+		gg.globalCompositeOperation = 'lighter';
+		for (const it of items) {
+			const cx = it.x * T * HS;
+			const cy = it.y * T * HS;
+			const r = 1.7 * T * HS;
+			const g = gg.createRadialGradient(cx, cy, 0, cx, cy, r);
+			g.addColorStop(0, `rgba(${it.rgb.join(', ')}, ${0.55 * it.power})`);
+			g.addColorStop(0.5, `rgba(${it.rgb.join(', ')}, ${0.2 * it.power})`);
+			g.addColorStop(1, `rgba(${it.rgb.join(', ')}, 0)`);
+			gg.fillStyle = g;
+			gg.fillRect(cx - r, cy - r, r * 2, r * 2);
+		}
+		gg.globalCompositeOperation = 'destination-in';
+		gg.drawImage(this.wallMask, 0, 0);
+		ctx.save();
+		ctx.globalCompositeOperation = 'lighter';
+		ctx.imageSmoothingEnabled = true;
+		ctx.drawImage(this.glints, s.tx(0), s.ty(0), this.rows[0].length * T, this.rows.length * T);
 		ctx.restore();
 	}
 }

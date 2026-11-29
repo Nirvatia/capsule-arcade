@@ -367,6 +367,15 @@ last (see Later).
          light; wall noise 1.7-2.7, the value order kept) and four squads («Мимики»,
          `alienLooks`: the drop, the lantern, the tick, and his octopus as in "Life", 8-10 arms
          always moving; rules: no flip or flattening, the room's light, ≤ 0.9 of a tile, no tail).
+         The owner (same day): the lacquer and lime stays the best; none of the four squads (stickers,
+         no motion, weak faces; the octopus's arms cannot read at this scale). The idea since: **a
+         living light inside a black lacquer shell, its face cut into the shell** (a jack-o'-lantern
+         of the hive). Ten static sketches; his pick: the drop, the maw, the bell, now animated
+         (`station-b7/lampLooks.ts`): the light sloshing with inertia, the shell stretching and
+         squashing (never turning), the drop's tip lagging, the bell's hem rippling, the maw
+         chewing, a blinking face per kind and per state, its light on the floor, glowing prints
+         fading behind, its colour caught in the walls' lacquer (`lightPass.drawGlints`); 0.67 ×
+         0.89, 0.75 × 0.76, 0.67 × 0.84 of a tile.
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
          the station's HUD; both heroes' station look (a prototype first); the hatch, the doors
          and the route's art; the caught transition and the world turn; sound; a performance
