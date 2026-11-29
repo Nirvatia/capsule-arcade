@@ -424,8 +424,8 @@ export function drawCousin(c: Ctx, x: number, y: number, tile: number, kind: Gho
 		c.restore();
 		return;
 	}
-	// the diver 20% larger, the centipede 10% (the owner)
-	const Sk = S * (look === 'diver' ? 1.2 : look === 'centipede' ? 1.1 * 1.15 : 1);
+	// the diver 20% larger; the centipede 10%, 15% more, then 5% less (the owner)
+	const Sk = S * (look === 'diver' ? 1.2 : look === 'centipede' ? 1.1 * 1.15 * 0.95 : 1);
 	const tr = trPx.map((q) => ({ x: q.x / Sk, y: q.y / Sk }));
 	const px = 1 / Sk;
 	c.save();
