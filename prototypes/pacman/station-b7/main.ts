@@ -21,6 +21,7 @@ type CandState = PretenderState;
 
 
 import { SICK_RGB, WallHive, type WallMaterial } from './wallHive';
+import { drawCousin, type CousinLook } from './cousinLooks';
 import { StationLight } from './lightPass';
 const view = document.getElementById('view') as HTMLCanvasElement;
 const ctx = view.getContext('2d') as CanvasRenderingContext2D;
@@ -112,7 +113,8 @@ const open = (x: number, y: number) => y >= 0 && y < H && x >= 0 && x < W && OPE
 
 type RingMode = 'cycle' | 'guide' | 'charge' | 'lit' | 'press' | 'torn' | 'off';
 type Pick = 'now' | 'off';
-type Mim = 'now' | 'off';
+type Mim = 'now' | 'off' | CousinLook;
+const isCousin = (m: Mim): m is CousinLook => m === 'hopper' || m === 'caterpillar' || m === 'strider';
 type Lure = 'on' | 'off';
 const st = {
 	inf: 0.65,
@@ -135,6 +137,9 @@ const NOTES: Record<string, string> = {
 	'look-resin': 'Смола: тёмный янтарь, внутри тлеет тёплый свет, больной свет янтарный, еда холодная',
 	'look-membrane': 'Мембрана: матовая тёмная кожа, жилы под ней мягкими тенями, больной свет малиновый',
 	'lit-lit': 'Свет v4: пятна от ламп станции на полу, тени у подножия стен и падающие вниз-вправо, сталь стен темнее пола, глянец ловит лампы, еда мельче; лампы гаснут с заражением',
+	'mimic-hopper': 'Прыгун: кузен шагателя на двух лягушачьих лапах, прыжками (сжимается при приземлении, тянется в воздухе)',
+	'mimic-caterpillar': 'Гусеница: голова с лицом шагателя и два сегмента, идущие точно по следу, ножки бегут волной',
+	'mimic-strider': 'Ходуля: круглое тело на двух длинных птичьих ногах, колени назад, широкий шаг, тело качается',
 	'mimic-now': 'Мимики как в игре: степперы',
 	'lure-on': 'Приманка: циановая шашка, как в игре',
 	'ring-cycle': 'Круг, как в игре: контур → зарядка по контуру → горит',
@@ -204,7 +209,10 @@ const GROUPS: Group[] = [
 		label: 'Мимики',
 		key: 'mimic',
 		items: [
-			['Как в игре', 'now'],
+			['Шагатель', 'now'],
+			['Прыгун', 'hopper'],
+			['Гусеница', 'caterpillar'],
+			['Ходуля', 'strider'],
 			['Выкл', 'off']
 		]
 	},
@@ -475,9 +483,14 @@ function drawMimic(
 	S: number,
 	kind: GhostKind,
 	cs: CandState,
-	o: PretenderOpts
+	o: PretenderOpts,
+	trail: ReadonlyArray<{ x: number; y: number }> = []
 ): void {
 	if (st.mimic === 'off') return;
+	if (isCousin(st.mimic)) {
+		drawCousin(c, x, y, S, kind, cs, st.mimic, { ...o, trail });
+		return;
+	}
 	drawPretender(c, x, y, S, kind, cs, o);
 }
 
@@ -532,7 +545,7 @@ function sheet(c: CanvasRenderingContext2D, vw: number, t: number): void {
 			spore: sporeAt(S, t),
 			...extra
 		};
-		drawMimic(c, cx, cy, S, kind, cs, o);
+		drawMimic(c, cx, cy, S, kind, cs, o, Array.from({ length: 9 }, (_, j) => ({ x: -dx * (j + 1) * S * 0.08, y: -dy * (j + 1) * S * 0.08 })));
 		c.fillStyle = '#9fb0aa';
 		c.textAlign = 'center';
 		c.fillText(label, cx, cy + 62);
@@ -668,7 +681,12 @@ function frame(now: number): void {
 			if (st.mimic !== 'off') {
 				const px = L.offsetX + p.x * S;
 				const py = L.offsetY + p.y * S;
-				drawMimic(ctx, px, py, S, w.kind, st.rage !== 'off' ? 'rage' : 'hunt', o);
+				const trail = [];
+				for (let j = 1; j <= 9; j++) {
+					const q = walkerAt(w, t - j * 0.032);
+					trail.push({ x: L.offsetX + q.x * S - px, y: L.offsetY + q.y * S - py });
+				}
+				drawMimic(ctx, px, py, S, w.kind, st.rage !== 'off' ? 'rage' : 'hunt', o, trail);
 			}
 			else drawRage(ctx, L.offsetX + p.x * S, L.offsetY + p.y * S, S, w.kind, o);
 		}

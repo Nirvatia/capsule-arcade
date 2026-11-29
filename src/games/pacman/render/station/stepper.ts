@@ -12,6 +12,8 @@
 //     mouth, a sweat drop, the feet flailing, a tremble.
 // BLINKY the hunter, PINKY the sly, INKY the nervous, CLYDE the dozy: in the lids, the crest, the
 // mouth and the gait (the rage's face is one for all four).
+// Its toolkit (the palette, `cel`, the eyes, the mouths, the crests) is exported for its cousins,
+// the candidates of `prototypes/pacman/station-b7/cousinLooks.ts` (2026-11-29).
 import type { GhostKind } from '../../logic/actors/GhostModel';
 import { drawManicFace } from './stepperRage';
 
@@ -33,21 +35,21 @@ export interface StepperOpts {
 }
 
 type Ctx = CanvasRenderingContext2D;
-type Shape = (c: Ctx, ox: number, oy: number, k: number) => void;
+export type Shape = (c: Ctx, ox: number, oy: number, k: number) => void;
 const TAU = Math.PI * 2;
-const INK = '#1b0f15';
+export const INK = '#1b0f15';
 
 // ----------------------------------------------------------------------------------- colour
 
-type RGB = readonly [number, number, number];
+export type RGB = readonly [number, number, number];
 const rgbOf = (hex: string): RGB => [
 	parseInt(hex.slice(1, 3), 16),
 	parseInt(hex.slice(3, 5), 16),
 	parseInt(hex.slice(5, 7), 16)
 ];
-const rgba = (a: RGB, alpha: number): string => `rgba(${a[0]}, ${a[1]}, ${a[2]}, ${alpha})`;
+export const rgba = (a: RGB, alpha: number): string => `rgba(${a[0]}, ${a[1]}, ${a[2]}, ${alpha})`;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-const smooth = (e0: number, e1: number, x: number) => {
+export const smooth = (e0: number, e1: number, x: number) => {
 	const k = clamp((x - e0) / (e1 - e0), 0, 1);
 	return k * k * (3 - 2 * k);
 };
@@ -104,9 +106,9 @@ const WHITE = {
 	light: rgbOf('#ffffff'),
 	rim: rgbOf('#ffffff')
 };
-const GOLD: RGB = [255, 200, 71];
+export const GOLD: RGB = [255, 200, 71];
 
-interface Pal {
+export interface Pal {
 	readonly shade: string;
 	readonly base: string;
 	readonly light: string;
@@ -115,7 +117,7 @@ interface Pal {
 	readonly edge: RGB;
 	readonly glow: RGB;
 }
-const lerpRGB = (a: RGB, b: RGB, t: number): RGB => [
+export const lerpRGB = (a: RGB, b: RGB, t: number): RGB => [
 	Math.round(a[0] + (b[0] - a[0]) * t),
 	Math.round(a[1] + (b[1] - a[1]) * t),
 	Math.round(a[2] + (b[2] - a[2]) * t)
@@ -123,7 +125,7 @@ const lerpRGB = (a: RGB, b: RGB, t: number): RGB => [
 
 /** The kind's palette taken toward the overheat's by `heat`, or toward the fright's blue (white in
  *  the blink) by `fright`; the rim stays the kind's while it is only hot. */
-function palette(kind: GhostKind, heat: number, fright = 0, white = false): Pal {
+export function palette(kind: GhostKind, heat: number, fright = 0, white = false): Pal {
 	const k = KIND[kind];
 	const h = smooth(0, 1, heat);
 	const scared = white ? WHITE : FRIGHT;
@@ -143,7 +145,7 @@ function palette(kind: GhostKind, heat: number, fright = 0, white = false): Pal 
 
 // -------------------------------------------------------------------------------- the toolkit
 
-const ell =
+export const ell =
 	(cx: number, cy: number, rx: number, ry: number, rot = 0): Shape =>
 	(c, ox, oy, k) => {
 		c.moveTo(cx + ox + Math.cos(rot) * rx * k, cy + oy + Math.sin(rot) * rx * k);
@@ -152,7 +154,7 @@ const ell =
 
 /** A shape in cel bands: the base, the shade crescent at the lower right, a light band at the
  *  upper left, then the ink, heavier toward the lower right. */
-function cel(
+export function cel(
 	c: Ctx,
 	shape: Shape,
 	p: { shade: string; base: string; light: string },
@@ -192,7 +194,7 @@ function cel(
 	c.stroke();
 }
 
-function disc(c: Ctx, x: number, y: number, r: number, fill: string): void {
+export function disc(c: Ctx, x: number, y: number, r: number, fill: string): void {
 	c.beginPath();
 	c.arc(x, y, Math.max(0.001, r), 0, TAU);
 	c.fillStyle = fill;
@@ -200,7 +202,7 @@ function disc(c: Ctx, x: number, y: number, r: number, fill: string): void {
 }
 
 /** The body: a pear, heavier at the base, a flat floor under it; `hunch` squashes it wide. */
-function bodyShape(sx: number, sy: number): Shape {
+export function bodyShape(sx: number, sy: number): Shape {
 	return (c, ox, oy, k) => {
 		c.save();
 		c.translate(ox, oy);
@@ -221,7 +223,7 @@ function bodyShape(sx: number, sy: number): Shape {
 // ------------------------------------------------------------------------------------- face
 
 /** The kinds' characters: the calm lids (cover, slant), the stride's speed, the lean, the sway. */
-const SOUL: Readonly<
+export const SOUL: Readonly<
 	Record<GhostKind, { cover: number; slant: number; speed: number; lean: number; sway: number }>
 > = {
 	BLINKY: { cover: 0.36, slant: 0.5, speed: 1.15, lean: 0.07, sway: 0 },
@@ -230,7 +232,7 @@ const SOUL: Readonly<
 	CLYDE: { cover: 0.5, slant: -0.4, speed: 0.75, lean: 0.01, sway: 0.03 }
 };
 /** A calm eye: a glossy ball, a big pupil on the gaze, two glints, a lid by the kind's mood. */
-function eyeCalm(
+export function eyeCalm(
 	c: Ctx,
 	p: Pal,
 	kind: GhostKind,
@@ -311,7 +313,7 @@ function eyeCalm(
 }
 
 /** A small calm mouth by kind. */
-function mouthCalm(
+export function mouthCalm(
 	c: Ctx,
 	p: Pal,
 	kind: GhostKind,
@@ -387,7 +389,14 @@ function mouthCalm(
 }
 
 /** A wavy mouth, the fright's. */
-function mouthScared(c: Ctx, x: number, y: number, px: number, alpha: number, t: number): void {
+export function mouthScared(
+	c: Ctx,
+	x: number,
+	y: number,
+	px: number,
+	alpha: number,
+	t: number
+): void {
 	if (alpha <= 0.01) return;
 	c.save();
 	c.globalAlpha *= alpha;
@@ -408,7 +417,7 @@ function mouthScared(c: Ctx, x: number, y: number, px: number, alpha: number, t:
 }
 
 /** A sweat drop sliding down the head. */
-function sweat(c: Ctx, x: number, y: number, px: number, alpha: number): void {
+export function sweat(c: Ctx, x: number, y: number, px: number, alpha: number): void {
 	if (alpha <= 0.01) return;
 	c.save();
 	c.globalAlpha *= alpha;
@@ -429,7 +438,7 @@ function sweat(c: Ctx, x: number, y: number, px: number, alpha: number): void {
 // ----------------------------------------------------------------------------------- crests
 
 /** What sets a kind apart on top of its head, in its own cel bands; hot, the tips glow. */
-function crest(
+export function crest(
 	c: Ctx,
 	p: Pal,
 	kind: GhostKind,

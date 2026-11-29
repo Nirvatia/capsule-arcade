@@ -379,6 +379,12 @@ last (see Later).
          The owner (same day): **the stepper is better than all of them**; the lamps failed as
          black bodies lost in the maze, floor marks as noise, carved faces without expression, no
          feeling of a living thing. Removed from the page; the steppers stand on the lacquer again.
+         Why the stepper wins (agreed): its body is its colour; nothing on the floor round it; a real
+         cartoon face; alive because it walks on the floor. The owner wants 2-3 ideas built that way:
+         **cousins** from the stepper's own toolkit (`stepper.ts` exports it; `station-b7/
+         cousinLooks.ts`): the hopper (frog legs, hops), the caterpillar (a head and two segments
+         following its path), the strider (two long bird legs); 0.82 × 0.92 (at a hop's top),
+         0.76 × 0.89, 0.56 × 0.90 of a tile.
       8. Into the game: the squad and the escape in place of `StationService`'s ghost parts;
          the station's HUD; both heroes' station look (a prototype first); the hatch, the doors
          and the route's art; the caught transition and the world turn; sound; a performance
