@@ -83,7 +83,8 @@ function moodOf(kind: GhostKind, st: CousinState, o: CousinOpts): Mood {
 	return { p: heat > 0 ? limePal(calmPal, heat) : calmPal, kindPal: calmPal, heat, tell, fright, o: so };
 }
 
-const LIME_PAL = { shade: [44, 96, 20], base: [124, 208, 48], light: [200, 252, 116], rim: [228, 255, 172], glow: [176, 240, 96] } as const;
+// brighter and yellower than the sick light on the floor, so it stands out of it by its value
+const LIME_PAL = { shade: [86, 150, 24], base: [196, 242, 66], light: [244, 255, 176], rim: [250, 255, 210], glow: [214, 250, 120] } as const;
 const rgbIn = (css: string): [number, number, number] => {
 	const m = css.match(/[\d.]+/g) ?? ['0', '0', '0'];
 	return [Number(m[0]), Number(m[1]), Number(m[2])];
@@ -115,9 +116,10 @@ function ground(c: Ctx, m: Mood, k = 1): void {
 	c.arc(0.02, 0.29, 0.42, 0, TAU);
 	c.fill();
 	c.restore();
+	// its glow; in the rage a dark aura instead, parting it from the lit floor
 	const halo = c.createRadialGradient(0, 0, 0.05, 0, 0, 0.52);
-	const rgb = lerpRGB(m.p.glow, GOLD, m.tell);
-	halo.addColorStop(0, rgba(rgb, 0.18 + 0.08 * m.tell));
+	const rgb = m.heat > 0 ? ([0, 0, 0] as const) : lerpRGB(m.p.glow, GOLD, m.tell);
+	halo.addColorStop(0, rgba(rgb, m.heat > 0 ? 0.5 * m.heat : 0.18 + 0.08 * m.tell));
 	halo.addColorStop(1, rgba(rgb, 0));
 	c.fillStyle = halo;
 	c.beginPath();
@@ -247,12 +249,12 @@ function segment(c: Ctx, kind: GhostKind, m: Mood, s: Seg, ph: number, px: numbe
 		g.addColorStop(1, 'rgb(8, 8, 11)');
 		c.fillStyle = g;
 		c.beginPath();
-		c.ellipse(s.x, y - s.r * 0.42, s.r * 0.82, s.r * 0.5, 0, 0, TAU);
+		c.ellipse(s.x, y - s.r * 0.6, s.r * 0.6, s.r * 0.34, 0, 0, TAU);
 		c.fill();
 		c.strokeStyle = 'rgba(235, 240, 255, 0.7)';
 		c.lineWidth = Math.max(px * 1.4, 0.016);
 		c.beginPath();
-		c.ellipse(s.x, y - s.r * 0.42, s.r * 0.62, s.r * 0.32, 0, Math.PI * 1.15, Math.PI * 1.5);
+		c.ellipse(s.x, y - s.r * 0.6, s.r * 0.44, s.r * 0.2, 0, Math.PI * 1.15, Math.PI * 1.5);
 		c.stroke();
 		c.restore();
 	}
@@ -321,6 +323,15 @@ function drawCrawler(c: Ctx, kind: GhostKind, m: Mood, px: number, tr: ReadonlyA
 		c.lineWidth = w;
 		c.stroke();
 	};
+	if (segs.length && m.heat > 0) {
+		// the rage's dark aura along the whole body
+		for (const [w, a] of [
+			[0.62, 0.1],
+			[0.5, 0.14],
+			[0.4, 0.18]
+		] as const)
+			tube(w, `rgba(0, 0, 0, ${a * m.heat})`, 0.02);
+	}
 	if (segs.length) {
 		tube(0.27, INK_LINE, 0.012);
 		tube(0.21, m.p.shade);
