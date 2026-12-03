@@ -7,6 +7,7 @@ These rules refine the root `AGENTS.md` for work inside this directory.
 - Reuse an existing prototype that already shows the relevant world or painter. Create a new page only when no existing one can host the candidate.
 - Use the game's real paint helpers, but do not import `LevelSession`, game flow, AI, or a full level renderer for static art.
 - One canvas and one candidate are enough. Compare against the current look on the same frame when possible.
+- Animate the proposed art in every visual mock-up and concept preview.
 - No URL flags (`?map=v4` and the like) to switch what a page shows: the owner wants buttons on
   the page. A switch that must rebuild the page (another maze) is a button that remembers the choice
   (session storage) and reloads.

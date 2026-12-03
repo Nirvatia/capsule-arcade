@@ -8,9 +8,7 @@ import {
 	radialTexture
 } from '../common/textures';
 
-import { paintFist } from './doomItems';
-import { paintMaw } from './fleshKit';
-import { paintMedkit, paintSting } from './weaponArt';
+import { pickupArt } from './pickupArt';
 
 export { glowTexture } from '../common/textures';
 
@@ -66,33 +64,38 @@ export const streakTexture = lazy(() =>
 	})
 );
 
-/** The pickup icons: painted in a box of -50..50 (`doomItems`), baked at 3x like the rest. */
+/** Static pickup portraits for the weapon dial and the spent animation. */
 const iconTexture = (paint: (ctx: CanvasRenderingContext2D) => void) =>
 	lazy(() =>
-		makeTexture(26, 26, (x) => {
-			x.translate(13, 13);
-			x.scale(0.24, 0.24);
+		makeTexture(48, 48, (x) => {
+			x.translate(24, 24);
+			x.scale(0.48, 0.48);
 			paint(x);
 		})
 	);
-const bfgTexture = iconTexture(paintMaw);
-const medkitTexture = iconTexture(paintMedkit);
-const fistTexture = iconTexture(paintFist);
-const plasmaTexture = iconTexture(paintSting);
+const portrait = (kind: DoomPickupKind) =>
+	iconTexture((c) => pickupArt[kind].paint(c, 0, 0, false));
+const pickupTextures = {
+	bfg: portrait('bfg'),
+	plasma: portrait('plasma'),
+	berserk: portrait('berserk'),
+	medkit: portrait('medkit')
+};
 
-/** Icon and glow tint per pickup kind: the Maw (`bfg`) and the Sting (`plasma`) of the «Плоть» kit, the fist, the medkit. */
 export function pickupSprite(kind: DoomPickupKind): {
 	icon: HTMLCanvasElement;
 	glow: number;
 } {
-	switch (kind) {
-		case 'bfg':
-			return { icon: bfgTexture(), glow: 0xff9a3a };
-		case 'medkit':
-			return { icon: medkitTexture(), glow: 0xff3a2a };
-		case 'plasma':
-			return { icon: plasmaTexture(), glow: 0x50d0ff };
-		default:
-			return { icon: fistTexture(), glow: 0xff7a1a };
-	}
+	return { icon: pickupTextures[kind](), glow: pickupArt[kind].glow };
+}
+
+const iconUrls = new Map<DoomPickupKind, string>();
+
+export function pickupIconUrl(kind: DoomPickupKind): string {
+	if (typeof document === 'undefined') return '';
+	const cached = iconUrls.get(kind);
+	if (cached) return cached;
+	const url = pickupTextures[kind]().toDataURL();
+	iconUrls.set(kind, url);
+	return url;
 }

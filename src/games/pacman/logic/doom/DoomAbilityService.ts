@@ -562,7 +562,12 @@ export class DoomAbilityService {
 		const dx = b.x - p.x;
 		const dy = b.y - p.y;
 		let struck = false;
-		if (!this.rushHit && dx * dx + dy * dy < RUSH_REACH_SQ && !this.boss.defeated) {
+		if (
+			!this.rushHit &&
+			dx * dx + dy * dy < RUSH_REACH_SQ &&
+			!this.boss.defeated &&
+			!this.boss.isBlinkAirborne
+		) {
 			this.rushHit = true;
 			struck = true;
 			const mul = Math.max(
@@ -598,7 +603,7 @@ export class DoomAbilityService {
 			const shot = shots[i];
 			const bdx = shot.x - bossPos.x;
 			const bdy = shot.y - bossPos.y;
-			if (bdx * bdx + bdy * bdy < BOSS_SHOT_HIT_RADIUS_SQ) {
+			if (bdx * bdx + bdy * bdy < BOSS_SHOT_HIT_RADIUS_SQ && !this.boss.isBlinkAirborne) {
 				// the real hit only on a stunned boss (the split's window); a glance otherwise
 				const stunned = this.boss.isStunned;
 				this.boss.takeDamage(
@@ -633,7 +638,11 @@ export class DoomAbilityService {
 			const bolt = bolts[i];
 			const bdx = bolt.x - bossPos.x;
 			const bdy = bolt.y - bossPos.y;
-			if (bdx * bdx + bdy * bdy < BOLT_HIT_RADIUS_SQ && !this.boss.defeated) {
+			if (
+				bdx * bdx + bdy * bdy < BOLT_HIT_RADIUS_SQ &&
+				!this.boss.defeated &&
+				!this.boss.isBlinkAirborne
+			) {
 				const mul = this.splitWindowValue ? SPLIT_WINDOW_MUL : 1;
 				this.boss.takeDamage(STING_DAMAGE * mul, mul > 1 ? 'Sting, split window' : 'Sting');
 				this.weapons.pushFx({ kind: 'sting-hit', x: bolt.x, y: bolt.y, detail: 'boss' });

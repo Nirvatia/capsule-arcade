@@ -2,7 +2,7 @@
 // `prototypes/pacman/art/hell-flesh-scene.html`, ported from its canvas code). The world is one
 // flesh with no void: a ground of fibres, pores, veins, half-buried ribs and pools of blood; the
 // maze is cut into it, its corridors the same flesh a little darker and wetter; its walls are
-// charred iron plates, one block to a tile, with a dark outline, a bevel and rivets, no height;
+// foundry steel, with inset tread plate and furnace vents within the same wall cells;
 // they sit in the floor: the light comes from the top left, a hot seam lies on the floor at the
 // foot of the lit sides, the far sides lie in a cast shadow; the tunnels are iron gateways drawn
 // live (`fleshTeleport`).
@@ -15,6 +15,7 @@ import { isTeleportToken } from '../../config/gridConfig';
 import type { Gate } from './fleshGate';
 import type { Tunnel } from './fleshTeleport';
 import { gateOf } from './fleshGate';
+import { paintFoundryWalls } from './foundryWalls';
 import type { Rng, Vein } from './fleshNoise';
 import {
 	blur,
@@ -22,7 +23,6 @@ import {
 	context,
 	dilate,
 	edgeOf,
-	fbm,
 	fibres,
 	growVein,
 	makeCanvas,
@@ -59,55 +59,19 @@ const PAL = {
 	bone: '#d9c9ae'
 } as const;
 
-/**
- * The wall material, the owner's pick of the plates (a metal-doom maze set into the flesh):
- * charred iron blocks, one to a tile, neutral and lighter than the red floor so that the maze
- * parts from the ground in grey too, each with a bevel, a dark seam and four rivets, the island
- * edged by a dark outline with a thin hot line that pulses with the heart. A little rust (stains in
- * the corners, streaks from the rivets) and blood (spatters in patches) tie them to the flesh. No height: the bevel
- * is drawn inside the tile, so the corridors keep their full width. The floor stays dark and
- * close to the flesh outside, a shadow lies at the foot of every wall, and the ground outside is
- * not dimmed any further (a darker surround would make the maze hang in the air).
- */
+/** Cast shadows and the local seam light, in scene pixels. */
 const WALL = {
-	grad: ['#5a4f52', '#4d4346', '#40373a'],
-	rim: 'rgba(255,214,180,.34)',
-	shade: 'rgba(6,2,3,.75)',
-	/** Rim light offset in px. */
 	lip: 2,
-	/** The hot line round every island (rgb). */
-	cord: '255,120,60',
-	/** The dark outline round every island. */
+	cord: '255,112,48',
 	outline: 'rgba(14,8,10,.97)',
-	/** Darkening of the corridor floor over the bare flesh. */
 	floorShade: 0.62,
-	/** Opacity of the shadow the walls cast on the floor. */
 	ao: 0.5,
-	/** Darkening of the ground outside the maze. */
 	bgDim: 0.3,
-	/** Strength of the large-scale light and dark patches on the walls. */
-	mottle: 0.12,
-	/** Width of the hot seam on the floor at the plates' foot, px (2.6 was too heavy, the owner's pick B, 2026-11-28). */
 	seam: 1.2,
-	/** The blur of the seam's own glow, px. */
 	seamGlow: 1.5,
-	/** How far the seam's warm glow spreads over the floor, px. */
 	seamSpread: 3,
-	/** The plates' cast shadow: the light comes from the top left, so it falls down and right. */
 	cast: { dx: 6, dy: 8, alpha: 0.78 },
-	/** The dark crease where a plate meets the floor. */
-	crease: 0.6,
-	/** The warm glow the seam throws on the floor round the foot. */
-	floorGlow: 0.34
-} as const;
-
-/** The plates: each wall tile is one block. */
-const PLATE = {
-	/** Random light or dark variation between blocks. */
-	vary: 0.07,
-	hi: 'rgba(255,236,214,.2)',
-	lo: 'rgba(0,0,0,.42)',
-	seam: 'rgba(8,3,4,.62)'
+	crease: 0.6
 } as const;
 
 type Kind = 'none' | 'wall' | 'floor' | 'lair' | 'tele';
@@ -136,6 +100,12 @@ export interface FleshBake {
 	/** What glows in the walls (additive), and its blur. */
 	readonly emis: HTMLCanvasElement;
 	readonly glow: HTMLCanvasElement;
+	readonly cordEmis: HTMLCanvasElement;
+	readonly cordGlow: HTMLCanvasElement;
+	readonly floorGlow: HTMLCanvasElement;
+	readonly nightRim: HTMLCanvasElement;
+	readonly wallsOverlay: HTMLCanvasElement;
+	readonly abyss: boolean;
 	readonly local: { readonly x: number; readonly y: number };
 	readonly veins: readonly Vein[];
 	readonly pools: readonly Pool[];
@@ -565,126 +535,75 @@ export function bakeFlesh(S: GridMatrix, look: Partial<CordLook> = {}): FleshBak
 		}
 	}
 
-	// ---- the walls: one flat muscle ridge, painted tile by tile and lit from inside ----
-	const walls = layer();
+	// The foundry face and its emissive vents are separate from the floor and its seam.
+	const innerM = erode(wallM, 5.5);
+	const frameM = without(wallM, innerM);
+	const top = layer();
 	const emis = layer();
-	{
-		const w = walls.x;
-		const ex = emis.x;
-		const rw = rng(31);
-		for (let i = 0; i < 8; i += 1) {
-			const an = (i / 8) * 6.2832;
-			w.drawImage(tint(wallM, PAL.pit), LX + Math.cos(an) * 2.2, LY + Math.sin(an) * 2.2);
-		}
-		const top = layer();
-		const tp = top.x;
-		const gt0 = tp.createLinearGradient(MX, MY, MX + cols * T, MY + rows * T);
-		gt0.addColorStop(0, st.grad[0]);
-		gt0.addColorStop(0.5, st.grad[1]);
-		gt0.addColorStop(1, st.grad[2]);
-		tp.fillStyle = gt0;
-		tp.fillRect(LX, LY, LW, LH);
-		for (let rr = 0; rr < rows; rr += 1) {
-			for (let c = 0; c < cols; c += 1) {
-				if (!isWall(c, rr)) {
-					continue;
-				}
-				const X3 = tx(c);
-				const Y3 = ty(rr);
-				const v = rw();
-				tp.fillStyle =
-					v < 0.5
-						? `rgba(255,200,180,${0.03 + v * 0.04})`
-						: `rgba(30,6,10,${0.03 + (v - 0.5) * 0.06})`;
-				tp.fillRect(X3 - 1, Y3 - 1, T + 2, T + 2);
-				paintPlate(tp, X3, Y3, rw);
-			}
-		}
-		// the tone wanders over a big island: soft light and dark patches, continuous over tiles
-		if (st.mottle > 0) {
-			for (let rr = 0; rr < rows; rr += 1) {
-				for (let c = 0; c < cols; c += 1) {
-					if (!isWall(c, rr)) {
-						continue;
-					}
-					const cx = tx(c) + T / 2;
-					const cy = ty(rr) + T / 2;
-					const k = (fbm(cx / 70, cy / 70) - 0.5) * 2 * st.mottle;
-					const a = Math.min(0.5, Math.abs(k) * 0.9);
-					const bg = tp.createRadialGradient(cx, cy, 0, cx, cy, T * 1.3);
-					const col = k > 0 ? '255,225,200' : '20,6,6';
-					bg.addColorStop(0, `rgba(${col},${a})`);
-					bg.addColorStop(1, `rgba(${col},0)`);
-					tp.fillStyle = bg;
-					tp.fillRect(cx - T * 1.3, cy - T * 1.3, T * 2.6, T * 2.6);
-				}
-			}
-		}
-		{
-			const rr2 = rng(77);
-			for (let rr = 0; rr < rows; rr += 1) {
-				for (let c = 0; c < cols; c += 1) {
-					if (isWall(c, rr)) {
-						paintRust(tp, tx(c), ty(rr), rr2);
-					}
-				}
-			}
-			// blood gathers in patches: a noise decides where, so it is not sprinkled evenly
-			for (let rr = 0; rr < rows; rr += 1) {
-				for (let c = 0; c < cols; c += 1) {
-					if (!isWall(c, rr)) {
-						continue;
-					}
-					const cx = tx(c) + T / 2;
-					const cy = ty(rr) + T / 2;
-					const patch = fbm(cx / 110 + 9, cy / 110 + 4);
-					if (rr2() < (patch > 0.52 ? 0.2 : 0.035)) {
-						paintSplat(tp, cx + (rr2() - 0.5) * T, cy + (rr2() - 0.5) * T, 3.2 + rr2() * 3.2, rr2);
-					}
-				}
-			}
-		}
-		// a skull in each inner corner of the maze
-		const corners: ReadonlyArray<readonly [number, number]> = [
-			[1, 1],
-			[cols - 2, 1],
-			[1, rows - 2],
-			[cols - 2, rows - 2]
-		];
-		for (const p of corners) {
-			if (!isWall(p[0], p[1])) {
-				continue;
-			}
-			paintSkull(tp, ex, tx(p[0]) + T / 2, ty(p[1]) + T / 2);
-		}
-		w.drawImage(clipTo(top.cv, wallM), LX, LY);
-		w.drawImage(clipTo(tint(edgeOf(wallM, st.lip, st.lip), st.rim), wallM), LX, LY);
-		w.drawImage(clipTo(tint(edgeOf(wallM, -2, -2), st.shade), wallM), LX, LY);
-		{
-			// a cord round every island: a dark body with a thin hot line that pulses with the heart
-			const ring = (r2: number): HTMLCanvasElement => {
-				const c2 = makeCanvas(LW, LH);
-				const x2 = context(c2);
-				for (let k = 0; k < 8; k += 1) {
-					const an = (k / 8) * 6.2832;
-					x2.drawImage(edgeOf(wallM, Math.cos(an) * r2, Math.sin(an) * r2), 0, 0);
-				}
-				return c2;
-			};
-			// a thin dark line (it was 4 px: too heavy at the game's scale, the owner, 2026-11-28)
-			w.drawImage(clipTo(tint(ring(2.5), st.outline), wallM), LX, LY);
-			// the hot seam lies on the floor, not on the plate, and only where the light reaches: the
-			// far side (down and right) is in the plates' shadow, the seam fades out into it
-			const lit = without(
-				without(dilate(wallM, seam), wallM),
-				blur(dilate(moved(wallM, st.cast.dx / 2, st.cast.dy / 2), 3), 2, true)
-			);
-			ex.drawImage(tint(lit, `rgba(${st.cord},.9)`), LX, LY);
-		}
-	}
+	paintFoundryWalls(top.x, emis.x, {
+		rows,
+		cols,
+		T,
+		LX,
+		LY,
+		LW,
+		LH,
+		innerM,
+		frameM,
+		isWall,
+		tx,
+		ty,
+		layer,
+		paintRust
+	});
 	const glowCv = blur(emis.cv, glowBlur, true);
+	const walls = layer();
+	const w = walls.x;
+	const ring = makeCanvas(LW, LH);
+	const ringCtx = context(ring);
+	const pit = tint(wallM, PAL.pit);
+	for (let i = 0; i < 8; i++) {
+		const a = (i * Math.PI) / 4;
+		w.drawImage(pit, LX + Math.cos(a) * 2.2, LY + Math.sin(a) * 2.2);
+		ringCtx.drawImage(edgeOf(wallM, Math.cos(a) * 2.5, Math.sin(a) * 2.5), 0, 0);
+	}
+	w.drawImage(clipTo(top.cv, wallM), LX, LY);
+	w.drawImage(clipTo(tint(edgeOf(innerM, -1.7, -1.7), 'rgba(8,2,5,.72)'), innerM), LX, LY);
+	w.drawImage(clipTo(tint(edgeOf(innerM, 1.7, 1.7), 'rgba(225,228,236,.28)'), innerM), LX, LY);
+	w.drawImage(clipTo(tint(edgeOf(innerM, 0, -1.2), 'rgba(12,4,6,.6)'), wallM), LX, LY);
+	w.drawImage(clipTo(tint(edgeOf(wallM, st.lip, st.lip), 'rgba(235,232,238,.36)'), wallM), LX, LY);
+	w.drawImage(clipTo(tint(edgeOf(wallM, -2, -2), 'rgba(4,2,5,.78)'), wallM), LX, LY);
+	w.drawImage(clipTo(tint(ring, st.outline), wallM), LX, LY);
+	w.globalAlpha = 0.42;
+	w.drawImage(clipTo(bw.cv, wallM), LX, LY);
+	w.globalAlpha = 1;
 
+	const castMask = blur(dilate(moved(wallM, st.cast.dx / 2, st.cast.dy / 2), 3), 2, true);
+	const hot = without(without(dilate(wallM, seam), wallM), castMask);
+	const cordEmis = lairMask(tint(hot, 'rgba(' + st.cord + ',.78)'), cx0 - LX, cy0 - LY, 68, 250);
+	const cordGlow = lairMask(
+		without(blur(tint(dilate(wallM, 2.8), 'rgba(218,66,28,.62)'), 2, true), wallM),
+		cx0 - LX,
+		cy0 - LY,
+		72,
+		265
+	);
+	const floorGlow = lairMask(
+		without(blur(tint(dilate(wallM, spread), '#c8401f'), 2, true), wallM),
+		cx0 - LX,
+		cy0 - LY,
+		78,
+		275
+	);
+	const nightRim = clipTo(tint(edgeOf(wallM, 1.8, 1.8), 'rgba(215,198,205,.18)'), wallM);
 	const wallShadow = clipTo(blur(tint(wallM, '#000'), 2, true), deckM);
+	const wallsOverlay = layer();
+	wallsOverlay.x.globalAlpha = st.ao * 0.7;
+	wallsOverlay.x.drawImage(wallShadow, LX, LY);
+	wallsOverlay.x.globalAlpha = 1;
+	wallsOverlay.x.drawImage(walls.cv, LX, LY);
+	castOnFloor(wallsOverlay.x, wallM, st.cast.dx, st.cast.dy, 3, st.cast.alpha, LX, LY);
+	castOnFloor(wallsOverlay.x, wallM, 0, 0, 2, st.crease, LX, LY);
 
 	// ---- the tunnel pads (live gateways); the spawn and the fruit have no mark of their own ----
 	const tunnels: Tunnel[] = [];
@@ -705,14 +624,6 @@ export function bakeFlesh(S: GridMatrix, look: Partial<CordLook> = {}): FleshBak
 		m.drawImage(wallShadow, LX, LY);
 		m.globalAlpha = 1;
 		m.drawImage(walls.cv, LX, LY);
-		m.globalAlpha = 0.8;
-		m.drawImage(clipTo(bw.cv, wallM), LX, LY);
-		m.globalAlpha = 1;
-		// the plates sit in the floor: a warm glow at the foot, a long cast shadow down and right,
-		// a tight dark crease; the plates themselves stay clear of all three
-		m.globalAlpha = st.floorGlow;
-		m.drawImage(without(blur(tint(dilate(wallM, spread), '#c8401f'), 2, true), wallM), LX, LY);
-		m.globalAlpha = 1;
 		castOnFloor(m, wallM, st.cast.dx, st.cast.dy, 3, st.cast.alpha, LX, LY);
 		castOnFloor(m, wallM, 0, 0, 2, st.crease, LX, LY);
 	}
@@ -751,6 +662,12 @@ export function bakeFlesh(S: GridMatrix, look: Partial<CordLook> = {}): FleshBak
 		maze: maze.cv,
 		emis: emis.cv,
 		glow: glowCv,
+		cordEmis,
+		cordGlow,
+		floorGlow,
+		nightRim,
+		wallsOverlay: wallsOverlay.cv,
+		abyss: [12, 13, 14].every((r) => [10, 11, 12, 13, 14].every((c) => kindOf(S, c, r) === 'lair')),
 		local: { x: LX, y: LY },
 		veins,
 		pools,
@@ -764,6 +681,38 @@ export function bakeFlesh(S: GridMatrix, look: Partial<CordLook> = {}): FleshBak
 }
 
 // ---- parts ----
+
+function erode(src: HTMLCanvasElement, radius: number): HTMLCanvasElement {
+	const canvas = makeCanvas(src.width, src.height);
+	const c = context(canvas);
+	c.drawImage(src, 0, 0);
+	c.globalCompositeOperation = 'destination-in';
+	for (let i = 0; i < 8; i++) {
+		const a = (i * Math.PI) / 4;
+		c.drawImage(src, Math.cos(a) * radius, Math.sin(a) * radius);
+	}
+	return canvas;
+}
+
+function lairMask(
+	src: HTMLCanvasElement,
+	x: number,
+	y: number,
+	inner: number,
+	outer: number
+): HTMLCanvasElement {
+	const canvas = makeCanvas(src.width, src.height);
+	const c = context(canvas);
+	c.drawImage(src, 0, 0);
+	c.globalCompositeOperation = 'destination-in';
+	const g = c.createRadialGradient(x, y, inner, x, y, outer);
+	g.addColorStop(0, '#fff');
+	g.addColorStop(0.55, 'rgba(255,255,255,.52)');
+	g.addColorStop(1, 'rgba(255,255,255,0)');
+	c.fillStyle = g;
+	c.fillRect(0, 0, canvas.width, canvas.height);
+	return canvas;
+}
 
 /** A soft shadow of `mask` pushed by (dx, dy), kept off the mask itself, drawn at `alpha`. */
 function castOnFloor(
@@ -847,78 +796,6 @@ function paintRust(tp: CanvasRenderingContext2D, X: number, Y: number, rw: Rng):
 	}
 }
 
-/** A blood spatter: a blot, satellite drops, a wet glint and sometimes a drip. */
-function paintSplat(
-	tp: CanvasRenderingContext2D,
-	x: number,
-	y: number,
-	size: number,
-	rw: Rng
-): void {
-	tp.fillStyle = 'rgba(96,8,12,.85)';
-	for (let i = 0; i < 6; i += 1) {
-		const a = rw() * 6.28;
-		const d = rw() * size * 0.5;
-		tp.beginPath();
-		tp.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, size * (0.35 + rw() * 0.4), 0, 6.3);
-		tp.fill();
-	}
-	for (let i = 0; i < 6; i += 1) {
-		const a = rw() * 6.28;
-		const d = size * (1 + rw() * 1.6);
-		tp.beginPath();
-		tp.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 0.7 + rw() * 1.6, 0, 6.3);
-		tp.fill();
-	}
-	tp.fillStyle = 'rgba(255,120,110,.28)';
-	tp.beginPath();
-	tp.ellipse(x - size * 0.2, y - size * 0.25, size * 0.28, size * 0.14, -0.5, 0, 6.3);
-	tp.fill();
-	if (rw() < 0.55) {
-		const len = 8 + rw() * 18;
-		tp.fillStyle = 'rgba(96,8,12,.85)';
-		tp.fillRect(x - 1.1, y, 2.2, len);
-		tp.beginPath();
-		tp.arc(x, y + len, 1.9, 0, 6.3);
-		tp.fill();
-	}
-}
-
-/** One wall tile as a plate: a random tone, a bevel inside the tile, a seam, four rivets. */
-function paintPlate(tp: CanvasRenderingContext2D, X: number, Y: number, rw: Rng): void {
-	const T = SCENE_TILE;
-	const v = rw();
-	tp.fillStyle =
-		v < 0.5
-			? `rgba(255,255,255,${PLATE.vary * v * 2})`
-			: `rgba(0,0,0,${PLATE.vary * (v - 0.5) * 2})`;
-	tp.fillRect(X, Y, T, T);
-	tp.fillStyle = PLATE.hi;
-	tp.fillRect(X + 1, Y + 1, T - 2, 2);
-	tp.fillRect(X + 1, Y + 1, 2, T - 2);
-	tp.fillStyle = PLATE.lo;
-	tp.fillRect(X + 1, Y + T - 3, T - 2, 2);
-	tp.fillRect(X + T - 3, Y + 1, 2, T - 2);
-	tp.strokeStyle = PLATE.seam;
-	tp.lineWidth = 1.6;
-	tp.strokeRect(X + 0.8, Y + 0.8, T - 1.6, T - 1.6);
-	for (const [dx, dy] of [
-		[6, 6],
-		[T - 6, 6],
-		[6, T - 6],
-		[T - 6, T - 6]
-	]) {
-		tp.fillStyle = 'rgba(0,0,0,.55)';
-		tp.beginPath();
-		tp.arc(X + dx + 0.6, Y + dy + 0.8, 2.1, 0, 6.3);
-		tp.fill();
-		tp.fillStyle = 'rgba(255,230,200,.45)';
-		tp.beginPath();
-		tp.arc(X + dx - 0.4, Y + dy - 0.5, 1.1, 0, 6.3);
-		tp.fill();
-	}
-}
-
 /** A swelling: lumpy, dark rim, veined, with a wet gloss. */
 function cystSprite(R: number): HTMLCanvasElement {
 	const S = Math.ceil(R * 2 + 36);
@@ -993,47 +870,4 @@ function cystSprite(R: number): HTMLCanvasElement {
 	x.ellipse(cx - R * 0.36, cy - R * 0.4, R * 0.26, R * 0.13, -0.7, 0, 7);
 	x.fill();
 	return c;
-}
-
-/** A skull set into the wall, its eyes alight. */
-function paintSkull(
-	tp: CanvasRenderingContext2D,
-	ex: CanvasRenderingContext2D,
-	cx: number,
-	cy: number
-): void {
-	tp.fillStyle = '#12030a';
-	tp.beginPath();
-	tp.ellipse(cx, cy - 1, 12.5, 11.5, 0, 0, 7);
-	tp.fill();
-	tp.fillRect(cx - 6.5, cy + 6, 13, 7);
-	tp.fillStyle = '#cdbca2';
-	tp.beginPath();
-	tp.ellipse(cx, cy - 1, 11, 10, 0, 0, 7);
-	tp.fill();
-	tp.fillRect(cx - 5, cy + 6, 10, 6);
-	tp.fillStyle = '#efe2c8';
-	tp.beginPath();
-	tp.ellipse(cx - 3, cy - 5, 5, 3, -0.4, 0, 7);
-	tp.fill();
-	tp.fillStyle = '#12030a';
-	tp.beginPath();
-	tp.ellipse(cx - 4, cy, 3, 3.6, 0, 0, 7);
-	tp.ellipse(cx + 4, cy, 3, 3.6, 0, 0, 7);
-	tp.fill();
-	tp.beginPath();
-	tp.moveTo(cx, cy + 3);
-	tp.lineTo(cx - 1.8, cy + 7);
-	tp.lineTo(cx + 1.8, cy + 7);
-	tp.fill();
-	for (let tth = -3; tth <= 3; tth += 2) {
-		tp.fillRect(cx + tth - 0.5, cy + 9, 1, 3);
-	}
-	ex.fillStyle = PAL.glowHot;
-	ex.globalAlpha = 0.9;
-	ex.beginPath();
-	ex.arc(cx - 4, cy, 1.5, 0, 7);
-	ex.arc(cx + 4, cy, 1.5, 0, 7);
-	ex.fill();
-	ex.globalAlpha = 1;
 }

@@ -2,13 +2,14 @@
 // `fleshLive`) and the screen-space post effects (mist, ash dust, embers storm, hellish night
 // with lights).
 import { boardPlacement } from '../common/boardScale';
-import { bossHudLayoutFor } from '../../config/hudLayout';
+import { largeBoardHudLayoutFor } from '../../config/hudLayout';
 import type { GridMatrix } from '../../config/gridConfig';
 import { isTeleportToken } from '../../config/gridConfig';
 import type { GridLayout } from '../maze/GridView';
 import { DoomLightmap } from './DoomLightmap';
 import { DOOM_BG, DOOM_TILE } from './DoomBake';
 import { bakeFlesh, FRAME, MX, MY, SCENE_TILE } from './fleshBake';
+import type { AbyssBoss, AbyssFrame } from './abyssLair';
 import type { CordLook } from './fleshBake';
 import { MoodBuffer } from '../common/moodBuffer';
 import { FleshLive, heartbeat } from './fleshLive';
@@ -25,6 +26,8 @@ const T = DOOM_TILE;
 /** World units per unit of the flesh scene (which is drawn at 32 to a tile). */
 const SCENE_SCALE = T / SCENE_TILE;
 const SHADE_SCALE = 0.25;
+const SHADE_INTERVAL_MS = 30;
+const BACKDROP_INTERVAL_MS = 1000 / 60;
 const FOG_LIFE = 0.85;
 
 export type MoodStyleId = 'cord' | 'torch' | 'pulse';
@@ -114,7 +117,6 @@ interface Flake {
 	vy: number;
 	ph: number;
 	alpha: number;
-	vis: boolean;
 	rot: number;
 	im: HTMLCanvasElement;
 }
@@ -145,6 +147,10 @@ export class DoomWorld {
 	private readonly mazeLights: DoomLight[] = [];
 	private readonly lightmap: DoomLightmap;
 	private shade: HTMLCanvasElement | null = null;
+	private shadeKey = '';
+	private nextShadeAt = 0;
+	private backdrop: CanvasRenderingContext2D | null = null;
+	private nextBackdropAt = 0;
 	private readonly fogs: Array<{
 		x: number;
 		y: number;
@@ -231,6 +237,7 @@ export class DoomWorld {
 
 	/** Adds the light-map sources of weapon pickups placed after the world was built. */
 	addPickupLights(pickupTiles: ReadonlyArray<{ x: number; y: number }>): void {
+		if (pickupTiles.length > 0) this.nextShadeAt = this.nextBackdropAt = 0;
 		for (const tile of pickupTiles) {
 			this.mazeLights.push({ x: tile.x + 0.5, y: tile.y + 0.5, r: 2.5, tint: 0xff7a2a, a: 0.8 });
 		}
@@ -247,6 +254,11 @@ export class DoomWorld {
 	}
 
 	setMoodStyle(id: MoodStyleId): void {
+		if (id !== this.styleId) {
+			this.nextShadeAt = 0;
+			this.shadeKey = '';
+			this.nextBackdropAt = 0;
+		}
 		this.styleId = id;
 	}
 
@@ -263,8 +275,11 @@ export class DoomWorld {
 		this.vw = vw;
 		this.vh = vh;
 		this.dpr = dpr;
-		const hud = bossHudLayoutFor(vw, vh);
-		const board = boardPlacement(vw, vh, this.C, this.R, T, hud.top, hud.bottom);
+		this.nextShadeAt = 0;
+		this.shadeKey = '';
+		this.nextBackdropAt = 0;
+		const hud = largeBoardHudLayoutFor(vw, vh);
+		const board = boardPlacement(vw, vh, this.C, this.R, T, hud.top, hud.bottom, hud.heightShare);
 		this.sc = board.scale;
 		this.wx = board.x;
 		this.wy = board.y;
@@ -297,20 +312,20 @@ export class DoomWorld {
 		const ez = Math.min(1, 0.04 * d);
 		this.stormV += (this.stormT - this.stormV) * ez;
 		this.nightV += (this.nightT - this.nightV) * ez;
-		for (const p of this.flakes) {
-			p.vis = this.stormV > 0.02;
-			if (!p.vis) {
-				continue;
-			}
-			p.alpha = this.stormV * (p.st ? 0.6 : 0.95) * (0.7 + 0.3 * Math.sin(t * 6 + p.ph));
-			p.px += p.vx * d * this.stormV + Math.sin(t * 2 + p.ph) * 0.4;
-			p.py += p.vy * d * this.stormV;
-			if (p.py < -30) {
-				p.py = this.vh + 30;
-				p.px = Math.random() * this.vw;
-			}
-			if (p.px > this.vw + 30) {
-				p.px = -30;
+		if (Math.abs(this.stormV - this.stormT) < 0.001) this.stormV = this.stormT;
+		if (Math.abs(this.nightV - this.nightT) < 0.001) this.nightV = this.nightT;
+		if (this.stormV > 0.02) {
+			for (const p of this.flakes) {
+				p.alpha = this.stormV * (p.st ? 0.6 : 0.95) * (0.7 + 0.3 * Math.sin(t * 6 + p.ph));
+				p.px += p.vx * d * this.stormV + Math.sin(t * 2 + p.ph) * 0.4;
+				p.py += p.vy * d * this.stormV;
+				if (p.py < -30) {
+					p.py = this.vh + 30;
+					p.px = Math.random() * this.vw;
+				}
+				if (p.px > this.vw + 30) {
+					p.px = -30;
+				}
 			}
 		}
 		for (const p of this.dust) {
@@ -329,8 +344,45 @@ export class DoomWorld {
 		}
 	}
 
+	/** Precompose the expensive, opaque night backdrop at display resolution, under the live actors. */
+	drawBackdrop(
+		ctx: CanvasRenderingContext2D,
+		cache: boolean,
+		paint: (target: CanvasRenderingContext2D) => void
+	): void {
+		if (!cache || this.vw <= 0 || this.vh <= 0) {
+			this.nextBackdropAt = 0;
+			paint(ctx);
+			return;
+		}
+		this.backdrop ??= document.createElement('canvas').getContext('2d', { alpha: false });
+		const target = this.backdrop;
+		if (!target) {
+			paint(ctx);
+			return;
+		}
+		const { canvas } = target;
+		const width = Math.max(1, Math.round(this.vw * this.dpr));
+		const height = Math.max(1, Math.round(this.vh * this.dpr));
+		if (canvas.width !== width || canvas.height !== height) {
+			canvas.width = width;
+			canvas.height = height;
+			this.nextBackdropAt = 0;
+		}
+		const now = performance.now();
+		if (now + 0.5 >= this.nextBackdropAt) {
+			target.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+			paint(target);
+			// Keep the cadence on refresh rates that are not a multiple of 60 Hz.
+			const lastTick = this.nextBackdropAt;
+			this.nextBackdropAt =
+				(lastTick > now - BACKDROP_INTERVAL_MS ? lastTick : now) + BACKDROP_INTERVAL_MS;
+		}
+		ctx.drawImage(canvas, 0, 0, width / this.dpr, height / this.dpr);
+	}
+
 	/** The flesh scene: ground, maze, walls and what moves in them. Leaves the context untransformed. */
-	drawWorld(ctx: CanvasRenderingContext2D): void {
+	drawWorld(ctx: CanvasRenderingContext2D, abyss?: AbyssFrame): void {
 		this.scene ??= new FleshLive(bakeFlesh(this.S, this.cordLook));
 		this.scene.setGate(this.gateOpen);
 		ctx.save();
@@ -352,8 +404,24 @@ export class DoomWorld {
 		// the scene is drawn at 32 to a tile with the maze's corner at (MX, MY)
 		ctx.scale(k, k);
 		ctx.translate(-MX, -MY);
-		this.scene.draw(ctx, this.t, view);
+		this.scene.draw(ctx, this.t, view, abyss);
 		ctx.restore();
+	}
+
+	drawLairAir(
+		ctx: CanvasRenderingContext2D,
+		abyss: AbyssFrame,
+		boss: AbyssBoss | null = null
+	): boolean {
+		if (!this.scene) return false;
+		ctx.save();
+		ctx.translate(this.wx, this.wy);
+		const k = this.sc * SCENE_SCALE;
+		ctx.scale(k, k);
+		ctx.translate(-MX, -MY);
+		const drewBoss = this.scene.drawLairAir(ctx, abyss, this.t, boss);
+		ctx.restore();
+		return drewBoss;
 	}
 
 	/**
@@ -377,11 +445,9 @@ export class DoomWorld {
 		const beat = Math.min(1, heartbeat(t));
 		const na = st.night * (1 - st.beat * beat) * this.nightV;
 		if (na > 0) {
-			const light = this.lightmap.compute([...this.mazeLights, ...actorLights]);
-			const shade = this.shadeLayer(light);
 			ctx.globalCompositeOperation = 'multiply';
 			ctx.globalAlpha = na;
-			ctx.drawImage(shade, 0, 0, vw, vh);
+			ctx.drawImage(this.shadeLayer(actorLights), 0, 0, vw, vh);
 			if (this.scene && st.cord > 0) {
 				// what glows by itself is not darkened: the cord keeps the maze readable
 				ctx.globalCompositeOperation = 'source-over';
@@ -421,32 +487,63 @@ export class DoomWorld {
 	/** Screen-space layer over the actors: wind-blown embers and the vignette. */
 	drawOverlay(ctx: CanvasRenderingContext2D): void {
 		ctx.save();
-		for (const p of this.flakes) {
-			if (!p.vis) {
-				continue;
-			}
-			if (p.st) {
+		if (this.stormV > 0.02) {
+			// The glows add light over the entire wind layer. Keep each blend mode in one batch.
+			ctx.globalCompositeOperation = 'source-over';
+			for (const p of this.flakes) {
+				if (!p.st) continue;
 				const w = 16 * p.s;
 				const h = 2 * p.s * 0.6;
+				if (!this.flakeOnScreen(p, w / 2)) continue;
 				ctx.save();
 				ctx.translate(p.px, p.py);
 				ctx.rotate(p.rot);
-				img(ctx, p.im, -w / 2, -h / 2, w, h, p.alpha);
+				ctx.globalAlpha = p.alpha;
+				ctx.drawImage(p.im, -w / 2, -h / 2, w, h);
 				ctx.restore();
-			} else {
+			}
+			ctx.globalCompositeOperation = 'lighter';
+			for (const p of this.flakes) {
+				if (p.st) continue;
 				const s = (64 * p.s) / 3;
-				img(ctx, p.im, p.px - s / 2, p.py - s / 2, s, s, p.alpha, true);
+				if (!this.flakeOnScreen(p, s / 2)) continue;
+				ctx.globalAlpha = p.alpha;
+				ctx.drawImage(p.im, p.px - s / 2, p.py - s / 2, s, s);
 			}
 		}
 		img(ctx, vignetteTexture(), 0, 0, this.vw, this.vh);
 		ctx.restore();
 	}
 
+	private flakeOnScreen({ px, py }: Flake, radius: number): boolean {
+		// Leave room for subpixel filtering and the rotation of the wind streak.
+		const margin = radius + 1;
+		return px >= -margin && px <= this.vw + margin && py >= -margin && py <= this.vh + margin;
+	}
+
 	/**
 	 * Night tint with holes where light falls, multiplied over the world. Rendered at a
 	 * quarter of the screen resolution: upscaling it is the blur, and it stays cheap.
 	 */
-	private shadeLayer(light: HTMLCanvasElement): HTMLCanvasElement {
+	private shadeLayer(actorLights: readonly DoomLight[]): HTMLCanvasElement {
+		const now = performance.now();
+		// Static maze lights belong to this world. Only dynamic sources can dirty the mask.
+		const key = actorLights
+			.map(({ x, y, r, a, tint }) =>
+				[
+					Math.floor(x),
+					Math.floor(y),
+					Math.round(x * 16),
+					Math.round(y * 16),
+					Math.round(r * 16),
+					Math.round(a * 32),
+					tint
+				].join(',')
+			)
+			.join('|');
+		if (this.shade && this.nextShadeAt > 0 && (now < this.nextShadeAt || key === this.shadeKey)) {
+			return this.shade;
+		}
 		const q = SHADE_SCALE;
 		const w = Math.max(1, Math.ceil(this.vw * q));
 		const h = Math.max(1, Math.ceil(this.vh * q));
@@ -468,8 +565,16 @@ export class DoomWorld {
 		g.translate(this.wx, this.wy);
 		g.scale(this.sc, this.sc);
 		g.imageSmoothingEnabled = true;
-		g.drawImage(light, 0, 0, this.C * T, this.R * T);
+		g.drawImage(
+			this.lightmap.compute([...this.mazeLights, ...actorLights]),
+			0,
+			0,
+			this.C * T,
+			this.R * T
+		);
 		g.globalAlpha = 1;
+		this.shadeKey = key;
+		this.nextShadeAt = now + SHADE_INTERVAL_MS;
 		return this.shade;
 	}
 
@@ -541,7 +646,6 @@ export class DoomWorld {
 				vy,
 				ph: Math.random() * 6,
 				alpha: 0,
-				vis: false,
 				rot: st ? Math.atan2(vy, vx) : 0,
 				im: st ? streakTexture() : glowTexture(tints[i % 3])
 			};

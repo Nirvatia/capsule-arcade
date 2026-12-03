@@ -1,5 +1,8 @@
-/** The share of the screen's height the maze's walls take (the empty border not counted). */
+/** Default height share for maze walls (the empty border is excluded). */
 export const BOARD_HEIGHT_SHARE = 0.8;
+
+/** Seasons and Hell use a larger maze when their HUD fits beside it. */
+export const LARGE_BOARD_HEIGHT_SHARE = 0.9;
 
 /** The share of the screen's width the maze's walls may take, so a narrow screen is not overfilled. */
 export const BOARD_WIDTH_SHARE = 0.92;

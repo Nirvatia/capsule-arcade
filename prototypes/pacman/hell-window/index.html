@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Ад · окно уязвимости</title>
+	<style>
+		:root { color-scheme: dark; font: 15px system-ui; background: #1c1314; color: #fff0dc }
+		body { max-width: 800px; margin: 32px auto; padding: 0 16px }
+		header, label { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+		header { margin-bottom: 16px; row-gap: 8px }
+		button { font: inherit; padding: 5px 10px; border: 1px solid #83574c; border-radius: 4px; background: #3a2627; cursor: pointer }
+		input { accent-color: #e6b577 }
+		output { min-width: 5ch; font-variant-numeric: tabular-nums }
+		section { display: flex; flex-wrap: wrap; gap: 12px }
+		figure { margin: 0; background: #2c1e1e; outline: 1px solid #4d3330 }
+		figcaption { padding: 7px 10px; font-weight: 600 }
+		.boss-hud { height: 34px; padding: 3px 12px 5px; background: #291919; box-sizing: border-box }
+		.boss-hud[data-command="true"] { color: #ffe4a3; background: #442521 }
+		.boss-status { display: block; text-align: center; font-size: 12px; font-weight: 750; line-height: 18px }
+		[data-command="true"] .boss-status { font-size: 16px }
+		.hp { height: 5px; border: 1px solid #99534a; background: linear-gradient(to right,#c55e51 0 66%,#382124 66%) }
+		canvas { display: block }
+	</style>
+</head>
+<body>
+	<header>
+		<button type="button" id="replay">Повторить</button>
+		<label>Момент
+			<input id="moment" type="range" min="0" step="0.01">
+			<output id="time" for="moment"></output>
+		</label>
+	</header>
+	<section aria-label="Подсказки уязвимости босса">
+		<figure><figcaption>Босс теряет оболочку</figcaption><canvas></canvas></figure>
+		<figure><figcaption>Коридор меняет свет</figcaption><canvas></canvas></figure>
+		<figure><figcaption>Команда в полосе босса</figcaption><canvas></canvas></figure>
+	</section>
+	<template id="boss-hud">
+		<div class="boss-hud"><span class="boss-status">BLINKY</span><div class="hp" aria-hidden="true"></div></div>
+	</template>
+	<script>/*SCRIPT*/</script>
+</body>
+</html>

@@ -31,11 +31,19 @@ export const VOID_MAX_CELLS = [0, 10, 14] as const;
 export const VOID_NO_SPAWN_NEAR_PLAYER = 2;
 export const VOID_COOLDOWN = 10;
 export const VOID_WEIGHTS = [0, 6, 4] as const;
-export const BLINK_TELEGRAPH = 0.5;
-export const BLINK_VANISH = 0.3;
-export const BLINK_RECOVER = 0.4;
-export const BLINK_DEST_MIN_DIST = 5;
-export const BLINK_DEST_MAX_DIST = 9;
+/** Wall-clock seconds from the attack's first tell. */
+export const BLINK_TIMING = {
+	jump: 0.44,
+	splash: 0.78,
+	submerged: 1,
+	entryClose: 1.28,
+	warning: 1,
+	breach: 1.6,
+	land: 1.92,
+	recover: 0.35
+} as const;
+export const BLINK_DEST_MIN_DIST = 6;
+export const BLINK_DEST_MAX_DIST = 8;
 export const BLINK_COOLDOWN = 8;
 export const BLINK_WEIGHTS = [0, 0, 12] as const;
 export const BROOD_TELEGRAPH = 0.8;

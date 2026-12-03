@@ -232,3 +232,29 @@ export function face(c: Ctx, x: number, y: number, dir: Dir): void {
 	c.translate(x, y);
 	c.rotate(ANGLE[dir]);
 }
+
+/** A chamfered rectangle path centred at (cx, cy). */
+export function chamferRect(
+	c: Ctx,
+	cx: number,
+	cy: number,
+	w: number,
+	h: number,
+	ch: number
+): void {
+	const x0 = cx - w / 2;
+	const y0 = cy - h / 2;
+	const x1 = cx + w / 2;
+	const y1 = cy + h / 2;
+	const k = Math.min(ch, w * 0.35, h * 0.35);
+	c.beginPath();
+	c.moveTo(x0 + k, y0);
+	c.lineTo(x1 - k, y0);
+	c.lineTo(x1, y0 + k);
+	c.lineTo(x1, y1 - k);
+	c.lineTo(x1 - k, y1);
+	c.lineTo(x0 + k, y1);
+	c.lineTo(x0, y1 - k);
+	c.lineTo(x0, y0 + k);
+	c.closePath();
+}

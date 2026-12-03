@@ -9,7 +9,7 @@
 	import { t } from './i18n';
 	import { hudFrame } from './hud/hudFrame';
 	import { HELL_THEME, SEASON_THEMES, STATION_THEME, isSeasonKey } from './hud/season/seasonThemes';
-	import { hudLayoutFor } from '../config/hudLayout';
+	import { hudLayoutFor, largeBoardHudLayoutFor } from '../config/hudLayout';
 
 	let innerWidth = $state(1280);
 	let innerHeight = $state(720);
@@ -24,7 +24,11 @@
 	);
 	// the secret level is our arcade: its sound switch is a white pixel speaker, not the wooden knob
 	const retro = $derived($hudFrame?.world === 'secret');
-	const layout = $derived(hudLayoutFor(innerWidth, innerHeight));
+	const layout = $derived(
+		$hudFrame && (isSeasonKey($hudFrame.world) || $hudFrame.world === 'hell')
+			? largeBoardHudLayoutFor(innerWidth, innerHeight)
+			: hudLayoutFor(innerWidth, innerHeight)
+	);
 	// stacked, the knob stands in the bottom band's row with the dial and the pause knob
 	const size = $derived(
 		retro ? 36 : Math.round((layout.mode === 'stack' ? 46 : 54) * layout.scale)

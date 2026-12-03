@@ -2,11 +2,17 @@ import type { GridLayout } from '../maze/GridView';
 import type { GridService } from '../../logic/maze/GridService';
 import type { DoomBossService } from '../../logic/doom/DoomBossService';
 import type { DoomAbilityService } from '../../logic/doom/DoomAbilityService';
+import type { DoomPickupModel } from '../../logic/doom/DoomPickupModel';
 import { minionPosition } from '../../logic/doom/DoomMinions';
 import { VOID_FLICKER } from '../../logic/doom/DoomBalance';
-import { DOOM_TILE } from './DoomBake';
-import { glowTexture, pickupSprite } from './DoomSprites';
-import { arrive } from './weaponArt';
+import type { DoomLight } from './DoomWorld';
+import { pickupArt } from './pickupArt';
+import {
+	drawPickupPad,
+	drawPickupVisual,
+	PICKUP_ARRIVAL,
+	type PickupVisual
+} from './pickupSpawnArt';
 import { drawImp } from './HellImpView';
 import {
 	drawLaneBeam,
@@ -18,25 +24,83 @@ import {
 import type { Lane } from './doomRift';
 import { CROSS_ACTIVE } from '../../logic/doom/DoomBalance';
 import { block, liveTile, sealLocked, sealWarn, warnTile } from './attackArt';
-import { slowHands } from './finaleArt';
+import { drawSlowHandTile, slowHandGrip, slowHands } from './finaleArt';
 import type { Tile } from './attackArt';
-
-/** Seconds a weapon takes to rise out of its blister on the spot. */
-const ARRIVE = 0.7;
 
 export class DoomCombatView {
 	/** The hero (tile coordinates), whom the slow tiles' hands reach for; set before `drawGround`. */
 	hero: { x: number; y: number } | null = null;
 
 	private readonly scars = new RiftScars();
+	private idleHands: CanvasRenderingContext2D | null = null;
+	private idleHandsFrame = -1;
 	/** When the cross's burst was first seen, for its short fade. */
 	private crossT0 = -1;
+	private readonly arrivals = new Map<
+		DoomPickupModel,
+		{ kind: NonNullable<DoomPickupModel['kind']>; since: number }
+	>();
+	private pickupsSeen = false;
+	private pickups: PickupVisual[] = [];
+
+	resetPickups(): void {
+		this.arrivals.clear();
+		this.pickupsSeen = false;
+		this.pickups = [];
+	}
+
+	preparePickups(doom: DoomAbilityService | null, layout: GridLayout, time: number): void {
+		this.pickups = [];
+		if (!doom?.pickupsShown) return;
+		const tile = layout.tileSize;
+		for (const pickup of doom.pickupList) {
+			const kind = pickup.kind;
+			if (!kind) {
+				this.arrivals.delete(pickup);
+				continue;
+			}
+			let arrival = this.arrivals.get(pickup);
+			if (!arrival || arrival.kind !== kind) {
+				arrival = { kind, since: this.pickupsSeen ? time : -Infinity };
+				this.arrivals.set(pickup, arrival);
+			}
+			const { x, y } = pickup.tile;
+			this.pickups.push({
+				kind,
+				tile,
+				x: layout.offsetX + (x + 0.5) * tile,
+				y: layout.offsetY + (y + 0.5) * tile,
+				time,
+				age: time - arrival.since,
+				phase: x * 1.7 + y * 0.9,
+				ready: doom.canCollect(kind)
+			});
+		}
+		this.pickupsSeen = true;
+	}
+
+	drawPickupPads(ctx: CanvasRenderingContext2D): void {
+		for (const pickup of this.pickups) drawPickupPad(ctx, pickup);
+	}
+
+	addPickupLights(lights: DoomLight[], layout: GridLayout): void {
+		for (const { kind, x, y, tile, age, ready } of this.pickups) {
+			const u = Math.min(1, age / PICKUP_ARRIVAL);
+			const boost = u < 0.3 ? u * 3.2 : Math.sin(((u - 0.3) / 0.7) * Math.PI) * 2.4;
+			lights.push({
+				x: (x - layout.offsetX) / tile,
+				y: (y - layout.offsetY) / tile,
+				r: 3.5 + boost,
+				tint: pickupArt[kind].glow,
+				a: (ready ? 1 : 0.45) * (u < 1 ? Math.min(1, 0.52 + 0.62 * Math.sin(u * Math.PI)) : 0.85)
+			});
+		}
+	}
 
 	/** Everything lying on the floor, drawn under the boss. */
 	drawGround(
 		ctx: CanvasRenderingContext2D,
 		boss: DoomBossService,
-		doom: DoomAbilityService,
 		grid: GridService,
 		layout: GridLayout,
 		time: number
@@ -48,7 +112,7 @@ export class DoomCombatView {
 		this.scars.draw(ctx, layout, time);
 		this.drawHazardWarnings(ctx, boss, layout, time);
 		this.drawCrossTelegraph(ctx, boss, grid, layout, time);
-		this.drawPickups(ctx, doom, layout, time);
+		for (const pickup of this.pickups) drawPickupVisual(ctx, pickup);
 	}
 
 	/** Hazard blasts and minions, drawn over the boss (projectiles live in DoomFxView). */
@@ -142,7 +206,46 @@ export class DoomCombatView {
 				}
 			}
 		}
-		slowHands(ctx, tiles, layout.offsetX, layout.offsetY, layout.tileSize, time, this.hero);
+		if (!tiles.length) return;
+		const { offsetX, offsetY, tileSize } = layout;
+		this.idleHands ??= document.createElement('canvas').getContext('2d');
+		const atlas = this.idleHands;
+		if (!atlas) {
+			slowHands(ctx, tiles, offsetX, offsetY, tileSize, time, this.hero);
+			return;
+		}
+		// The idle sway depends on column and time, so one animated row serves every slow tile.
+		const size = Math.max(1, Math.ceil(tileSize * Math.abs(ctx.getTransform().a)));
+		const frame = Math.floor(time * 30);
+		if (atlas.canvas.width !== grid.width * size || atlas.canvas.height !== size) {
+			atlas.canvas.width = grid.width * size;
+			atlas.canvas.height = size;
+			this.idleHandsFrame = -1;
+		}
+		if (frame !== this.idleHandsFrame) {
+			atlas.clearRect(0, 0, atlas.canvas.width, size);
+			for (let c = 0; c < grid.width; c++) {
+				drawSlowHandTile(atlas, { c, r: 0 }, 0, 0, size, time, null);
+			}
+			this.idleHandsFrame = frame;
+		}
+		for (const tile of tiles) {
+			if (slowHandGrip(tile, this.hero) > 0) {
+				drawSlowHandTile(ctx, tile, offsetX, offsetY, tileSize, time, this.hero);
+			} else {
+				ctx.drawImage(
+					atlas.canvas,
+					tile.c * size,
+					0,
+					size,
+					size,
+					offsetX + tile.c * tileSize,
+					offsetY + tile.r * tileSize,
+					tileSize,
+					tileSize
+				);
+			}
+		}
 	}
 
 	private drawPendingSeals(
@@ -320,74 +423,6 @@ export class DoomCombatView {
 			}
 		}
 		ctx.restore();
-	}
-
-	/** When each spot's pickup came (it rises out of a blister of flesh for `ARRIVE` s). */
-	private readonly arrivals = new Map<object, { kind: string; since: number }>();
-	private pickupsSeen = false;
-
-	// Power-up from the prototype: additive glow plus icon, gently pulsing and swaying.
-	// A pickup that cannot be taken right now (full health, occupied slot) is dimmed.
-	private drawPickups(
-		ctx: CanvasRenderingContext2D,
-		doom: DoomAbilityService,
-		layout: GridLayout,
-		time: number
-	): void {
-		if (!doom.pickupsShown) {
-			return;
-		}
-		const s = layout.tileSize;
-		const u = s / DOOM_TILE;
-		for (const pickup of doom.pickupList) {
-			const px = layout.offsetX + (pickup.tile.x + 0.5) * s;
-			const py = layout.offsetY + (pickup.tile.y + 0.5) * s;
-			const phase = pickup.tile.x * 1.7 + pickup.tile.y * 0.9;
-			if (!pickup.visible || !pickup.kind) {
-				this.arrivals.delete(pickup);
-			}
-			if (pickup.visible && pickup.kind) {
-				const sprite = pickupSprite(pickup.kind);
-				const seen = this.arrivals.get(pickup);
-				if (!seen || seen.kind !== pickup.kind) {
-					// what lay there from the start does not arrive; what comes later does
-					this.arrivals.set(pickup, {
-						kind: pickup.kind,
-						since: this.pickupsSeen ? time : -ARRIVE
-					});
-				}
-				const age = time - (this.arrivals.get(pickup)?.since ?? -ARRIVE);
-				if (age >= 0 && age < ARRIVE) {
-					const g = sprite.glow;
-					const rgb = `${(g >> 16) & 255},${(g >> 8) & 255},${g & 255}`;
-					arrive(
-						ctx,
-						px,
-						py,
-						s,
-						age / ARRIVE,
-						(c) => c.drawImage(sprite.icon, -50, -50, 100, 100),
-						rgb
-					);
-					continue;
-				}
-				const ready = doom.canCollect(pickup.kind);
-				const scale = 1 + 0.05 * Math.sin(time * 2.6 + phase);
-				const glow = ((64 * 0.95) / 3) * u;
-				ctx.save();
-				ctx.translate(px, py);
-				ctx.scale(scale, scale);
-				ctx.globalCompositeOperation = 'lighter';
-				ctx.globalAlpha = ready ? 0.7 : 0.25;
-				ctx.drawImage(glowTexture(sprite.glow), -glow / 2, -glow / 2, glow, glow);
-				ctx.globalCompositeOperation = 'source-over';
-				ctx.globalAlpha = ready ? 1 : 0.45;
-				ctx.rotate(ready ? Math.sin(time * 2 + phase) * 0.1 : 0);
-				ctx.drawImage(sprite.icon, -13 * u, -13 * u, 26 * u, 26 * u);
-				ctx.restore();
-			}
-		}
-		this.pickupsSeen = true;
 	}
 
 	/** Blinky's imps: small horned ghosts, eyes and chevron pointing where they run. */

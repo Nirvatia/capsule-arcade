@@ -290,6 +290,11 @@ pads, and no ghosts but their lord.
     Pac-Man, then the ring around it), corruption of the outer corridors (slows; pale hands of the damned reach out of a crack in each tile and grab at the hero), blink,
     brood (imps: small horned ghosts in Pinky / Inky / Clyde colours); night falls.
   - Every attack is telegraphed and checked for fairness: there is always a way out.
+  - **Blink.** Blinky dives into a blood pool two or three cells away, then comes out of a
+    boiling pool along Pac-Man's heading or behind him. The route is eight walkable cells
+    when possible, with six or seven as fallbacks. The exit stays fixed once its 0.6 s
+    warning starts. If Pac-Man occupies it, Blinky returns through the entrance.
+    Contact is safe from takeoff through the 0.35 s recovery after landing.
 - **Player**: 3 HP in the fight (separate from lives). Losing them drops Pac-Man into the
   abyss: the run goes on to the next level without losing a life.
 - **Weapons**: the berserk, the Sting (Жало) and the Maw (Жерло) on one food meter, one at a time,
@@ -307,7 +312,8 @@ dots under a chase. Each part keeps one job: **food** is the constant thing to d
 guns; **pickups** are the weapons, a hierarchy to choose from; the boss's **attacks** are the threat you keep running
 from (unchanged); the **split** is the phase change, plain Pac-Man with a window to strike.
 
-- **Food** (its sprite is the owner's later pick: the fang is the lead) fills the maze at the start;
+- **Food** fills the maze at the start as small ember beads. They brighten up to three
+  tiles ahead along the hero's corridor while he can eat. The light stops at walls;
   each piece is 10 points and charges **the meter of the weapon in hand** (60 pieces; since
   2026-11-28, was one shared meter of 30: the maze's ~240 pieces made the Maw always ready). **He
   eats only into a weapon with room**: with the meter full or the hand empty he passes over the food
@@ -321,14 +327,17 @@ from (unchanged); the **split** is the phase change, plain Pac-Man with a window
   equal ghosts (Blinky, Pinky, Inky, Clyde, the classic chase, all slower than the hero; frightened,
   they turn at random at junctions, and none hides in its corner), the
   weapons off (what is in hand is kept), a ghost's touch costs 1 HP, and four **energizers** in the
-  corners (they exist only here). An eaten ghost does not return (200/400/800/1600 points). At the
-  end the rest run back to **their core** (that is the reason he forms there, not in the lair);
+  corners, which appear only here as magenta crystals hovering above inlaid sockets. An eaten ghost does
+  not return (200/400/800/1600 points). At the end the rest run back to **their core**, a beating
+  heart framed by two pale ribs (that is the
+  reason he forms there, not in the lair);
   eating all four ends it early. **All four eaten**: he forms on the core **stunned for 5 s** and
   loses nothing more: the hero knew where all along, so he stands on a straight line with the charge
   he ate during the split, the window for the real hit: the Maw's full orb, and **the rush and the
   Sting ×3** while that stun lasts (2026-11-28). He gets **his last weapon back, fully charged** (the berserk if he never held one), so the window is never empty-handed (the owner, 2026-11-28). **Fewer**: no stun, he only loses 75 HP per
   eaten ghost, far less than a hit on him stunned (the owner's rule, 2026-11-28). The split's damage
-  never crosses the next phase's threshold.
+  never crosses the next phase's threshold. During the attack window, amber light spreads along
+  the floor of the boss's corridor and fades when the window closes.
 - **The button** uses the weapon in hand, one action each (no gestures, no taps against holds: the
   owner, 2026-11-28). A new weapon picked up replaces the one in hand and comes
   **empty**. **Its meter is its whole load** (the owner, 2026-11-28): food charges it, and what is
@@ -758,6 +767,8 @@ chiptune sound (`config/arcadeConfig.ts`).
   their own palette). Pac-Man's own death plays on top. The arcade has its own pixel death.
 - Game over: score, new record, play again (input locked for 1 s so a held key does not
   restart at once).
+- Season maze walls fill up to 90% of the screen height, centred vertically when the HUD fits
+  beside them. On tighter screens the maze also leaves room for the HUD.
 - HUD on the season levels (landscape screens, aspect 1.5 and up): things that stand in the
   world, in the margins at both sides of the maze, in the world's own material (wood, ice, bark
   and cloth; the owner's mock-up). Left: a score board on two stakes and a record tag hung under
@@ -772,15 +783,13 @@ chiptune sound (`config/arcadeConfig.ts`).
   owner dropped it). The sound switch is a knob of the same stuff at the bottom left, in every
   world. On a tall or squarish screen the same things are smaller and in two bands, one above the maze
   and one below it (top: score board and record tag, level board with banner, lives; bottom:
-  the food trail, the dial, the pause knob, and the sound knob at the left). The boss levels have their own, in bone, flesh and ember (the same skeleton plus the boss's):
-  above the maze the boss's health bar, a riveted iron plate like the maze's walls with the boss's
-  name, the number and three phase pips above it and a dark trough in three compartments, one per
-  phase, that drain from the right: hot-metal fill with a white-hot leading edge, the phase reached
-  framed, burned-out compartments cracked, white-gold in the last phase (the reward hint hangs
-  there once he falls); the hero's hearts on a bone rail, apart
-  from the lives counter; a dial with the weapon in hand whose ring is the BFG's charge or the
-  berserk running down (the berserk is a fist in flame, the dial glows red and the ring is pale
-  gold, so it is not lost against the orange); the numerals glow like embers and the hearts beat at the hell's pulse.
+  the food trail, the dial, the pause knob, and the sound knob at the left).
+- Hell's maze fills up to 90% of the height. The left dial shows the boss portrait and a single
+  health arc, with marks at 1000 and 500 HP. The dial shows the countdown and ghosts eaten during
+  a split, and the reward hint takes its place once the heart and exit are offered. The hero's
+  hearts sit under the level board on the right, with the weapon's charge dial below them. On a
+  tall screen the two dials sit in the bottom band. The numerals glow like embers and the hearts
+  beat at Hell's pulse.
   The arcade has its own
   arcade HUD (1UP, high score, round, tries, the rounds' fruit).
 
@@ -878,24 +887,19 @@ scared loop. The arcade synthesises its own (`audio/ArcadeSynth.ts`).
   corrupted corridors of phase 3): black glossy tar with bubbles, clipped to its tiles, nothing
   burns. _The pull_ is unchanged (cords with ember beads).
 - **The hell's heroes (final, as they are)**: the season heroes (the owner's decision: they stay as they are, no hell mark, no armor) plus one thing the hell adds, the BFG charge: the body swells and the mouth gapes, a green ring closes in on it, a glow lights the throat, white-hot at the end; the release is a recoil and a flash. The berserk is the rage look (his flare). The rolling ball at the rifts is the heroes' own.
-- **The hell's night and storm (in the game, first version)**: the night is a neutral dark maroon that multiplies the world, cut by a light map that follows the corridors from the player, the boss, the pickups and the bursts (the player's light follows him smoothly); the cord's and the wounds' own light is drawn again over the dark, so the maze stays readable as a glowing lattice. The storm is ash streaks and embers with a warm tint. The owner kept the night as it is (`cord`); the storm's redesign is still open (`ROADMAP.md`, part II, step 1.1).
-- **The hell's look (in the game)**: the flesh hell. One flesh for the whole
-  world, no void and nothing hanging in the air; the maze is built of charred iron plates (the owner's pick, "metal doom"): one block to a tile,
-  neutral and lighter than the red floor so the maze parts from the ground in grey too, each with a
-  bevel, a seam and four rivets, every island edged by a dark outline. The plates **sit in the
-  floor** (the owner's pick "sitting walls", 2026-11-27): the light comes from the top left; the
-  hot line that pulses with the heart (1.2 px, its glow 1.5 px: the owner's pick B, 2026-11-28) no longer rings the plate but lies as a seam on the floor
-  at the foot of the lit sides (north and west) and fades into the shadow on the far sides; a
-  warm glow on the floor round the foot, a long cast shadow down and right and a tight dark
-  crease keep the iron from floating (`fleshBake`, `WALL.seam`/`cast`/`crease`/`floorGlow`). Still
-  no height or face (the bevel is inside the tile; a south face was tried and not picked), so the
-  corridors keep their full width; the lair's gate (two riveted leaves of the walls' iron with glowing slots, between two iron posts) slides open only for whoever goes through it, the boss, his echo or an imp (leaving the lair, or stepping into the doorway from the corridor; never for the boss running past) and shuts behind them; the corridor floor is a dark flesh, and the ground outside the maze is not
-  dimmed further (a darker surround makes the maze hang in the air). A little rust (stains in the corners, streaks from the rivets) and blood (spatters, in patches, some with drips) sit on the plates, so they belong to the scene. Ribs half buried, veins, cysts and pools of blood around; a slow heartbeat
-  light (a breathing swell, not a flash: the owner found the sharp beat tiring); few, bold details on a surface, nothing hanging; a calm background. The teleport is an
-  iron gateway set in the end of the corridor (the maze's own iron with rivets and lamps), a cyan
-  field with bands running along it and chevrons flowing in from the corridor, so it shows where it
-  leads; cyan is used nowhere else in the hell, so it is never lost against the red. The boss is redone to
-  read on it (`ROADMAP.md`, part II, step 1).
+- **The hell's night and storm.** A dark maroon wash is cut by a light map that follows the
+  corridors from the player, the boss, pickups and bursts. The lair seam, furnace vents and
+  airlocks emit light through the wash. The storm uses ash streaks and warm embers.
+- **The hell's look (in the game).** Foundry steel sits in the flesh, with recessed tread
+  plates, furnace vents, weathering and corner bolts. The bevel stays inside the wall tile and
+  the cast shadow falls down and right. The warm seam is concentrated near the lair and pulses
+  with the heartbeat. Ribs, veins, cysts and pools of blood remain in the surrounding flesh.
+  Cyan airlocks sit in the ends of the tunnels, with a striped sill, anchored pylons and
+  chevrons that flow into the plasma curtain.
+- **The lair and entrance.** The lair is a tiered steel shaft with a glowing heart, drifting
+  mist and four chains. During his existing three-second introduction, Blinky rises through the
+  mist, snaps the chains and lands at his spawn position. The gate opens for the boss, his echo
+  or an imp in the doorway and closes behind them.
 
 ### Art status
 

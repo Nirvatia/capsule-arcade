@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Ад · текущий спаун босса</title>
+	<style>
+		body { margin: 0; background: #1b1113; color: #ffead0; font: 15px system-ui }
+		header { position: absolute; z-index: 1; top: 10px; left: 10px }
+		button { font: inherit; padding: 6px 12px; color: inherit; background: #302021; border: 1px solid #72534a; border-radius: 4px; cursor: pointer }
+		canvas { display: block; width: min(100vw, 150vh); height: auto; margin: auto }
+	</style>
+</head>
+<body>
+	<header><button type="button" id="replay">Повторить спаун</button></header>
+	<canvas width="1440" height="960" aria-label="Полная сцена ада и спаун босса"></canvas>
+	<!-- Game drawing code. The scene and animation controls are in the next script. -->
+	<script>/*SCRIPT*/</script>
+	<script>
+		const scene = createHellScene(document.querySelector('canvas'));
+		const exit = [
+			// Seconds from the start, boss Y and gate opening, sampled in the game.
+			[2.976, 13.5, 0], [3.043, 13.258, 0], [3.116, 12.906, 0],
+			[3.185, 12.578, 0.39], [3.251, 12.298, 0.621], [3.325, 11.942, 0.778],
+			[3.392, 11.621, 0.863], [3.468, 11.298, 0.921], [3.534, 10.978, 0.951],
+			[3.609, 10.622, 0.893]
+		];
+		const end = exit.at(-1)[0];
+		const layers = {
+			// layout maps level tiles to canvas pixels. The interior starts at tile (10, 12)
+			// and is 5 by 3 tiles. The gate is in row 11, columns 11–13.
+			interior(ctx, layout, frame) {},
+			boss(ctx, layout, frame, drawCurrent) { drawCurrent(); }
+		};
+
+		function render(t) {
+			const next = exit.findIndex(([when]) => when >= t);
+			const a = exit[Math.max(0, next - 1)];
+			const b = exit[Math.max(0, next)];
+			const mix = next <= 0 ? 0 : (t - a[0]) / (b[0] - a[0]);
+			scene.draw({
+				t, intro: Math.min(1, t / 3),
+				y: a[1] + (b[1] - a[1]) * mix,
+				gate: a[2] + (b[2] - a[2]) * mix
+			}, layers);
+		}
+
+		let request = 0;
+		function replay() {
+			cancelAnimationFrame(request);
+			render(0);
+			let start;
+			const tick = (now) => {
+				start ??= now;
+				const t = Math.min(end, (now - start) / 1000);
+				render(t);
+				if (t < end) request = requestAnimationFrame(tick);
+			};
+			request = requestAnimationFrame(tick);
+		}
+		document.querySelector('#replay').onclick = replay;
+		replay();
+	</script>
+</body>
+</html>

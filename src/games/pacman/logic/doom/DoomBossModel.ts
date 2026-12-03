@@ -46,7 +46,6 @@ export class DoomBossModel {
 	public dashDirection: DoomDirection | null = null;
 	public dashTilesRemaining = 0;
 	public dashCompleted = false;
-	public blinkTarget: GridPoint | null = null;
 	public voidTrailActive = false;
 	public voidTrailTimer = 0;
 
@@ -407,7 +406,6 @@ export class DoomBossModel {
 		this.dashDirection = null;
 		this.dashTilesRemaining = 0;
 		this.dashCompleted = false;
-		this.blinkTarget = null;
 		this.voidTrailActive = false;
 		this.voidTrailTimer = 0;
 		this._tile = { x: this.spawnTile.x, y: this.spawnTile.y };

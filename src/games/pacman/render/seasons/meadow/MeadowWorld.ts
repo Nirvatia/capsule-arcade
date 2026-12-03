@@ -12,7 +12,7 @@
 // background every frame, and the copy is baked again, a strip a frame, from the maps the
 // screen has just shown.
 import { boardPlacement } from '../../common/boardScale';
-import { hudLayoutFor } from '../../../config/hudLayout';
+import { largeBoardHudLayoutFor } from '../../../config/hudLayout';
 import type { GridMatrix } from '../../../config/gridConfig';
 import { isTeleportToken } from '../../../config/gridConfig';
 import type { GridLayout } from '../../maze/GridView';
@@ -309,8 +309,8 @@ export class MeadowWorld {
 		this.vw = vw;
 		this.vh = vh;
 		this.dpr = dpr;
-		const hud = hudLayoutFor(vw, vh);
-		const board = boardPlacement(vw, vh, this.C, this.R, T, hud.top, hud.bottom);
+		const hud = largeBoardHudLayoutFor(vw, vh);
+		const board = boardPlacement(vw, vh, this.C, this.R, T, hud.top, hud.bottom, hud.heightShare);
 		this.sc = board.scale;
 		this.wx = board.x;
 		this.wy = board.y;

@@ -78,23 +78,32 @@ render/
                    (`scene.live`) over the mood. Autumn, spring and summer share the corridor
                    floor `sceneFloor` (one opaque tone, a contact shadow, grass at the feet).
   doom/            DoomLevelRenderer, the flesh hell: DoomWorld (camera, mood) over a scene
-                   baked once (fleshBake, with fleshNoise) and moved by the heartbeat
-                   (fleshLive), light map, Blinky lord of hell and the imps (HellBlinkyView,
+                   baked once (fleshBake, with fleshNoise), animated by the heartbeat (fleshLive)
+                   and shaded by a light map. foundryWalls paints the steel and vents,
+                   fleshTeleport draws the tunnel airlocks, and abyssLair draws the shaft in floor
+                   and foreground passes, resampling INTRO progress. Blinky and the imps (HellBlinkyView,
                    HellImpView over hellActors, drawn anew; the dash's LavaDash kept), combat and
                    weapon FX;
                    the boss's dash (doomDashFx: LavaDash, the body turned into a rolling lava
                    ball that lays a cooling track, its timing read from the telegraph's run);
-                   fleshKit (with fleshPaint): the redesign's art, the owner's pick «Плоть»
-                   (the food as one cached fang sprite, the split's hot heart energizer and its
-                   four flayed ghosts, the Sting's bolts, the Maw's pickup icon;
+                   crystalEnergizer draws the split's sockets under night shading and the crystals
+                   above it. pickupArt supplies four pickup painters, shared with the weapon dial
+                   and spent animation. pickupSpawnArt draws the floor pad, beacon and implosion
+                   with ejection. fuelArt caches quiet and lit sprites for the ember beads.
+                   DoomLevelRenderer blends the lit sprite along the hero's walkable corridor;
+                   BloodBlinkView consumes DoomBossService's blink timeline. bloodPortalArt paints
+                   the pool into the floor before night shading, then draws its glow and splash
+                   around the boss. The ground passes clip to corridor tiles with a wall inset;
                    weaponArt (the weapons pass, `hell-weapons`): the Sting's icon, the medkit, the
                    Sting's muzzle and hits, the rush as the fang saw with its trail, hit and the
                    counter's gold ready ring, the Maw's charge and its two hits, a weapon arriving
                    and spent (tossed away); WeaponFxView plays the weapons' fx events
                    (`sting-hit`, `rush-hit`, `maw-hit`, `spent`, `ghost-eaten`,
                    `split-form`) with them; bossArt (the boss and split pass): the stun's
-                   skulls and timer, the split's window brackets, hit chips by strength (the
-                   renderer adds his recoil), the omen's cracks, the core (a heart in ribs), his
+                   skulls and timer, the split's window as amber corridor light (the renderer
+                   bounds it by the walkable lane), hit chips by strength (the
+                   renderer adds his recoil), the omen's cracks, the core (a beating heart
+                   cradled by two pale ribs), his
                    forming, a ghost eaten; finaleArt (the finale pass): the boss's death
                    (the renderer plays it where he fell, then keeps his pool), the hell's heart
                    and exit (`SharedLayers` draws them in the hell), the phase-3 slow as hands
@@ -121,7 +130,8 @@ render/
                    caps and atmosphere rates), graphicsSetting (the player's choice: Auto or a
                    tier, remembered in localStorage), autoQuality (Auto: steps the tier down
                    while a lower one is faster), boardScale
-                   (where the maze goes on the screen: 80 % of the height, below the HUD band),
+                   (where the maze goes on the screen: up to 90 % of the height for seasons and Hell,
+                   80 % by default, with space reserved for the HUD),
                    colour, maths, seeded random, worldDecor (the decor layout and stream shared
                    by every world)
 audio/       PacmanAudioPlayer (samples; routes the arcade to ArcadeSynth; a world's own music
@@ -129,8 +139,9 @@ audio/       PacmanAudioPlayer (samples; routes the arcade to ArcadeSynth; a wor
              see OST.md), ArcadeSynth, audioSettings (mute and master volume, in localStorage)
 ui/          PacmanUi (HUD + screens + fade over the canvas), hud/ (season/: the HUD of the
              four season worlds, `SeasonHud` in the side margins and `SeasonHudStack` in two bands
-             on a taller screen, over `seasonArt` and `seasonThemes`; `BossHud`, the hell's, over
-             `hellArt`; `StationHud`, the station's (steel `STATION_THEME`, `StationBar`, `stationArt`); ArcadeHud; hudSnapshot, hudFrame; the coins and life icons bake the real hero via `heroPortrait`,
+             on a taller screen, over `seasonArt` and `seasonThemes`; Hell's `BossHud` uses
+             `hellArt` and cached `hellBossPortrait` frames in the three-phase health dial;
+             `StationHud`, the station's (steel `STATION_THEME`, `StationBar`, `stationArt`); ArcadeHud; hudSnapshot, hudFrame; the coins and life icons bake the real hero via `heroPortrait`,
              with the Lives board's icon geometry shared in `livesLayout`), screens/ (`WorldScreens` over `screenArt` for the
              seasons and the hell; `GameScreens`, the older cards, for the arcade; both pause screens'
              Game Select button uses `goto(resolve('/'))`),

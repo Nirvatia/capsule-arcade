@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Ад · омут крови</title>
+	<style>
+		:root { color-scheme: dark; font: 15px system-ui; color: #fff0e3; background: #10080b; }
+		body { margin: 0; }
+		main { position: fixed; inset: 0; }
+		canvas { display: block; width: 100%; height: 100%; }
+		header { position: absolute; z-index: 1; inset: .75rem auto auto .75rem; max-width: calc(100% - 1.5rem); }
+		h1 { margin: 0 0 .45rem; font-size: 1rem; font-weight: 650; }
+		.controls { display: flex; flex-wrap: wrap; gap: .4rem; }
+		button { font: inherit; color: inherit; background: #241519; border: 1px solid #73504a; border-radius: .35rem; padding: .36rem .7rem; cursor: pointer; }
+		button[aria-pressed="true"] { color: #1d100b; background: #f9d597; border-color: #f9d597; }
+		button:focus-visible { outline: 2px solid #fff0e3; outline-offset: 3px; }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Ад · омут крови</h1>
+			<div class="controls" role="group" aria-label="Выход телепорта">
+				<button type="button" data-side="ahead" aria-pressed="true">Выход впереди</button>
+				<button type="button" data-side="behind" aria-pressed="false">Выход сзади</button>
+				<button type="button" id="replay">Повторить</button>
+			</div>
+		</header>
+		<canvas aria-label="Ночная сцена ада. Босс ныряет в кровавый омут и выходит в восьми тайлах от Пакмана."></canvas>
+	</main>
+	<script>/*SCRIPT*/</script>
+</body>
+</html>

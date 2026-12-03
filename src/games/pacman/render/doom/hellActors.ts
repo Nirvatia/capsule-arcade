@@ -253,6 +253,7 @@ export interface BossState {
 	readonly dir: Dir;
 	readonly phase: 1 | 2 | 3;
 	readonly mode: BossMode;
+	readonly noShadow?: boolean;
 	/** 0..1 through the mode (the wind-up's crouch, the charge's swell). */
 	readonly k: number;
 	/** Where the hero is, relative to him, in tiles (his eyes follow it always). */
@@ -533,7 +534,7 @@ export function drawBoss(c: Ctx, x: number, y: number, S: number, t: number, st:
 	}
 	const skin = BOSS_SKIN[st.phase];
 	const foot = y + S * 0.4;
-	shadow(c, x, y + S * 0.3, S * 0.36 * sx, S * 0.1, 0.5);
+	if (!st.noShadow) shadow(c, x, y + S * 0.3, S * 0.36 * sx, S * 0.1, 0.5);
 	if (m === 'charge' || m === 'cast' || m === 'omen')
 		bloom(c, x, y, S * 0.9, '255,90,40', 0.25 + 0.35 * k);
 	c.save();

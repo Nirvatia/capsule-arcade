@@ -341,7 +341,7 @@ export function drawHellExit(
 export type HeroAt = { readonly x: number; readonly y: number } | null;
 
 /** How strongly the hero is on tile `q`: 1 at its centre, 0 from 0.75 of a tile away. */
-function grip(q: Tile, hero: HeroAt): number {
+export function slowHandGrip(q: Tile, hero: HeroAt): number {
 	if (!hero) return 0;
 	const d = Math.hypot(hero.x - (q.c + 0.5), hero.y - (q.r + 0.5));
 	return Math.max(0, Math.min(1, (0.75 - d) / 0.45));
@@ -416,7 +416,7 @@ export function handPoints(
 ): Array<{ bx: number; by: number; hx: number; hy: number }> {
 	const cx = ox + (q.c + 0.5) * s;
 	const cy = oy + (q.r + 0.5) * s;
-	const g = grip(q, hero);
+	const g = slowHandGrip(q, hero);
 	const out: Array<{ bx: number; by: number; hx: number; hy: number }> = [];
 	for (let k = 0; k < 3; k += 1) {
 		const bx = cx + (k - 1) * s * 0.2;
@@ -449,25 +449,37 @@ export function slowHands(
 	hero: HeroAt
 ): void {
 	for (const q of tiles) {
-		const cx = ox + (q.c + 0.5) * s;
-		const cy = oy + (q.r + 0.5) * s;
-		const g = grip(q, hero);
-		// the crack they come out of
-		c.beginPath();
-		c.moveTo(cx - s * 0.34, cy + s * 0.05);
-		c.lineTo(cx - s * 0.12, cy - s * 0.06);
-		c.lineTo(cx + s * 0.06, cy + s * 0.08);
-		c.lineTo(cx + s * 0.34, cy - s * 0.04);
-		c.lineTo(cx + s * 0.1, cy + s * 0.16);
-		c.lineTo(cx - s * 0.14, cy + s * 0.1);
-		c.closePath();
-		c.fillStyle = '#080203';
-		c.fill();
-		c.strokeStyle = 'rgba(200,120,90,.6)';
-		c.lineWidth = Math.max(1, s * 0.025);
-		c.stroke();
-		for (const h of handPoints(q, ox, oy, s, t, hero)) {
-			hand(c, h.bx, h.by, h.hx, h.hy, s, g);
-		}
+		drawSlowHandTile(c, q, ox, oy, s, t, hero);
+	}
+}
+
+export function drawSlowHandTile(
+	c: Ctx,
+	q: Tile,
+	ox: number,
+	oy: number,
+	s: number,
+	t: number,
+	hero: HeroAt
+): void {
+	const cx = ox + (q.c + 0.5) * s;
+	const cy = oy + (q.r + 0.5) * s;
+	const g = slowHandGrip(q, hero);
+	// the crack they come out of
+	c.beginPath();
+	c.moveTo(cx - s * 0.34, cy + s * 0.05);
+	c.lineTo(cx - s * 0.12, cy - s * 0.06);
+	c.lineTo(cx + s * 0.06, cy + s * 0.08);
+	c.lineTo(cx + s * 0.34, cy - s * 0.04);
+	c.lineTo(cx + s * 0.1, cy + s * 0.16);
+	c.lineTo(cx - s * 0.14, cy + s * 0.1);
+	c.closePath();
+	c.fillStyle = '#080203';
+	c.fill();
+	c.strokeStyle = 'rgba(200,120,90,.6)';
+	c.lineWidth = Math.max(1, s * 0.025);
+	c.stroke();
+	for (const h of handPoints(q, ox, oy, s, t, hero)) {
+		hand(c, h.bx, h.by, h.hx, h.hy, s, g);
 	}
 }

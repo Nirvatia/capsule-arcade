@@ -4,6 +4,14 @@
 // units, so the caller maps the scene onto the screen first.
 import type { FleshBake } from './fleshBake';
 import { FRAME, SCENE_TILE } from './fleshBake';
+import {
+	ABYSS_AT_REST,
+	clipAbyssSurround,
+	drawAbyssAir,
+	drawAbyssFloor,
+	type AbyssBoss,
+	type AbyssFrame
+} from './abyssLair';
 import { paintGateBars, paintGateGlow } from './fleshGate';
 import { paintTeleport, paintTeleportLight } from './fleshTeleport';
 import { context, makeCanvas, veinAt } from './fleshNoise';
@@ -93,13 +101,20 @@ export class FleshLive {
 		const beat = heartbeat(t) * PEAK;
 		ctx.save();
 		ctx.globalCompositeOperation = 'lighter';
-		ctx.globalAlpha = k * (0.55 + 0.45 * Math.min(1, beat + 0.2));
+		ctx.globalAlpha = k * (0.42 + 0.18 * beat);
 		ctx.drawImage(b.emis, b.local.x, b.local.y);
+		ctx.globalAlpha = k * 0.2;
+		ctx.drawImage(b.glow, b.local.x, b.local.y);
+		ctx.globalAlpha = k * (0.48 + 0.24 * beat);
+		ctx.drawImage(b.cordEmis, b.local.x, b.local.y);
+		ctx.globalAlpha = k * (0.36 + 0.2 * beat);
+		ctx.drawImage(b.cordGlow, b.local.x, b.local.y);
+		ctx.globalAlpha = k * 0.72;
+		ctx.drawImage(b.nightRim, b.local.x, b.local.y);
 		if (b.gate) {
+			ctx.globalAlpha = k * (0.65 + 0.25 * beat);
 			paintGateGlow(ctx, b.gate, this.gateOpen);
 		}
-		ctx.globalAlpha = k * (0.4 + 0.4 * Math.min(1, beat));
-		ctx.drawImage(b.glow, b.local.x, b.local.y);
 		ctx.globalAlpha = 1;
 		for (const tn of b.tunnels) {
 			paintTeleportLight(ctx, tn, t, SCENE_TILE, k);
@@ -114,7 +129,8 @@ export class FleshLive {
 	draw(
 		ctx: CanvasRenderingContext2D,
 		t: number,
-		view: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
+		view: { readonly x: number; readonly y: number; readonly w: number; readonly h: number },
+		lair: AbyssFrame = ABYSS_AT_REST
 	): void {
 		const b = this.bake;
 		const beat = heartbeat(t) * PEAK;
@@ -178,8 +194,18 @@ export class FleshLive {
 
 		// the maze: corridors, walls; the tunnels' gateways and the lair's gate on top
 		ctx.drawImage(b.maze, b.local.x, b.local.y);
+		ctx.globalAlpha = 0.32;
+		ctx.drawImage(b.floorGlow, b.local.x, b.local.y);
+		ctx.globalAlpha = 1;
 		for (const tn of b.tunnels) {
 			paintTeleport(ctx, tn, t, T);
+		}
+		if (b.abyss) {
+			drawAbyssFloor(ctx, lair, t);
+			ctx.save();
+			clipAbyssSurround(ctx);
+			ctx.drawImage(b.wallsOverlay, b.local.x, b.local.y);
+			ctx.restore();
 		}
 		if (b.gate) {
 			paintGateBars(ctx, b.gate, this.gateOpen);
@@ -187,18 +213,34 @@ export class FleshLive {
 
 		// the wounds and the lair's heart glow with the beat
 		ctx.globalCompositeOperation = 'lighter';
-		ctx.globalAlpha = 0.55 + 0.45 * Math.min(1, beat + 0.2);
+		ctx.globalAlpha = 0.42 + 0.18 * beat;
 		ctx.drawImage(b.emis, b.local.x, b.local.y);
+		ctx.globalAlpha = 0.22 + 0.1 * beat;
+		ctx.drawImage(b.glow, b.local.x, b.local.y);
+		ctx.globalAlpha = 0.42 + 0.2 * beat;
+		ctx.drawImage(b.cordEmis, b.local.x, b.local.y);
+		ctx.globalAlpha = 0.3 + 0.15 * beat;
+		ctx.drawImage(b.cordGlow, b.local.x, b.local.y);
 		if (b.gate) {
 			ctx.save();
+			ctx.globalAlpha = 0.72 + 0.22 * beat;
 			paintGateGlow(ctx, b.gate, this.gateOpen);
 			ctx.restore();
 		}
-		ctx.globalAlpha = 0.4 + 0.4 * Math.min(1, beat);
-		ctx.drawImage(b.glow, b.local.x, b.local.y);
-		const lr = T * (3.2 + 0.7 * beat);
-		ctx.globalAlpha = 0.55 + 0.45 * Math.min(1, beat + 0.25);
+		const lr = T * (2.6 + 0.45 * beat);
+		ctx.globalAlpha = 0.24 + 0.16 * Math.min(1, beat + 0.2);
 		ctx.drawImage(lairGlow(), b.lair.x - lr, b.lair.y - lr, lr * 2, lr * 2);
 		ctx.restore();
+	}
+
+	drawLairAir(
+		ctx: CanvasRenderingContext2D,
+		lair: AbyssFrame,
+		t: number,
+		boss: AbyssBoss | null
+	): boolean {
+		if (!this.bake.abyss) return false;
+		drawAbyssAir(ctx, lair, t, boss);
+		return boss !== null;
 	}
 }

@@ -10,10 +10,16 @@ const T = 25;
 const walls = (vh: number, vw = 4000) => boardPlacement(vw, vh, 25, 27, T);
 
 describe('boardPlacement', () => {
-	it('makes the walls take 85 % of the height where the HUD band leaves room', () => {
+	it('uses the default wall height where the HUD band leaves room', () => {
 		for (const vh of [800, 950, 1300]) {
 			expect(25 * T * walls(vh).scale).toBeCloseTo(BOARD_HEIGHT_SHARE * vh, 5);
 		}
+	});
+
+	it('centres a 90 % maze with 5 % above and below', () => {
+		const p = boardPlacement(1600, 900, 25, 27, T, 0, 0, 0.9);
+		expect(25 * T * p.scale).toBeCloseTo(810, 5);
+		expect(p.y + T * p.scale).toBeCloseTo(45, 5);
 	});
 
 	it('keeps the walls under the HUD band on a short screen', () => {

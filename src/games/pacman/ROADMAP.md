@@ -61,7 +61,8 @@ last (see Later).
    flesh is unchecked); whether the vessels deserve a menu choice or go; the fruit's death in play;
    the ability and the hell's overlays on the fruit (drawn by the base, unchecked); then delete
    the vessels, the sun and the comet if the owner wants no second look.
-3. **Mazes**: the owner reworks the weak ones.
+3. **Mazes**: the owner reworks the weak ones. Season mazes use up to 90% of the screen height
+   where their HUD fits.
 4. **Music**: the support is in (`WORLD_MUSIC`; `OST.md` the format, the rules and local generation, `OST_GAME.md`, `OST_HELL.md`, `OST_STATION.md` the briefs and prompts). The owner is replacing the whole soundtrack and renaming the game (2026-11-27): the tracks carry no title.
    Left: the owner's real tracks (the hell's replaces the synthesised placeholder; the station
    next; the seasons optional).
@@ -75,9 +76,13 @@ last (see Later).
    his eyes). Start from the `hell` and
    `mood` prototypes. Look rules kept: one flesh world, no void; walls as blocks sitting in the
    floor (light from the top left, a cast shadow), no height or extrusion; surround not dimmed; nothing bright that jumps forward; few bold details; a slow
-   heartbeat (~2.5 s); the teleport is the iron gateway; night stays `cord`; no round marks on the
+   heartbeat (~2.5 s); night stays `cord`; no round marks on the
    spawn's and the fruit's tiles (removed 2026-11-28); no blood on the corridor floor and no drips
    off the walls, the blood is on the walls only; a thin dark line round the walls (2026-11-28).
+   The phase-three blink uses the approved blood pools (2026-12-03); their ground layers
+   stop short of the walls, and the boiling exit warns before Blinky emerges.
+   The visual pass from `hell-lair-abyss.html` is in the game (2026-12-03): foundry walls,
+   lair-focused seams, ember fuel beads, tunnel airlocks and the chained abyss intro.
    **The hell, the owner's list (2026-11-27)**: he finds the fight too empty (most of the time you
    wander an empty maze) and the BFG too strong. Done: the BFG's orb 350 to 250 and its tracers 150 to
    100 (six orb hits for the boss, was five), the tar pool keeps a margin from its tile's edge (tested).
@@ -123,16 +128,21 @@ last (see Later).
      `render/doom/weaponArt` and `WeaponFxView`): the Sting's icon is the tank rifle, its muzzle and
      its hits on the boss, a wall and an imp; the rush turns him into the fang saw with a trail, its
      hit, the counter in gold and the gold ready ring; the Maw's charge, a burst on a boss not stunned
-     and the full hit on a stunned one; a weapon arriving (a blister bursts) and spent (its icon pops
+     and the full hit on a stunned one; a weapon spent (its icon pops
      up over him and shatters); the refused press (a jolt, a broken red ring, the dial flashes red);
-     the bone casket medkit; the dial's burnt part charred; the food he cannot eat faded. Left: his
+     the dial's burnt part charred; fuel beads brighten ahead
+     of the hero when he can eat and fade when he cannot. Left: his
      look at all of it in play (seen in the browser: the pickups and the faded food; the effects only
      in the prototype);
-   - **the boss and the split: done** (2026-11-28, same page, in the game as `render/doom/bossArt`):
-     the stunned boss with three skulls circling and a timer ring under him (`stunLeft`), the split's
-     window as four gold brackets and a gold timer; on a hit he recoils away from the hero and sheds
+   - **the boss and the split: done** (2026-11-28, same page, in the game as `render/doom/bossArt`).
+     The corner energizers use the magenta abyss crystal from `hell-weapons-v3(1).html` (2026-12-03).
+     The same pass brings the green Maw, cyan Sting, yellow berserk, armored medkit and the
+     implosion-and-ejection pickup animation.
+     The stunned boss has three skulls circling and a timer ring under him (`stunLeft`). The split's
+     window lights the floor of the boss's corridor in amber; on a hit he recoils away from the hero and sheds
      flesh chips by its strength (the Sting, a rush or a glance, the full Maw); the omen's cracks; the
-     core is a heart in a cage of ribs (`doomPlaceholders` gone); a flash as he forms on it; a ghost
+     core is a beating heart cradled by two pale ribs (owner's pick from `hell-hud`); a flash as he
+     forms on it; a ghost
      eaten bursts into flesh, its eyes fly and its score rises. Left: his look in play (seen in the
      browser: the omen); the four running back are the merge as before;
    - **the finale and the slow: done** (2026-11-28, same page, in the game as `render/doom/finaleArt`):
@@ -515,8 +525,9 @@ centipede`, 1.14 × the stepper, 1-4 segments by the infection, 4 in the escape)
 
 ## Part III. The interface
 
-1. **A skin per boss level** on the hell's skeleton (boss box: name, phase, HP with marks,
-   player HP, weapon, berserk, BFG charge, reward hint). Added as each boss lands.
+1. **A skin per boss level**. Hell uses its approved circular boss HP display with phase marks,
+   split progress and the reward hint. The hero's hearts are above the weapon dial and the maze
+   uses up to 90% of the viewport height. Add a HUD as each new boss lands.
 2. The arcade (secret level) keeps its own pixel HUD.
 
 ## Later

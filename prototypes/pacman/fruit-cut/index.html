@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Фрукты в аду · сравнение среза</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #180e10; color: #fff3da; font: 15px system-ui }
+  canvas { display: block; width: 100vw; height: 100dvh }
+  nav { position: absolute; top: 12px; left: 12px; display: flex; gap: 12px; flex-wrap: wrap }
+  span { display: inline-flex; background: #241719; padding: 3px; border-radius: 6px }
+  button { font: inherit; color: inherit; background: transparent; border: 0; border-radius: 4px; padding: 5px 10px; cursor: pointer }
+  button[aria-pressed=true] { color: #241719; background: #f7dda6 }
+</style>
+<canvas aria-label="Герой и босс в лабиринте ада"></canvas>
+<nav aria-label="Сравнение">
+  <span role="group" aria-label="Рисунок"><button data-look="current">Сейчас</button><button data-look="cut">Срез</button></span>
+  <span role="group" aria-label="Герой"><button data-fruit="orange">Апельсин</button><button data-fruit="melon">Арбуз</button></span>
+</nav>
+<script>/*SCRIPT*/</script>
+</html>

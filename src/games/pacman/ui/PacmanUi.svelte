@@ -14,11 +14,15 @@
 	import MuteButton from './MuteButton.svelte';
 	import TouchPad from './TouchPad.svelte';
 	import { controls, touchDevice } from './controlsSetting';
-	import { bossHudLayoutFor, hudLayoutFor } from '../config/hudLayout';
+	import { bossHudLayoutFor, hudLayoutFor, largeBoardHudLayoutFor } from '../config/hudLayout';
 
 	let innerWidth = $state(1280);
 	let innerHeight = $state(720);
-	const layout = $derived(hudLayoutFor(innerWidth, innerHeight));
+	const layout = $derived(
+		$hudFrame && (isSeasonKey($hudFrame.world) || $hudFrame.world === 'hell')
+			? largeBoardHudLayoutFor(innerWidth, innerHeight)
+			: hudLayoutFor(innerWidth, innerHeight)
+	);
 	const bossLayout = $derived(bossHudLayoutFor(innerWidth, innerHeight));
 </script>
 
@@ -67,8 +71,8 @@
 		{:else}
 			<BossHud
 				snap={$hudFrame}
-				scale={bossLayout.scale}
-				mode={bossLayout.mode}
+				scale={layout.scale}
+				mode={layout.mode}
 				onpause={() => $screenActions?.pause()}
 				onfire={() => $screenActions?.fire()}
 			/>

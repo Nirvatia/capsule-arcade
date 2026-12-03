@@ -1,19 +1,9 @@
-<!-- The HUD of a boss level (the hell's), in bone, flesh and ember (the owner's skeleton: the
-	same things as the season HUD, and the boss's own). Above the maze: the boss's health bar (a
-	riveted iron plate, `BossBar`) with three phase compartments that drain from the right; once he falls, the reward hint
-	hangs there instead. Beside the maze, or in two bands on a tall screen: the score board and the
-	record tag, the level board with its banner, the lives counter, the hero's hearts on a bone rail
-	(the health on this level, apart from the lives) and a dial with the weapon in hand, its ring
-	the weapon's meter (charged bright, chargeable dim, spent gone; the berserk's in three segments); in the split the bar shows its time. The pause knob stands in the corner. -->
+<!-- Hell's HUD: the boss's health dial faces the weapon dial across the maze. On a tall screen
+	both dials fit in the lower band. The hero's hearts sit under the level board. -->
 <script lang="ts">
 	import type { HudSnapshot } from '../hudSnapshot';
 	import { t } from '../../i18n';
-	import {
-		HUD_BOSS_BAR_SIDE,
-		HUD_BOSS_BAR_STACK,
-		HUD_STACK_BAND,
-		HUD_STACK_WIDTH
-	} from '../../../config/hudLayout';
+	import { HUD_STACK_BAND, HUD_STACK_WIDTH } from '../../../config/hudLayout';
 	import type { HudMode } from '../../../config/hudLayout';
 	import { clamp01, fmt } from './seasonFormat';
 	import {
@@ -25,12 +15,11 @@
 		ringLength,
 		ropesArt
 	} from './seasonArt';
-	import { heroImageArt } from './heroPortrait';
-	import { LIVES_ICON } from './livesLayout';
 	import type { Dial } from './seasonArt';
 	import { HELL_THEME } from './seasonThemes';
-	import { WEAPON_ART, heartArt, railArt } from './hellArt';
-	import BossBar from './BossBar.svelte';
+	import { pickupIconUrl } from '../../../render/doom/DoomSprites';
+	import { heartArt, railArt } from './hellArt';
+	import { hellBossPortrait } from './hellBossPortrait';
 
 	let {
 		snap,
@@ -48,8 +37,10 @@
 
 	const theme = HELL_THEME;
 	const boss = $derived(snap.boss);
-	const ms = $derived(snap.profile === 'ms-pacman');
-	const lives = $derived(Math.max(0, snap.lives));
+	const hpRatio = $derived(boss ? clamp01(boss.hp / boss.hpMax) : 0);
+	const portrait = $derived(
+		boss && !boss.defeated && !boss.split ? hellBossPortrait(boss.phase) : ''
+	);
 
 	/**
 	 * The ring is the weapon's meter: bright what is charged, dim what food can still charge, nothing
@@ -91,19 +82,19 @@
 	const SIDE_DIAL: Dial = { cx: 121, cy: 330, r: 40 };
 	const STACK_DIAL: Dial = { cx: 200, cy: 116, r: 30 };
 	const dial = $derived(mode === 'side' ? SIDE_DIAL : STACK_DIAL);
+	const SIDE_BOSS_DIAL: Dial = { cx: 131, cy: 360, r: 40 };
+	const STACK_BOSS_DIAL: Dial = { cx: 78, cy: 116, r: 30 };
+	const health = $derived(mode === 'side' ? SIDE_BOSS_DIAL : STACK_BOSS_DIAL);
 	const RING_SIDE = ringLength(SIDE_DIAL);
 	const RING_STACK = ringLength(STACK_DIAL);
 	const ringLen = $derived(mode === 'side' ? RING_SIDE : RING_STACK);
 
 	const art = $derived({
-		banner:
-			mode === 'side'
-				? bannerArt(theme, { x: 60, y: 20, w: 480, h: 36 })
-				: bannerArt(theme, { x: 30, y: 14, w: 340, h: 30 }),
 		dial: dialArt(theme, dial),
+		bossDial: dialArt(theme, health),
 		knob: knobArt(theme),
 		emblem: emblemArt(theme),
-		weapon: weaponKey ? WEAPON_ART[weaponKey] : '',
+		weapon: weaponKey ? pickupIconUrl(weaponKey) : '',
 		// the side layout, in the coordinates of the season HUD (the groups are translated)
 		sScore: boardArt(theme, 'score', 28, 46, 210, 88, { seed: 5, drop: 40 }),
 		sRopes: ropesArt(theme),
@@ -111,14 +102,12 @@
 		sRail: railArt(theme, 40, 250, 198),
 		sLevel: boardArt(theme, 'level', 1042, 46, 210, 88, { seed: 9, drop: 44 }),
 		sBanner: bannerArt(theme),
-		sLives: boardArt(theme, 'lives', 1076, 206, 142, 46, { seed: 17, drop: 22, r: 11, j: 3 }),
 		// the stacked layout
 		kScore: boardArt(theme, 'kscore', 10, 12, 178, 66, { seed: 5, drop: 12 }),
 		kRopes: ropesArt(theme, 'M44 76 L50 96 M154 76 L148 96'),
 		kTag: boardArt(theme, 'ktag', 28, 96, 140, 34, { seed: 11, posts: false, r: 9, j: 3 }),
 		kLevel: boardArt(theme, 'klevel', 206, 12, 184, 66, { seed: 9, drop: 12 }),
 		kBanner: bannerArt(theme, { x: 230, y: 90, w: 136, h: 24 }),
-		kLives: boardArt(theme, 'klives', 236, 124, 118, 38, { seed: 17, drop: 8, r: 9, j: 2 }),
 		kRail: railArt(theme, 110, 66, 180)
 	});
 </script>
@@ -127,43 +116,72 @@
 	no text of the player or the network ever goes into it, so the XSS rule does not apply. -->
 <!-- eslint-disable svelte/no-at-html-tags -->
 
-{#snippet bar(w: number)}
-	{#if boss && boss.split}
-		<!-- the split: the boss is four ghosts; his bar gives way to the time left and the eaten -->
-		<g class="sway hang" style:--rot="0deg">
-			{@html art.banner}
-			<text
-				class="lab"
-				x={w / 2}
-				y={mode === 'side' ? 44 : 34}
-				font-size={mode === 'side' ? 15 : 11}
-				text-anchor="middle"
-				>{$t('split')} · {Math.ceil(boss.split.left)}s · {boss.split.eaten}/4</text
-			>
+{#snippet bossDial()}
+	{@const { cx, cy, r } = health}
+	{#if boss && !boss.defeated}
+		<g class="boss-dial">
+			{@html art.bossDial}
+			<circle {cx} {cy} r={r - 5} fill="none" stroke="#533032" stroke-width="6" />
+			{#if boss.split}
+				<text class="num" x={cx} y={cy + 1} font-size={r * 0.48} text-anchor="middle"
+					>{Math.ceil(boss.split.left)}s</text
+				>
+				<text class="lab" x={cx} y={cy + 15} font-size="9" text-anchor="middle"
+					>{boss.split.eaten}/4</text
+				>
+			{:else}
+				<circle
+					class="boss-health ring"
+					{cx}
+					{cy}
+					r={r - 5}
+					fill="none"
+					stroke="#f18253"
+					stroke-width="6"
+					pathLength="100"
+					stroke-dasharray="100 100"
+					stroke-dashoffset={100 * (1 - hpRatio)}
+					transform="rotate(-90 {cx} {cy})"
+				/>
+				{#each [0, ...boss.marks] as mark (mark)}
+					<g class="boss-phase-mark" transform="rotate({360 * mark} {cx} {cy})">
+						<path d="M{cx} {cy - r + 0.5}v9" stroke="#301416" stroke-width="4" />
+						<path d="M{cx} {cy - r + 0.5}v9" stroke="#c49a76" stroke-width="1.25" />
+					</g>
+				{/each}
+				{#if portrait}
+					<image
+						href={portrait}
+						x={cx - r * 0.825}
+						y={cy - r * 0.825}
+						width={r * 1.65}
+						height={r * 1.65}
+					/>
+				{/if}
+			{/if}
 		</g>
-	{:else if boss && !boss.defeated}
-		<BossBar
-			{w}
-			hp={boss.hp}
-			hpMax={boss.hpMax}
-			marks={boss.marks}
-			phase={boss.phase}
-			name={mode === 'side' ? `BLINKY · ${$t('boss_hell')}` : 'BLINKY'}
-			phaseLabel={$t('phase')}
-			uid="boss-bar-{mode}"
-		/>
 	{:else if reward}
-		<g class="sway hang" style:--rot="0deg">
-			{@html art.banner}
-			<text
-				class="lab"
-				x={w / 2}
-				y={mode === 'side' ? 44 : 34}
-				font-size={mode === 'side' ? 15 : 11}
-				text-anchor="middle">{$t('rewardHint')}</text
-			>
-		</g>
+		{@const width = mode === 'side' ? 204 : 132}
+		<foreignObject x={cx - width / 2} y={cy - 27} {width} height="65">
+			<div class="reward-hint">{$t('rewardHint')}</div>
+		</foreignObject>
 	{/if}
+{/snippet}
+
+{#snippet heroHealth(stacked: boolean)}
+	{@html stacked ? art.kRail : art.sRail}
+	<text class="lab" x={stacked ? 24 : 52} y={stacked ? 46 : 280} font-size={stacked ? 10 : 9}
+		>{$t('hp')}</text
+	>
+	{#each hearts as full, i (i)}
+		<g
+			transform={stacked
+				? `translate(${152 + i * 48} 44) scale(.9)`
+				: `translate(${92 + i * 46} 238)`}
+		>
+			<g class:beat={full}>{@html heartArt(full)}</g>
+		</g>
+	{/each}
 {/snippet}
 
 {#snippet pauseKnob(x: number, y: number, k: number)}
@@ -270,7 +288,9 @@
 		class:idle={!weaponKey}
 		transform="translate({dial.cx} {dial.cy - 2}) scale({weaponKey === 'berserk' ? k * 1.22 : k})"
 	>
-		<g class="bob">{@html art.weapon}</g>
+		{#if art.weapon}
+			<image class="bob" href={art.weapon} x="-40" y="-40" width="80" height="80" />
+		{/if}
 	</g>
 	<text
 		class="lab"
@@ -318,26 +338,22 @@
 		{$t('score')}
 		{fmt(snap.score)}, {$t('level')}
 		{snap.level}
-		{$t('world_hell')}, {$t('lives')}
-		{lives}{boss ? `, ${$t('hp')} ${boss.playerHp}/${boss.playerHpMax}` : ''}
+		{$t('world_hell')}{boss ? `, ${$t('hp')} ${boss.playerHp}/${boss.playerHpMax}` : ''}
+		{#if boss?.split}
+			, {$t('split')}, {Math.ceil(boss.split.left)}s, {boss.split.eaten}/4
+		{:else if boss && !boss.defeated}
+			, {$t('boss')} {$t('hp')} {boss.hp}/{boss.hpMax}
+		{:else if reward}
+			, {$t('rewardHint')}
+		{/if}
 	</span>
 
 	{#if mode === 'side'}
 		<svg
-			class="boss"
-			viewBox="0 0 600 {HUD_BOSS_BAR_SIDE}"
-			width={600 * scale}
-			height={HUD_BOSS_BAR_SIDE * scale}
-			aria-hidden="true"
-		>
-			{@render bar(600)}
-		</svg>
-
-		<svg
 			class="left"
-			viewBox="0 0 250 262"
+			viewBox="0 0 250 420"
 			width={250 * scale}
-			height={262 * scale}
+			height={420 * scale}
 			aria-hidden="true"
 		>
 			<defs>
@@ -361,15 +377,7 @@
 						>{fmt(snap.highScore)}</text
 					>
 				</g>
-				<g>
-					{@html art.sRail}
-					<text class="lab" x="52" y="280" font-size="9">{$t('hp')}</text>
-					{#each hearts as full, i (i)}
-						<g transform="translate({92 + i * 46} 238)">
-							<g class:beat={full}>{@html heartArt(full)}</g>
-						</g>
-					{/each}
-				</g>
+				{@render bossDial()}
 			</g>
 		</svg>
 
@@ -393,15 +401,8 @@
 						>{$t('world_hell').toUpperCase()}</text
 					>
 				</g>
-				<g class="sway c" style:--rot=".8deg">
-					{@html art.sLives}
-					<g
-						transform="translate({LIVES_ICON.side.x} {LIVES_ICON.side.y}) scale({LIVES_ICON.side
-							.scale})"
-						><g class="bob">{@html heroImageArt(ms, theme.key, LIVES_ICON.side.size)}</g></g
-					>
-					<text class="lab" x="1124" y="223" font-size="9">{$t('lives')}</text>
-					<text class="num" x="1214" y="248" font-size="28" text-anchor="end">×{lives}</text>
+				<g transform="translate(1009 -21)">
+					{@render heroHealth(false)}
 				</g>
 				<g transform="translate(1026 0)">{@render weaponDial(10, 0.62)}</g>
 			</g>
@@ -410,9 +411,9 @@
 	{:else}
 		<svg
 			class="top"
-			viewBox="0 0 {HUD_STACK_WIDTH} {HUD_STACK_BAND + HUD_BOSS_BAR_STACK}"
+			viewBox="0 0 {HUD_STACK_WIDTH} {HUD_STACK_BAND}"
 			width={HUD_STACK_WIDTH * scale}
-			height={(HUD_STACK_BAND + HUD_BOSS_BAR_STACK) * scale}
+			height={HUD_STACK_BAND * scale}
 			aria-hidden="true"
 		>
 			<defs>
@@ -421,8 +422,7 @@
 					<stop offset="1" stop-color={theme.num} />
 				</linearGradient>
 			</defs>
-			{@render bar(400)}
-			<g transform="translate(0 {HUD_BOSS_BAR_STACK})">
+			<g>
 				<g class="sway" style:--rot="-1.4deg">
 					{@html art.kScore}
 					<text class="lab" x="26" y="34" font-size="10">{$t('score')}</text>
@@ -448,15 +448,8 @@
 						>{$t('world_hell').toUpperCase()}</text
 					>
 				</g>
-				<g class="sway c" style:--rot=".8deg">
-					{@html art.kLives}
-					<g
-						transform="translate({LIVES_ICON.stack.x} {LIVES_ICON.stack.y}) scale({LIVES_ICON.stack
-							.scale})"
-						><g class="bob">{@html heroImageArt(ms, theme.key, LIVES_ICON.stack.size)}</g></g
-					>
-					<text class="lab" x="278" y="136" font-size="8">{$t('lives')}</text>
-					<text class="num" x="346" y="154" font-size="22" text-anchor="end">×{lives}</text>
+				<g transform="translate(176 113) scale(.63)">
+					{@render heroHealth(true)}
 				</g>
 			</g>
 		</svg>
@@ -468,13 +461,7 @@
 			height={HUD_STACK_BAND * scale}
 			aria-hidden="true"
 		>
-			{@html art.kRail}
-			<text class="lab" x="24" y="46" font-size="10">{$t('hp')}</text>
-			{#each hearts as full, i (i)}
-				<g transform="translate({152 + i * 48} 44) scale(.9)">
-					<g class:beat={full}>{@html heartArt(full)}</g>
-				</g>
-			{/each}
+			{@render bossDial()}
 			{@render weaponDial(9, 0.44)}
 			{@render pauseKnob(352, 132, 0.9)}
 		</svg>
@@ -497,13 +484,11 @@
 		display: block;
 		overflow: visible;
 	}
-	.boss,
 	.top,
 	.bottom {
 		left: 50%;
 		translate: -50% 0;
 	}
-	.boss,
 	.top {
 		top: 0;
 	}
@@ -543,6 +528,20 @@
 	.ring {
 		transition: stroke-dashoffset 0.1s linear;
 	}
+	.reward-hint {
+		box-sizing: border-box;
+		padding: 8px 10px;
+		border: 1.5px solid #8e6352;
+		border-radius: 6px;
+		background: #34161b;
+		color: var(--label);
+		font:
+			600 12px Fredoka,
+			system-ui,
+			sans-serif;
+		line-height: 1.2;
+		text-align: center;
+	}
 	.rage {
 		animation: rage 0.9s ease-in-out infinite alternate;
 	}
@@ -580,10 +579,6 @@
 	.sway.b {
 		animation-duration: 6.8s;
 		animation-delay: -2s;
-	}
-	.sway.c {
-		animation-duration: 7.4s;
-		animation-delay: -4s;
 	}
 	:global(.shud .bob) {
 		transform-box: fill-box;

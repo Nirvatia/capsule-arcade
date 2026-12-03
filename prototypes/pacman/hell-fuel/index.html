@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Ад · топливо для оружия</title>
+	<style>
+		:root { color-scheme: dark; font: 14px system-ui; color: #ffead0; background: #1b1113 }
+		body { margin: 0 }
+		nav { position: absolute; top: 10px; left: 10px; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; max-width: calc(100% - 20px) }
+		[role="group"] { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 6px; background: #27191bee }
+		button { font: inherit; color: inherit; padding: 5px 9px; border: 1px solid #866051; border-radius: 4px; background: #3a2526; cursor: pointer }
+		button[aria-pressed="true"] { background: #f0cb93; color: #291711 }
+		canvas { display: block; width: 100vw; height: 100dvh }
+		#charge { width: 140px; padding: 4px 8px; border-radius: 6px; background: #27191bee }
+		#charge progress { display: block; width: 100%; accent-color: #b98750 }
+		#charge[data-flash="true"] progress { accent-color: #ffe797 }
+	</style>
+</head>
+<body>
+	<nav aria-label="Сравнение топлива для оружия">
+		<div role="group" aria-label="Вид топлива">
+			<button type="button" data-fuel="current">Клык из игры</button>
+			<button type="button" data-fuel="cell">Яркая ячейка</button>
+			<button type="button" data-fuel="tooth">Заряженный зуб</button>
+			<button type="button" data-fuel="ember">Уголь в зажиме</button>
+		</div>
+		<div role="group" aria-label="Как подсвечивается ячейка">
+			<button type="button" data-fuel="quiet">Тихая ячейка</button>
+			<button type="button" data-fuel="near">Свет вблизи</button>
+			<button type="button" data-fuel="pickup">Вспышка при подборе</button>
+		</div>
+		<div role="group" aria-label="Запас оружия">
+			<button type="button" data-state="available">Топливо доступно</button>
+			<button type="button" data-state="full">Оружие заполнено</button>
+		</div>
+		<div role="group" aria-label="Демонстрация">
+			<button type="button" id="replay">Повторить проход</button>
+		</div>
+		<label id="charge" hidden>Заряд оружия <progress value="0" max="6"></progress></label>
+	</nav>
+	<canvas width="1440" height="960" aria-label="Топливо на полной сцене ада"></canvas>
+	<script>/*SCRIPT*/</script>
+</body>
+</html>

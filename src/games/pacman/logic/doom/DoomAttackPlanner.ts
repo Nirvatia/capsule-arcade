@@ -28,6 +28,7 @@ import { isCrossFair, isDashFair } from './DoomFairness';
 import { canStartDash } from './DoomDash';
 import {
 	findBlinkTarget,
+	findBlinkEntrance,
 	pickSeals,
 	riftSegment,
 	segmentKeys,
@@ -37,6 +38,7 @@ import {
 export interface AttackPlanInput {
 	readonly grid: GridService;
 	readonly bossTile: GridPoint;
+	readonly bossFacing?: DoomDirection | null;
 	readonly phase: number;
 	readonly player: PlayerService;
 	readonly playerTile: GridPoint;
@@ -52,8 +54,7 @@ export interface AttackPlanInput {
 export interface AttackPlan {
 	/** Where a dash would go (the boss aims there even when it picks another attack). */
 	readonly dashAim: DoomDirection | null;
-	/** Where a blink would land (kept on the boss even when it picks another attack). */
-	readonly blinkTarget: GridPoint | null;
+	readonly blinkEntrance: GridPoint | null;
 	/** Null: nothing fair is ready (or the forced attack is not possible yet). */
 	readonly chosen: DoomAttackKind | null;
 	/** The forced attack was possible and is used up (even if no attack came of it). */
@@ -74,7 +75,7 @@ export function planAttack(input: AttackPlanInput): AttackPlan {
 	const pi = phaseIndex(phase);
 	const available = new Set<DoomAttackKind>();
 	let dashAim: DoomDirection | null = null;
-	let blinkTarget: GridPoint | null = null;
+	let blinkEntrance: GridPoint | null = null;
 
 	const dashCheck = canStartDash(grid, bossTile, playerTile);
 	if (
@@ -109,8 +110,8 @@ export function planAttack(input: AttackPlanInput): AttackPlan {
 		available.add('voidTrail');
 	}
 	if (phase >= 3 && cooldowns.blink <= 0) {
-		blinkTarget = findBlinkTarget(grid, bossTile, playerTile);
-		if (blinkTarget) {
+		blinkEntrance = findBlinkEntrance(grid, bossTile, input.bossFacing ?? null);
+		if (blinkEntrance && findBlinkTarget(grid, blinkEntrance, playerTile, player.facing)) {
 			available.add('blink');
 		}
 	}
@@ -181,7 +182,7 @@ export function planAttack(input: AttackPlanInput): AttackPlan {
 		}
 	}
 
-	const plan = { dashAim, blinkTarget, rift, seals, split, eruption, forcedTaken: false };
+	const plan = { dashAim, blinkEntrance, rift, seals, split, eruption, forcedTaken: false };
 	if (input.forced) {
 		if (!available.has(input.forced)) {
 			return { ...plan, chosen: null };

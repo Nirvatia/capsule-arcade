@@ -4,7 +4,8 @@ import {
 	HUD_BOSS_BAR_STACK,
 	HUD_STACK_BAND,
 	bossHudLayoutFor,
-	hudLayoutFor
+	hudLayoutFor,
+	largeBoardHudLayoutFor
 } from './hudLayout';
 
 describe('hudLayoutFor', () => {
@@ -60,6 +61,19 @@ describe('hudLayoutFor', () => {
 	it('survives a bad size', () => {
 		expect(hudLayoutFor(0, 0)).toEqual({ mode: 'side', scale: 1, top: 0, bottom: 0 });
 		expect(hudLayoutFor(Number.NaN, 100).mode).toBe('side');
+	});
+});
+
+describe('largeBoardHudLayoutFor', () => {
+	it('allows a 90 % maze on a wide screen', () => {
+		expect(largeBoardHudLayoutFor(1600, 900).heightShare).toBe(0.9);
+	});
+
+	it('limits growth to keep room for the side HUD on a compact landscape screen', () => {
+		const layout = largeBoardHudLayoutFor(800, 640);
+		expect(layout.mode).toBe('side');
+		expect(layout.heightShare).toBeLessThan(0.9);
+		expect(layout.heightShare).toBeGreaterThan(0.8);
 	});
 });
 

@@ -2,13 +2,11 @@
 // the stunned boss's skulls and timer ring, the split's window as gold brackets, flesh chips by a
 // hit's strength, the omen's cracks, the core (a heart in a cage of ribs), his forming on it, a
 // flayed ghost eaten. In the «Плоть» language (`fleshPaint`). (x, y) is a centre in px, S the tile.
-import { TAU, bloom, cel, ink, radial } from './fleshPaint';
+import { TAU, bloom, cel, ink, linear, radial, shadow } from './fleshPaint';
 import type { Ctx, Tones } from './fleshPaint';
 
 const BONE: Tones = { light: '#fff4dc', mid: '#e2cba2', shade: '#9a7c58' };
 const BLOOD: Tones = { light: '#ff8a70', mid: '#d0281e', shade: '#6a0810' };
-const HEART: Tones = { light: '#ff9a7a', mid: '#c0241e', shade: '#4a0408' };
-const GOLD = '255,206,90';
 
 /** A tiny bone skull, `r` its radius. */
 function skull(c: Ctx, x: number, y: number, r: number, S: number): void {
@@ -63,34 +61,38 @@ export function stunOverlay(
 
 /**
  * The split's window (all four eaten: he formed stunned, the rush and the Sting ×3, the Maw full):
- * four gold brackets close in round him and pulse, a gold timer ring, so the hero sees "hit now".
+ * warm light on the floor, along the corridor where he re-forms.
  */
-export function windowMark(c: Ctx, x: number, y: number, S: number, t: number, left: number): void {
-	const p = 0.5 + 0.5 * Math.sin(t * 9);
-	bloom(c, x, y, S * 1.1, GOLD, 0.25 + 0.2 * p);
-	const r = S * (0.62 + 0.06 * p);
-	const L = S * 0.22;
+export function splitLight(
+	c: Ctx,
+	x: number,
+	y: number,
+	S: number,
+	elapsed: number,
+	left: number,
+	lane = { vertical: false, before: 2.42, after: 2.42 }
+): void {
 	c.save();
-	c.strokeStyle = `rgba(${GOLD},${0.75 + 0.25 * p})`;
-	c.lineWidth = Math.max(2, S * 0.07);
-	c.lineCap = 'round';
-	for (const [sx, sy] of [
-		[-1, -1],
-		[1, -1],
-		[1, 1],
-		[-1, 1]
+	c.translate(x, y);
+	if (lane.vertical) c.rotate(Math.PI / 2);
+	c.scale(S, S);
+	c.globalAlpha *= Math.min(1, elapsed / 0.12, left / 0.18);
+	c.globalCompositeOperation = 'screen';
+	for (const [side, reach] of [
+		[-1, lane.before],
+		[1, lane.after]
 	]) {
-		c.beginPath();
-		c.moveTo(x + sx * r, y + sy * (r - L));
-		c.lineTo(x + sx * r, y + sy * r);
-		c.lineTo(x + sx * (r - L), y + sy * r);
-		c.stroke();
+		c.save();
+		c.scale(side * Math.min(2.42, reach), 0.43);
+		const light = c.createRadialGradient(0, 0, 0.08, 0, 0, 1);
+		light.addColorStop(0, 'rgba(255,195,99,0.82)');
+		light.addColorStop(0.56, 'rgba(221,117,43,0.59)');
+		light.addColorStop(0.84, 'rgba(158,76,23,0.35)');
+		light.addColorStop(1, 'rgba(158,76,23,0)');
+		c.fillStyle = light;
+		c.fillRect(0, -1, 1, 2);
+		c.restore();
 	}
-	c.strokeStyle = `rgba(255,246,216,.85)`;
-	c.lineWidth = Math.max(1.5, S * 0.045);
-	c.beginPath();
-	c.arc(x, y, S * 0.78, -Math.PI / 2, -Math.PI / 2 + TAU * left);
-	c.stroke();
 	c.restore();
 }
 
@@ -155,49 +157,74 @@ export function omen(c: Ctx, x: number, y: number, S: number, t: number, k: numb
 	}
 }
 
-/**
- * The core the boss burst from: a raw heart beating in a cage of six ribs, veins on it, a red glow.
- * It sits on its corridor tile all through the split.
- */
-export function core(c: Ctx, x: number, y: number, S: number, t: number): void {
-	const beat = 1 + 0.12 * Math.max(0, Math.sin(t * 5)) ** 3;
-	bloom(c, x, y, S * 1.1, '255,70,40', 0.55 + 0.35 * (beat - 1) * 8);
-	// the ribs behind
-	for (const s of [-1, 1]) {
-		for (let k = 0; k < 3; k += 1) {
-			const yy = y - S * 0.22 + k * S * 0.2;
-			c.beginPath();
-			c.moveTo(x + s * S * 0.04, yy - S * 0.06);
-			c.quadraticCurveTo(x + s * S * 0.5, yy - S * 0.1, x + s * S * 0.38, yy + S * 0.12);
-			c.lineWidth = Math.max(2, S * 0.07);
-			c.strokeStyle = '#2a0a08';
-			c.lineCap = 'round';
-			c.stroke();
-			c.lineWidth = Math.max(1.2, S * 0.045);
-			c.strokeStyle = BONE.mid;
-			c.stroke();
-		}
-	}
-	// the heart
-	c.save();
-	c.translate(x, y + S * 0.02);
-	c.scale(beat, beat);
-	const heart = (): void => {
-		c.beginPath();
-		c.moveTo(0, S * 0.3);
-		c.bezierCurveTo(-S * 0.42, S * 0.04, -S * 0.3, -S * 0.32, 0, -S * 0.13);
-		c.bezierCurveTo(S * 0.3, -S * 0.32, S * 0.42, S * 0.04, 0, S * 0.3);
-		c.closePath();
-	};
-	cel(c, heart, HEART, 0, 0, S * 0.3, S, 1);
-	c.strokeStyle = 'rgba(60,0,10,.7)';
-	c.lineWidth = Math.max(1, S * 0.02);
-	c.beginPath();
-	c.moveTo(-S * 0.08, -S * 0.08);
-	c.quadraticCurveTo(-S * 0.02, S * 0.02, -S * 0.06, S * 0.12);
-	c.moveTo(S * 0.06, -S * 0.1);
-	c.quadraticCurveTo(S * 0.1, 0, S * 0.03, S * 0.1);
+function corePart(c: Ctx, fill: string | CanvasGradient, ink = '#220d14', width = 0.046) {
+	c.fillStyle = fill;
+	c.fill();
+	coreStroke(c, ink, width);
+}
+
+function coreStroke(c: Ctx, color: string, width: number) {
+	c.strokeStyle = color;
+	c.lineWidth = width;
+	c.lineCap = 'round';
+	c.lineJoin = 'round';
 	c.stroke();
+}
+
+/** The core at the split: a beating heart cradled by two pale ribs. */
+export function core(c: Ctx, x: number, y: number, tile: number, time: number): void {
+	const beat = Math.max(0, Math.sin(time * 5)) ** 4;
+	shadow(c, x, y + tile * 0.19, tile * 0.35, tile * 0.12, 0.66);
+	bloom(c, x, y, tile * 0.68, '236,63,29', 0.15 + beat * 0.06);
+	c.save();
+	c.translate(x, y);
+	c.scale(tile, tile);
+	// One large rib per side. The base is continuous under the heart.
+	c.beginPath();
+	c.moveTo(-0.32, 0.2);
+	c.quadraticCurveTo(0, 0.39, 0.32, 0.2);
+	c.lineTo(0.24, 0.345);
+	c.quadraticCurveTo(0, 0.45, -0.25, 0.345);
+	c.closePath();
+	corePart(c, '#582932');
+	c.save();
+	c.scale(1 + beat * 0.065, 1 + beat * 0.095);
+	c.beginPath();
+	c.moveTo(-0.046, -0.17);
+	c.bezierCurveTo(-0.17, -0.37, -0.34, -0.245, -0.318, -0.075);
+	c.bezierCurveTo(-0.294, 0.099, -0.12, 0.156, 0.011, 0.318);
+	c.bezierCurveTo(0.109, 0.268, 0.322, 0.081, 0.308, -0.119);
+	c.bezierCurveTo(0.295, -0.363, 0.079, -0.379, -0.046, -0.17);
+	c.closePath();
+	corePart(c, radial(c, -0.135, -0.198, 0, 0.61, ['#ff9781', '#dc3946', '#6f1635']));
+	c.beginPath();
+	c.moveTo(-0.242, -0.143);
+	c.quadraticCurveTo(-0.205, -0.241, -0.117, -0.191);
+	coreStroke(c, '#ffca9e', 0.048);
+	c.beginPath();
+	c.moveTo(0.035, -0.163);
+	c.bezierCurveTo(-0.018, -0.102, 0.071, 0.008, 0.042, 0.095);
+	coreStroke(c, '#a4283c', 0.028);
+	c.restore();
+
+	for (const side of [-1, 1]) {
+		c.save();
+		c.scale(side, 1);
+		c.rotate(side * 0.07);
+		c.beginPath();
+		c.moveTo(0.1, 0.325);
+		c.bezierCurveTo(0.371, 0.385, 0.494, 0.14, 0.406, -0.081);
+		c.quadraticCurveTo(0.357, -0.192, 0.24, -0.247);
+		c.bezierCurveTo(0.361, -0.047, 0.343, 0.101, 0.238, 0.174);
+		c.quadraticCurveTo(0.158, 0.229, 0.059, 0.239);
+		c.closePath();
+		corePart(c, linear(c, 0.33, -0.18, 0.2, 0.38, ['#f9ebce', '#e5c7a2', '#a16e58']));
+		c.beginPath();
+		c.moveTo(0.398, 0.049);
+		c.quadraticCurveTo(0.389, 0.192, 0.281, 0.25);
+		coreStroke(c, '#fff0d4', 0.036);
+		c.restore();
+	}
 	c.restore();
 }
 

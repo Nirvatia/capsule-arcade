@@ -77,13 +77,13 @@ describe('the fruit heroes', () => {
 });
 
 describe('the hero look setting', () => {
-	it('is the fruits unless the vessels were chosen, and survives a blocked storage', () => {
+	it('defaults to the vessels, preserves an explicit fruit choice, and survives blocked storage', () => {
 		const store = new Map<string, string>();
 		vi.stubGlobal('localStorage', {
 			getItem: (k: string) => store.get(k) ?? null,
 			setItem: (k: string, v: string) => void store.set(k, v)
 		});
-		expect(readHeroSkin()).toBe('fruit');
+		expect(readHeroSkin()).toBe('vessel');
 		writeHeroSkin('vessel');
 		expect(readHeroSkin()).toBe('vessel');
 		writeHeroSkin('fruit');
@@ -96,7 +96,7 @@ describe('the hero look setting', () => {
 				throw new Error('blocked');
 			}
 		});
-		expect(readHeroSkin()).toBe('fruit');
+		expect(readHeroSkin()).toBe('vessel');
 		expect(() => writeHeroSkin('vessel')).not.toThrow();
 	});
 });

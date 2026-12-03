@@ -5,7 +5,12 @@
  * fixed size and scales with the screen (`scale`); the bands' share of the screen is `top` and
  * `bottom` in css px, which the board placement leaves free.
  */
-import { BOARD_HEIGHT_SHARE, BOARD_WIDTH_SHARE, MAZE_WALLS_ASPECT } from './boardConfig';
+import {
+	BOARD_HEIGHT_SHARE,
+	BOARD_WIDTH_SHARE,
+	MAZE_WALLS_ASPECT,
+	LARGE_BOARD_HEIGHT_SHARE
+} from './boardConfig';
 
 export type HudMode = 'side' | 'stack';
 
@@ -24,6 +29,7 @@ export const HUD_SIDE_MIN_ASPECT = 1.25;
 /** The side HUD is drawn for a 720 px high screen and needs 254 units across at each side. */
 export const HUD_SIDE_HEIGHT = 720;
 export const HUD_SIDE_WIDTH = 254;
+const HUD_SIDE_MIN_SCALE = 0.55;
 
 /** The stacked HUD is drawn for a 400 px wide, 800 px high screen: two bands of 176 units. */
 export const HUD_STACK_WIDTH = 400;
@@ -36,24 +42,46 @@ const clamp = (v: number, min: number, max: number): number => Math.min(max, Mat
 export const HUD_BOSS_BAR_SIDE = 72;
 export const HUD_BOSS_BAR_STACK = 56;
 
-export function hudLayoutFor(width: number, height: number): HudLayout {
+export function hudLayoutFor(
+	width: number,
+	height: number,
+	heightShare = BOARD_HEIGHT_SHARE
+): HudLayout {
 	if (!(width > 0) || !(height > 0)) {
 		return { mode: 'side', scale: 1, top: 0, bottom: 0 };
 	}
 	if (width / height >= HUD_SIDE_MIN_ASPECT) {
-		const wallsH = BOARD_HEIGHT_SHARE * height;
+		const wallsH = heightShare * height;
 		const wallsW = Math.min(wallsH * MAZE_WALLS_ASPECT, BOARD_WIDTH_SHARE * width);
 		const margin = (width - wallsW) / 2;
-		const scale = clamp(Math.min(height / HUD_SIDE_HEIGHT, margin / HUD_SIDE_WIDTH), 0.55, 1.8);
+		const scale = clamp(
+			Math.min(height / HUD_SIDE_HEIGHT, margin / HUD_SIDE_WIDTH),
+			HUD_SIDE_MIN_SCALE,
+			1.8
+		);
 		return { mode: 'side', scale, top: 0, bottom: 0 };
 	}
 	const scale = clamp(Math.min(width / HUD_STACK_WIDTH, height / HUD_STACK_HEIGHT), 0.6, 1.6);
 	return { mode: 'stack', scale, top: HUD_STACK_BAND * scale, bottom: HUD_STACK_BAND * scale };
 }
 
+export function largeBoardHudLayoutFor(
+	width: number,
+	height: number
+): HudLayout & { heightShare: number } {
+	const heightShare =
+		height > 0 && width / height >= HUD_SIDE_MIN_ASPECT
+			? clamp(
+					(width - 2 * HUD_SIDE_WIDTH * HUD_SIDE_MIN_SCALE) / (height * MAZE_WALLS_ASPECT),
+					BOARD_HEIGHT_SHARE,
+					LARGE_BOARD_HEIGHT_SHARE
+				)
+			: LARGE_BOARD_HEIGHT_SHARE;
+	return { ...hudLayoutFor(width, height, heightShare), heightShare };
+}
+
 /**
- * The same, on a boss level: the boss's health bar takes a band above the maze besides what
- * the season HUD takes.
+ * The Station HUD keeps an objective band above the maze.
  */
 export function bossHudLayoutFor(width: number, height: number): HudLayout {
 	const base = hudLayoutFor(width, height);

@@ -9,6 +9,7 @@ import { drawCuteGhost } from '../../../src/games/pacman/render/actors/cuteGhost
 import { MeadowWorld } from '../../../src/games/pacman/render/seasons/meadow/MeadowWorld';
 import { summerTheme } from '../../../src/games/pacman/render/seasons/summer/summerTheme';
 import { MY_BODY_RATIO, MyMelon, MyOrange } from '../fresh-fruit/myFruit';
+import { summerComparison } from './summerComparison';
 
 const view = document.getElementById('view') as HTMLCanvasElement;
 const ctx = view.getContext('2d') as CanvasRenderingContext2D;
@@ -216,7 +217,8 @@ const groups: Group[] = [
 		label: 'Экран',
 		items: [
 			['Лабиринт', () => { st.stand = false; }, () => !st.stand],
-			['Витрина (крупно)', () => { st.stand = true; }, () => st.stand]
+			['Витрина (крупно)', () => { st.stand = true; }, () => st.stand],
+			['Летнее сравнение', () => { location.search = '?summer-compare'; }, () => false]
 		]
 	},
 	{
@@ -257,5 +259,9 @@ function mountButtons(): void {
 	document.body.append(bar);
 	paint.forEach((f) => f());
 }
-mountButtons();
-requestAnimationFrame(frame);
+if (params.has('summer-compare')) {
+	summerComparison(view);
+} else {
+	mountButtons();
+	requestAnimationFrame(frame);
+}

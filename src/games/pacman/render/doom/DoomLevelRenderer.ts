@@ -1,19 +1,30 @@
 import type { GridService } from '../../logic/maze/GridService';
+import type { PlayerService } from '../../logic/actors/PlayerService';
 import type { LevelLoader } from '../../logic/level/LevelLoader';
 import type { DoomBossService } from '../../logic/doom/DoomBossService';
 import type { PacmanStateName } from '../../core/Events';
 import { DoomFxView } from './DoomFxView';
 import { DoomCombatView } from './DoomCombatView';
+import { ABYSS_AT_REST, abyssFrame } from './abyssLair';
+import {
+	bloodBlinkScene,
+	blinkFuelAlpha,
+	blinkLight,
+	drawBlinkBoss,
+	drawBlinkPools,
+	type BloodBlinkScene
+} from './BloodBlinkView';
 import { HellBlinkyView } from './HellBlinkyView';
 import type { BossSnapshot } from './HellBlinkyView';
 import { DoomWorld } from './DoomWorld';
 import type { DoomLight } from './DoomWorld';
-import { pickupSprite } from './DoomSprites';
-import { SPLIT_MERGE } from '../../logic/doom/DoomBalance';
-import { drawFleshEnergizer, drawStingBolt, fleshFoodSprite } from './fleshKit';
+import { drawCrystalCore, drawCrystalSocket } from './crystalEnergizer';
+import { SPLIT_FORM_STUN, SPLIT_MERGE } from '../../logic/doom/DoomBalance';
+import { drawStingBolt } from './fleshKit';
+import { fuelLight, fuelSprites } from './fuelArt';
 import { counterReady, mawCharge, rushSaw, rushTrail, stingMuzzle } from './weaponArt';
 import { WeaponFxView, hitStrength } from './WeaponFxView';
-import { core as drawCore, omen, stunOverlay, windowMark } from './bossArt';
+import { core as drawCore, omen, splitLight, stunOverlay } from './bossArt';
 import { drawGhost } from './hellActors';
 import { bossDeath } from './finaleArt';
 import type { DoomAbilityService } from '../../logic/doom/DoomAbilityService';
@@ -39,6 +50,26 @@ const GLOAT_TIME = 1.2;
 const RECOIL_TIME = 0.22;
 /** The omen's cracks open fully over this long (the old transition's length). */
 const OMEN_LOOK = 2.5;
+const FACING_VECTOR = { UP: [0, -1], DOWN: [0, 1], LEFT: [-1, 0], RIGHT: [1, 0] } as const;
+
+function splitLightLane(grid: GridService, x: number, y: number) {
+	const col = Math.floor(x);
+	const row = Math.floor(y);
+	const count = (dx: number, dy: number) => {
+		let tiles = 0;
+		while (tiles < 2 && grid.isWalkable(col + dx * (tiles + 1), row + dy * (tiles + 1))) {
+			tiles++;
+		}
+		return tiles;
+	};
+	const left = count(-1, 0);
+	const right = count(1, 0);
+	const up = count(0, -1);
+	const down = count(0, 1);
+	return up + down > left + right
+		? { vertical: true, before: y - row + up, after: row + 1 - y + down }
+		: { vertical: false, before: x - col + left, after: col + 1 - x + right };
+}
 
 export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	private readonly shared: SharedLayers;
@@ -47,6 +78,8 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	private recoil: { x: number; y: number; amount: number; t: number } | null = null;
 	private gloatUntil = -1;
 	private now = 0;
+	private splitLightStart: number | null = null;
+	private abyssAfter = 0;
 	/** When and where the boss died: his death plays, then his pool stays with his horns. */
 	private death: { start: number; x: number; y: number } | null = null;
 	private readonly bossView = new HellBlinkyView();
@@ -80,6 +113,20 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 		world.update(dt);
 		const layout = world.layout;
 		const fighting = Boolean(boss && doom && !boss.defeated);
+		const split = doom?.split.active ?? false;
+		const crystals =
+			state !== 'level-clear' && split && level.progress
+				? this.crystalLights(grid, level.progress)
+				: [];
+		this.combatView.preparePickups(state !== 'level-clear' && fighting ? doom : null, layout, time);
+		const spawning = fighting && boss?.state === 'INTRO';
+		this.abyssAfter = spawning ? 0 : this.abyssAfter + dt;
+		const abyss = boss ? abyssFrame(boss.introProgress, this.abyssAfter) : ABYSS_AT_REST;
+		const blinkFrame =
+			state !== 'level-clear' && fighting && !doom?.split.active ? boss?.blinkFrame : null;
+		const blink = blinkFrame ? bloodBlinkScene(blinkFrame) : null;
+		const splitWindow = state !== 'level-clear' && fighting && doom?.splitWindow && boss?.isStunned;
+		this.splitLightStart = splitWindow ? (this.splitLightStart ?? time) : null;
 		this.updateGate(grid, fighting ? boss : null, dt);
 		world.setGateOpen(this.gate);
 
@@ -118,27 +165,69 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 		}
 
 		// camera shake moves the world and the actors, never the screen-space overlay
-		const shake = Math.max(boss ? boss.shake : 0, this.fxView.shake);
+		const introShake = spawning ? Math.max(abyss.snapFlash * 0.47, abyss.landFlash * 0.55) : 0;
+		const shake = Math.max(boss?.shake ?? 0, this.fxView.shake, blink?.shake ?? 0, introShake);
 		const amp = shake * shake * layout.tileSize * 0.35;
 		ctx.save();
 		ctx.translate((Math.random() - 0.5) * amp, (Math.random() - 0.5) * amp);
-		world.drawWorld(ctx);
-		world.drawMood(ctx, this.lights(level, state, grid, world.moodStyle.headlight));
+		const { offsetX, offsetY, tileSize } = layout;
+		world.drawBackdrop(ctx, phase >= 3 && !spawning && state === 'playing', (target) => {
+			world.drawWorld(target, abyss);
+			if (blink) drawBlinkPools(target, blink, layout, grid, time, 'floor');
+			this.combatView.drawPickupPads(target);
+			for (const { x, y } of crystals) {
+				drawCrystalSocket(target, offsetX + x * tileSize, offsetY + y * tileSize, tileSize, time);
+			}
+			const lights = this.lights(level, state, grid, world.moodStyle.headlight, blink);
+			this.combatView.addPickupLights(lights, layout);
+			lights.push(...crystals);
+			world.drawMood(target, lights);
+		});
+		const introDrawn = world.drawLairAir(
+			ctx,
+			abyss,
+			spawning && boss && state !== 'level-clear' ? { ...boss.position, phase } : null
+		);
+		if (boss && this.splitLightStart !== null) {
+			const { x, y } = boss.position;
+			const lane = splitLightLane(grid, x, y);
+			splitLight(
+				ctx,
+				layout.offsetX + x * layout.tileSize,
+				layout.offsetY + y * layout.tileSize,
+				layout.tileSize,
+				time - this.splitLightStart,
+				boss.stunLeft * SPLIT_FORM_STUN,
+				lane
+			);
+		}
 
 		// on level clear only the world: the season turn flips it over, actors stay out
 		if (state !== 'level-clear') {
 			this.fxView.drawGround(ctx, layout);
 			this.shared.drawCollectibles(frame, layout);
 			if (doom && level.progress) {
-				this.drawFood(ctx, grid, level.progress, doom.split.active, doom.canEat, layout, time);
+				this.drawFood(
+					ctx,
+					grid,
+					level.progress,
+					level.player,
+					doom.canEat,
+					layout,
+					doom.canEat && !doom.rushActive ? this.shared.attract(frame) : null,
+					frame.pixelRatio,
+					blink
+				);
 			}
-			const split = doom?.split.active ?? false;
+			for (const { x, y } of crystals) {
+				drawCrystalCore(ctx, offsetX + x * tileSize, offsetY + y * tileSize, tileSize, time);
+			}
 			if (doom && split) {
 				this.drawSplit(ctx, doom, layout, time);
 			}
 			if (boss && doom && fighting && !split) {
 				this.combatView.hero = level.player ? level.player.position : null;
-				this.combatView.drawGround(ctx, boss, doom, grid, layout, time);
+				this.combatView.drawGround(ctx, boss, grid, layout, time);
 				const echo = boss.echo;
 				const echoPos = boss.echoPosition();
 				if (echo && echoPos) {
@@ -155,7 +244,14 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 					x: boss.position.x + (r ? r.x * kick : 0),
 					y: boss.position.y + (r ? r.y * kick : 0)
 				};
-				this.bossView.draw(ctx, this.bossSnapshot(level, boss, at, false, 1), layout, time);
+				if (blink) {
+					const player = level.player?.position ?? boss.position;
+					drawBlinkPools(ctx, blink, layout, grid, time, 'back');
+					drawBlinkBoss(ctx, blink, layout, player, time);
+					drawBlinkPools(ctx, blink, layout, grid, time, 'front');
+				} else if (!introDrawn) {
+					this.bossView.draw(ctx, this.bossSnapshot(level, boss, at, false, 1), layout, time);
+				}
 				const S = layout.tileSize;
 				const bx = layout.offsetX + at.x * S;
 				const by = layout.offsetY + at.y * S;
@@ -163,10 +259,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 					omen(ctx, bx, by, S, time, Math.min(1, doom.split.stageElapsed / OMEN_LOOK));
 				}
 				if (boss.isStunned) {
-					stunOverlay(ctx, bx, by, S, time, boss.stunLeft);
-					if (doom.splitWindow) {
-						windowMark(ctx, bx, by, S, time, boss.stunLeft);
-					}
+					stunOverlay(ctx, bx, by, S, time, splitWindow ? 0 : boss.stunLeft);
 				}
 				this.combatView.drawAir(ctx, boss, layout, time);
 			}
@@ -197,21 +290,60 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 		return layout;
 	}
 
-	/** The food (placeholder fang sprites, one cached image) and, in the split, the energizers. */
+	private crystalLights(grid: GridService, progress: LevelProgress): DoomLight[] {
+		const crystals: DoomLight[] = [];
+		for (let y = 0; y < grid.height; y++) {
+			for (let x = 0; x < grid.width; x++) {
+				if (grid.isEnergizer(x, y) && !progress.isCollected(x, y)) {
+					crystals.push({ x: x + 0.5, y: y + 0.5, r: 3.4, tint: 0xf05ae8, a: 0.86 });
+				}
+			}
+		}
+		return crystals;
+	}
+
+	/** Quiet fuel sprites, with a brighter pass along the hero's approach. */
 	private drawFood(
 		ctx: CanvasRenderingContext2D,
 		grid: GridService | null,
 		progress: LevelProgress,
-		split: boolean,
+		player: PlayerService | null,
 		canEat: boolean,
 		layout: GridLayout,
-		time: number
+		attract: ReturnType<SharedLayers['attract']>,
+		pixelRatio: number,
+		blink: BloodBlinkScene | null
 	): void {
 		if (!grid) {
 			return;
 		}
 		const S = layout.tileSize;
-		const sprite = fleshFoodSprite(S);
+		const { quiet, lit } = fuelSprites(S * pixelRatio);
+		const ux = attract ? Math.cos(attract.angle) : 0;
+		const uy = attract ? Math.sin(attract.angle) : 0;
+		const drawFuel = (sprite: HTMLCanvasElement, x: number, y: number): void => {
+			let cx = x + 0.5;
+			let cy = y + 0.5;
+			let scale = 1;
+			if (attract) {
+				const dx = cx - attract.x;
+				const dy = cy - attract.y;
+				const ahead = dx * ux + dy * uy;
+				if (ahead > -0.2 && ahead < 0.9 && Math.abs(dx * uy - dy * ux) < 0.45) {
+					const pull = (1 - Math.max(0, ahead) / 0.9) ** 2;
+					cx -= dx * 0.45 * pull;
+					cy -= dy * 0.45 * pull;
+					scale -= 0.35 * pull;
+				}
+			}
+			ctx.drawImage(
+				sprite,
+				layout.offsetX + (cx - scale / 2) * S,
+				layout.offsetY + (cy - scale / 2) * S,
+				S * scale,
+				S * scale
+			);
+		};
 		// the food he cannot eat now (a full meter, an empty hand) shows faded
 		const faded = canEat ? 1 : 0.45;
 		for (let y = 0; y < grid.height; y += 1) {
@@ -219,17 +351,27 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 				if (progress.isCollected(x, y)) {
 					continue;
 				}
-				const px = layout.offsetX + x * S;
-				const py = layout.offsetY + y * S;
 				if (grid.isDot(x, y)) {
-					ctx.globalAlpha = faded;
-					ctx.drawImage(sprite, px, py, S, S);
+					ctx.globalAlpha = faded * blinkFuelAlpha(blink, x, y);
+					drawFuel(quiet, x, y);
 					ctx.globalAlpha = 1;
-				} else if (split && grid.isEnergizer(x, y)) {
-					drawFleshEnergizer(ctx, px + S / 2, py + S / 2, S, time);
 				}
 			}
 		}
+		if (!canEat || !player?.facing) return;
+		const [dx, dy] = FACING_VECTOR[player.facing];
+		const position = player.position;
+		let x = Math.floor(position.x);
+		let y = Math.floor(position.y);
+		for (let step = 0; step < 4 && grid.isPlayerWalkable(x, y); step++, x += dx, y += dy) {
+			const ahead = (x + 0.5 - position.x) * dx + (y + 0.5 - position.y) * dy;
+			const brightness = fuelLight(ahead) * blinkFuelAlpha(blink, x, y);
+			if (brightness > 0 && grid.isDot(x, y) && !progress.isCollected(x, y)) {
+				ctx.globalAlpha = brightness;
+				drawFuel(lit, x, y);
+			}
+		}
+		ctx.globalAlpha = 1;
 	}
 
 	/** The split: the core where he burst and the four ghosts (or their way back to it). */
@@ -378,6 +520,8 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	/** The baked world is rebuilt only when a new hell level (a new grid) starts. */
 	private worldFor(frame: RenderFrame): DoomWorld {
 		if (!this.world || this.worldGrid !== frame.grid) {
+			this.abyssAfter = 0;
+			this.combatView.resetPickups();
 			const doom = frame.level.doom;
 			const pickupTiles = doom ? doom.pickupList.map((pickup) => pickup.tile) : [];
 			const preview = this.previewWorld;
@@ -430,6 +574,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 		world.update(frame.paused ? 0 : frame.dt);
 		world.drawWorld(frame.ctx);
 		world.drawMood(frame.ctx, []);
+		world.drawLairAir(frame.ctx, ABYSS_AT_REST);
 		world.drawOverlay(frame.ctx);
 		return world.layout;
 	}
@@ -457,7 +602,8 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 		level: LevelLoader,
 		state: PacmanStateName,
 		grid: GridService,
-		ahead: number
+		ahead: number,
+		blink: BloodBlinkScene | null
 	): DoomLight[] {
 		const lights: DoomLight[] = [];
 		const player = level.player;
@@ -466,7 +612,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			lights.push({ x: p.x, y: p.y, r: 6.5, tint: 0xffe2b0, a: 1 });
 			if (ahead > 0 && player.facing) {
 				// a second light thrown along his heading, as far as the corridor goes
-				const v = { UP: [0, -1], DOWN: [0, 1], LEFT: [-1, 0], RIGHT: [1, 0] }[player.facing];
+				const v = FACING_VECTOR[player.facing];
 				for (let d = ahead; d >= 0.5; d -= 0.25) {
 					const x = p.x + v[0] * d;
 					const y = p.y + v[1] * d;
@@ -490,21 +636,11 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			lights.push({ x: core.x + 0.5, y: core.y + 0.5, r: 2.6, tint: 0xff3a2a, a: 0.8 });
 			return lights;
 		}
-		lights.push({ x: boss.position.x, y: boss.position.y, r: 3.2, tint: 0xff3a2a, a: 0.85 });
+		if (blink) lights.push(...blinkLight(blink));
+		else lights.push({ x: boss.position.x, y: boss.position.y, r: 3.2, tint: 0xff3a2a, a: 0.85 });
 		const echo = boss.echoPosition();
 		if (echo) {
 			lights.push({ x: echo.x, y: echo.y, r: 2.6, tint: 0x9a6aff, a: 0.7 });
-		}
-		for (const pickup of doom.pickupList) {
-			if (pickup.visible && pickup.kind) {
-				lights.push({
-					x: pickup.tile.x + 0.5,
-					y: pickup.tile.y + 0.5,
-					r: 2.4,
-					tint: pickupSprite(pickup.kind).glow,
-					a: 0.75
-				});
-			}
 		}
 		for (const shot of doom.shots) {
 			lights.push({ x: shot.x, y: shot.y, r: 3.5, tint: 0x60ff70, a: 1 });

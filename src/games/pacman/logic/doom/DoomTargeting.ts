@@ -2,7 +2,13 @@ import type { GridService } from '../maze/GridService';
 import type { GridPoint } from '../maze/GridModel';
 import type { PlayerService } from '../actors/PlayerService';
 import type { DoomDirection } from './DoomGraph';
-import { adjacentTile, doomTileKey, isCorridorTile, oppositeDirection } from './DoomGraph';
+import {
+	adjacentTile,
+	bfsDistanceFrom,
+	doomTileKey,
+	isCorridorTile,
+	oppositeDirection
+} from './DoomGraph';
 import { tileDistance } from './DoomAttackCore';
 import type { DoomSegment } from './DoomHazards';
 import { distanceRings, straightSegment } from './DoomHazards';
@@ -207,35 +213,95 @@ export function chaseTargetTile(
 	return tile;
 }
 
-/** A junction in blink range, out of the player's line of sight, preferably closer. */
-export function findBlinkTarget(
+const BLINK_DIRECTIONS = ['UP', 'DOWN', 'LEFT', 'RIGHT'] as const;
+
+function isBlinkFloor(grid: GridService, tile: GridPoint): boolean {
+	return isCorridorTile(grid, tile.x, tile.y) && !grid.isVoidBlocked(tile.x, tile.y);
+}
+
+/** Leave in a straight leap across two or three cells of open corridor. */
+export function findBlinkEntrance(
 	grid: GridService,
 	bossTile: GridPoint,
-	playerTile: GridPoint
+	facing: DoomDirection | null
 ): GridPoint | null {
-	const candidates: GridPoint[] = [];
-	for (let y = 0; y < grid.height; y += 1) {
-		for (let x = 0; x < grid.width; x += 1) {
-			if (!isCorridorTile(grid, x, y) || grid.isVoidBlocked(x, y) || grid.exitsCount(x, y) < 3) {
-				continue;
+	let best: GridPoint | null = null;
+	let distance = 1;
+	const directions = facing
+		? [facing, ...BLINK_DIRECTIONS.filter((dir) => dir !== facing)]
+		: BLINK_DIRECTIONS;
+	for (const direction of directions) {
+		let tile = bossTile;
+		for (let step = 1; step <= 3; step++) {
+			tile = adjacentTile(tile, direction);
+			if (!isBlinkFloor(grid, tile)) break;
+			if (step > distance) {
+				best = tile;
+				distance = step;
 			}
-			const dist = tileDistance({ x, y }, playerTile);
-			if (dist < BLINK_DEST_MIN_DIST || dist > BLINK_DEST_MAX_DIST) {
-				continue;
-			}
-			if (seesAlongLine(grid, { x, y }, playerTile)) {
-				continue;
-			}
-			candidates.push({ x, y });
 		}
 	}
-	if (candidates.length === 0) {
-		return null;
+	return best;
+}
+
+/** At most one bend from the player's heading or its reverse, at a true path distance of 6–8. */
+export function findBlinkTarget(
+	grid: GridService,
+	entrance: GridPoint,
+	playerTile: GridPoint,
+	facing: DoomDirection | null,
+	projectedTile: GridPoint = playerTile
+): GridPoint | null {
+	if (!facing) return null;
+	const distances = bfsDistanceFrom(grid, playerTile);
+	const entranceKey = doomTileKey(entrance);
+	const candidates = new Map<string, GridPoint>();
+	let bestDistance = BLINK_DEST_MIN_DIST;
+	const offer = (tile: GridPoint, steps: number): void => {
+		const key = doomTileKey(tile);
+		if (key === entranceKey || steps < bestDistance || distances.get(key) !== steps) return;
+		if (steps > bestDistance) {
+			candidates.clear();
+			bestDistance = steps;
+		}
+		candidates.set(key, tile);
+	};
+	const reverse = oppositeDirection(facing);
+	const turns = BLINK_DIRECTIONS.filter((dir) => dir !== facing && dir !== reverse);
+	for (const direction of [facing, reverse]) {
+		let tile = playerTile;
+		for (let step = 1; step <= BLINK_DEST_MAX_DIST; step++) {
+			tile = adjacentTile(tile, direction);
+			if (!isBlinkFloor(grid, tile)) break;
+			offer(tile, step);
+			for (const turn of turns) {
+				let branch = tile;
+				for (let bent = step + 1; bent <= BLINK_DEST_MAX_DIST; bent++) {
+					branch = adjacentTile(branch, turn);
+					if (!isBlinkFloor(grid, branch)) break;
+					offer(branch, bent);
+				}
+			}
+		}
 	}
-	const bossDist = tileDistance(bossTile, playerTile);
-	const closer = candidates.filter((c) => tileDistance(c, playerTile) < bossDist);
-	const pool = closer.length > 0 ? closer : candidates;
-	return pool[Math.floor(Math.random() * pool.length)];
+	let pool = [...candidates.values()];
+	if (pool.length > 1 && doomTileKey(projectedTile) !== doomTileKey(playerTile)) {
+		const projectedDistances = bfsDistanceFrom(grid, projectedTile);
+		let best = Infinity;
+		const preferred: GridPoint[] = [];
+		for (const tile of pool) {
+			const d = projectedDistances.get(doomTileKey(tile));
+			if (d === undefined) continue;
+			// Aim for a usable interception after the tell, leaving space for the player to react.
+			const score = Math.abs(d - BLINK_DEST_MIN_DIST) + Math.max(0, 4 - d) * 2;
+			if (score > best) continue;
+			if (score < best) preferred.length = 0;
+			best = score;
+			preferred.push(tile);
+		}
+		if (preferred.length > 0) pool = preferred;
+	}
+	return pool[Math.floor(Math.random() * pool.length)] ?? null;
 }
 
 /** True when `from` and `to` share a row or column with open tiles all the way between. */

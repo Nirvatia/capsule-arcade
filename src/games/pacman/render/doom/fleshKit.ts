@@ -1,5 +1,5 @@
 // The hell's «Плоть» kit (the owner's pick in the `hell-kit` prototype, 2026-11-28): the food (a fang in
-// a scrap of gum), the split's energizer (a hot heart), the Sting's bolts,
+// a scrap of gum), the split's energizer (an amber seal), the Sting's bolts,
 // the weapons' pickup icons (the Maw «Жерло» and the Sting «Жало», painted in the -50..50 box of
 // `doomItems`; the Sting's and the ghosts' now in `weaponArt` and `hellActors`). Drawn with
 // `fleshPaint`: light from the upper left, cel bands, an ink line; no red in the items.
@@ -42,101 +42,57 @@ export function drawFleshFood(c: Ctx, x: number, y: number, S: number): void {
 	gloss(c, x - S * 0.03, y - S * 0.02, S * 0.012, S * 0.045, 0.75, 0.15);
 }
 
-function heartPath(c: Ctx, x: number, y: number, r: number): () => void {
-	return () => {
-		c.beginPath();
-		c.moveTo(x, y + r * 1.0);
-		c.bezierCurveTo(
-			x - r * 1.55,
-			y - r * 0.05,
-			x - r * 0.85,
-			y - r * 1.2,
-			x - r * 0.05,
-			y - r * 0.5
-		);
-		c.bezierCurveTo(x + r * 0.85, y - r * 1.2, x + r * 1.55, y - r * 0.05, x, y + r * 1.0);
-		c.closePath();
-	};
-}
-
-/** The energizer's heart: hot and pale enough to stand off the red floor. */
-const HOT_HEART: Tones = { light: '#ffe2d6', mid: '#ff4d4a', shade: '#a01020' };
-
-/**
- * The split's energizer: a hot heart that beats, its veins glowing, its torn vessels capped with
- * bone rings, set on a dark pool of its own so it never sinks into the flesh of the floor.
- */
-export function drawFleshEnergizer(c: Ctx, x: number, y: number, S: number, t: number): void {
-	const beat = 1 + 0.09 * Math.max(0, Math.sin(t * 7)) ** 3;
-	const r = S * 0.27 * beat;
-	c.fillStyle = 'rgba(10,0,3,.6)';
-	c.beginPath();
-	c.ellipse(x + S * 0.03, y + S * 0.05, r * 1.25, r * 1.15, 0, 0, TAU);
-	c.fill();
-	bloom(c, x, y, S * 0.78, '255,130,90', 0.55);
-	for (const [vx, vw] of [
-		[-0.34, 0.14],
-		[0.1, 0.17]
-	] as const) {
-		cel(
-			c,
-			() => {
-				c.beginPath();
-				c.roundRect(x + r * vx, y - r * 1.08, r * vw * 2, r * 0.62, r * 0.1);
-			},
-			{ light: '#ffd0c8', mid: '#e0706a', shade: '#7a1e26' },
-			x + r * (vx + vw),
-			y - r * 0.8,
-			r * 0.3,
-			S,
-			0.6
-		);
-		cel(
-			c,
-			() => {
-				c.beginPath();
-				c.ellipse(x + r * (vx + vw), y - r * 1.08, r * vw * 1.15, r * 0.09, 0, 0, TAU);
-			},
-			BONE,
-			x + r * (vx + vw),
-			y - r * 1.08,
-			r * 0.2,
-			S,
-			0.5
-		);
-	}
-	cel(c, heartPath(c, x, y, r), HOT_HEART, x, y, r, S, 1.1);
-	// glowing veins
+/** The split's energizer: a bronze seal with a pulsing amber inset. */
+export function drawFleshEnergizer(c: Ctx, x: number, y: number, tile: number, t: number): void {
+	const beat = 0.5 + 0.5 * Math.sin(t * 6.8);
 	c.save();
-	heartPath(c, x, y, r)();
-	c.clip();
-	c.strokeStyle = 'rgba(120,10,20,.7)';
-	c.lineWidth = Math.max(2, S * 0.05);
-	const veins = (): void => {
-		c.beginPath();
-		c.moveTo(x - r * 0.05, y - r * 0.45);
-		c.bezierCurveTo(
-			x + r * 0.25,
-			y - r * 0.05,
-			x - r * 0.2,
-			y + r * 0.3,
-			x + r * 0.05,
-			y + r * 0.8
-		);
-		c.moveTo(x + r * 0.12, y + r * 0.05);
-		c.quadraticCurveTo(x + r * 0.5, y + r * 0.05, x + r * 0.7, y - r * 0.3);
-		c.moveTo(x - r * 0.1, y + r * 0.2);
-		c.quadraticCurveTo(x - r * 0.5, y + r * 0.15, x - r * 0.75, y - r * 0.25);
-	};
-	veins();
+	c.translate(x, y);
+	c.scale(tile, tile);
+	bloom(c, 0, 0, 0.34, '255,181,70', 0.3 + 0.17 * beat);
+	c.fillStyle = '#19080b';
+	c.beginPath();
+	c.ellipse(0, 0.16, 0.26, 0.09, 0, 0, TAU);
+	c.fill();
+	c.lineCap = 'round';
+	c.lineJoin = 'round';
+	c.translate(0, -0.032 - 0.025 * beat);
+	c.scale(0.97 + 0.05 * beat, 1 + 0.04 * beat);
+
+	c.beginPath();
+	c.arc(0, 0, 0.249, 0, TAU);
+	const bronze = c.createLinearGradient(-0.15, -0.22, 0.16, 0.21);
+	bronze.addColorStop(0, '#ffe4a3');
+	bronze.addColorStop(0.52, '#eba843');
+	bronze.addColorStop(1, '#9a5429');
+	c.strokeStyle = '#1c090f';
+	c.lineWidth = 0.055;
 	c.stroke();
-	c.strokeStyle = '#ffe48a';
-	c.lineWidth = Math.max(0.9, S * 0.022);
-	veins();
+	c.fillStyle = bronze;
+	c.fill();
+
+	c.fillStyle = '#944728';
+	c.beginPath();
+	c.arc(0, 0, 0.185, 0, TAU);
+	c.fill();
+	c.strokeStyle = '#ffe3a2';
+	c.lineWidth = 0.021 + 0.01 * beat;
 	c.stroke();
+
+	c.strokeStyle = '#ffcb65';
+	c.lineWidth = 0.052 + 0.011 * beat;
+	c.beginPath();
+	c.moveTo(0, -0.097);
+	c.lineTo(0.097, 0);
+	c.lineTo(0, 0.097);
+	c.lineTo(-0.097, 0);
+	c.closePath();
+	c.stroke();
+
+	c.fillStyle = '#fff0bd';
+	c.beginPath();
+	c.arc(0, 0, 0.025 + 0.009 * beat, 0, TAU);
+	c.fill();
 	c.restore();
-	gloss(c, x - r * 0.55, y - r * 0.38, r * 0.22, r * 0.11, 0.9);
-	gloss(c, x - r * 0.25, y - r * 0.62, r * 0.06, r * 0.04, 0.8);
 }
 
 /** The trap's bone: brighter than the food's, it must read on the floor in every state. */
