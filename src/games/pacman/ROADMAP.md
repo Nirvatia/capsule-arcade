@@ -67,8 +67,9 @@ last (see Later).
    Left: the owner's real tracks (the hell's replaces the synthesised placeholder; the station
    next; the seasons optional).
 
-5. **Season sound effects**: listen to the approved dry granular dot sounds over the siren
-   and on a long row of dots. Next sounds to distinguish by ear: energizer, fruit and ghost eaten.
+5. **Season sound effects**: the approved short FM-synth dot sounds are in the game. Listen
+   over the siren on a long row of dots. Next sounds to distinguish by ear: energizer, fruit
+   and ghost eaten.
 
 ## Part II. Boss levels
 

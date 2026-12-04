@@ -798,7 +798,7 @@ chiptune sound (`config/arcadeConfig.ts`).
 Sample sound effects on the season levels and the hell (`static/assets/pacman/sfx/`):
 start jingle, chomp, energizer, ghost eaten, fruit, death, extra life, the siren and the
 scared loop. The arcade synthesises its own (`audio/ArcadeSynth.ts`).
-The four seasons alternate two short, dry granular electronic sounds when the hero eats a dot.
+The four seasons alternate two short FM-synth tones with a rising pitch when the hero eats a dot.
 
 ## 12. Art direction (keep)
 
