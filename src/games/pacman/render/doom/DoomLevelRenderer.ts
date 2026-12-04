@@ -223,6 +223,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 				drawCrystalCore(ctx, offsetX + x * tileSize, offsetY + y * tileSize, tileSize, time);
 			}
 			if (doom && split) {
+				this.combatView.clearMinions();
 				this.drawSplit(ctx, doom, layout, time);
 			}
 			if (boss && doom && fighting && !split) {
@@ -261,7 +262,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 				if (boss.isStunned) {
 					stunOverlay(ctx, bx, by, S, time, splitWindow ? 0 : boss.stunLeft);
 				}
-				this.combatView.drawAir(ctx, boss, layout, time);
+				this.combatView.drawAir(ctx, boss, layout, time, doom.armed !== '');
 			}
 			if (boss && doom && boss.defeated) {
 				this.drawDeath(ctx, level, boss, layout, time);
@@ -395,23 +396,26 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			for (const m of split.mergeFrom) {
 				const x = m.x + (core.x + 0.5 - m.x) * e;
 				const y = m.y + (core.y + 0.5 - m.y) * e;
-				const facing = headingOf(core.x + 0.5 - m.x, core.y + 0.5 - m.y);
-				splitGhost(ctx, m.ghost, X(x), Y(y), S, facing, time, 0, 1 - 0.3 * u);
+				const dx = core.x + 0.5 - m.x;
+				const dy = core.y + 0.5 - m.y;
+				drawGhost(ctx, X(x), Y(y), S, time, {
+					dir: headingOf(dx, dy),
+					kind: (m.ghost % 4) as 0 | 1 | 2 | 3,
+					mode: 'merge',
+					k: u,
+					mergeAngle: Math.atan2(dy, dx)
+				});
 			}
 			return;
 		}
 		for (const { drone, index } of split.ghosts) {
 			const fright = drone.state === 'fright' ? split.fear : 0;
-			splitGhost(
-				ctx,
-				index,
-				X(drone.x),
-				Y(drone.y),
-				S,
-				headingOf(drone.dx, drone.dy),
-				time,
-				fright
-			);
+			drawGhost(ctx, X(drone.x), Y(drone.y), S, time, {
+				dir: headingOf(drone.dx, drone.dy),
+				kind: (index % 4) as 0 | 1 | 2 | 3,
+				mode: fright <= 0 ? 'walk' : fright < 2 ? 'blink' : 'fright',
+				k: 0
+			});
 		}
 	}
 
@@ -522,6 +526,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 		if (!this.world || this.worldGrid !== frame.grid) {
 			this.abyssAfter = 0;
 			this.combatView.resetPickups();
+			this.combatView.clearMinions();
 			const doom = frame.level.doom;
 			const pickupTiles = doom ? doom.pickupList.map((pickup) => pickup.tile) : [];
 			const preview = this.previewWorld;
@@ -686,30 +691,4 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 
 function headingOf(dx: number, dy: number): DoomDirection {
 	return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'RIGHT' : 'LEFT') : dy > 0 ? 'DOWN' : 'UP';
-}
-
-/**
- * A ghost of the split (0 Blinky, 1 Pinky, 2 Inky, 3 Clyde), `scale` on its way back to the core;
- * frightened it is blue, and in its last two seconds of fear it blinks back to its colour.
- */
-function splitGhost(
-	ctx: CanvasRenderingContext2D,
-	index: number,
-	x: number,
-	y: number,
-	S: number,
-	facing: DoomDirection,
-	time: number,
-	fear: number,
-	scale = 1
-): void {
-	// the flayed four (`hellActors.drawGhost`): frightened they shiver blue, blinking white in the
-	// last two seconds; returning to the core (scale < 1) they stretch toward it and fade
-	const merging = scale < 1;
-	drawGhost(ctx, x, y, S, time, {
-		dir: facing,
-		kind: (index % 4) as 0 | 1 | 2 | 3,
-		mode: merging ? 'merge' : fear > 0 ? (fear < 2 ? 'blink' : 'fright') : 'walk',
-		k: merging ? Math.min(1, (1 - scale) / 0.3) : 0
-	});
 }

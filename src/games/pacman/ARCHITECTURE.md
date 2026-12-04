@@ -82,8 +82,10 @@ render/
                    the heartbeat (fleshLive)
                    and shaded by a light map. foundryWalls paints the steel and vents,
                    fleshTeleport draws the tunnel airlocks, and abyssLair draws the shaft in floor
-                   and foreground passes, resampling INTRO progress. Blinky and the imps (HellBlinkyView,
-                   HellImpView over hellActors, drawn anew; the dash's LavaDash kept), combat and
+                   and foreground passes, resampling INTRO progress. hellActors exports the v3
+                   painters (toothBoss, fangImp, splitShard) to the boss, imp and split views.
+                   DoomCombatView plays the imp poses from live brood data and retains removed
+                   imps for their death animation. LavaDash handles the dash. Combat and
                    weapon FX;
                    the boss's dash (doomDashFx: LavaDash, the body turned into a rolling lava
                    ball that lays a cooling track, its timing read from the telegraph's run);

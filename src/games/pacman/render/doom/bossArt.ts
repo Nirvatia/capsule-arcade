@@ -1,9 +1,10 @@
 // The hell's boss and split art (the owner's picks of the `hell-weapons` prototype, 2026-11-28):
 // the stunned boss's skulls and timer ring, the split's window as gold brackets, flesh chips by a
 // hit's strength, the omen's cracks, the core (a heart in a cage of ribs), his forming on it, a
-// flayed ghost eaten. In the «Плоть» language (`fleshPaint`). (x, y) is a centre in px, S the tile.
-import { TAU, bloom, cel, ink, linear, radial, shadow } from './fleshPaint';
+// split shard breaking. (x, y) is a centre in px, S the tile.
+import { TAU, bloom, cel, linear, radial, shadow } from './fleshPaint';
 import type { Ctx, Tones } from './fleshPaint';
+import { actorGlow, INK } from './hellActorPaint';
 
 const BONE: Tones = { light: '#fff4dc', mid: '#e2cba2', shade: '#9a7c58' };
 const BLOOD: Tones = { light: '#ff8a70', mid: '#d0281e', shade: '#6a0810' };
@@ -241,10 +242,7 @@ export function formFlash(c: Ctx, x: number, y: number, S: number, f: number): v
 	c.restore();
 }
 
-/**
- * A flayed ghost eaten in the split: it bursts into flesh, its two eyes fly, and the score rises in
- * bone-white with a dark edge, `f` 0..1.
- */
+/** A core shard breaks into bone and magenta crystal, with the score rising over it. */
 export function ghostEaten(
 	c: Ctx,
 	x: number,
@@ -254,46 +252,39 @@ export function ghostEaten(
 	points: number
 ): void {
 	const a = 1 - f;
-	if (f < 0.25) bloom(c, x, y, S * 0.9, '255,230,210', 0.6 * (1 - f / 0.25));
-	for (let k = 0; k < 9; k += 1) {
-		const ang = (k * TAU) / 9 + 0.2;
-		const d = S * (0.1 + 0.6 * f);
+	c.save();
+	const ease = f * f * (3 - 2 * f);
+	c.strokeStyle = `rgba(216,56,232,${a * 0.75})`;
+	c.lineWidth = Math.max(1.5, S * 0.05 * a);
+	c.beginPath();
+	c.arc(x, y, S * (0.18 + 0.42 * ease), 0, TAU);
+	c.stroke();
+	c.globalAlpha *= Math.min(1, a * 1.3);
+	const distance = S * (0.1 + 0.48 * Math.sqrt(f));
+	const size = S * (0.11 - 0.05 * f);
+	for (let i = 0; i < 8; i += 1) {
+		const angle = (i / 8) * TAU + 0.25;
 		c.save();
-		c.translate(x + Math.cos(ang) * d, y + Math.sin(ang) * d + S * 0.35 * f * f);
-		c.rotate(ang + f * 5);
-		c.globalAlpha *= a;
-		cel(
-			c,
-			() => {
-				c.beginPath();
-				c.ellipse(0, 0, S * 0.07, S * 0.045, 0, 0, TAU);
-			},
-			BLOOD,
-			0,
-			0,
-			S * 0.07,
-			S,
-			0.4
+		c.translate(
+			x + Math.cos(angle) * distance,
+			y + Math.sin(angle) * distance * 0.85 - S * 0.14 * Math.sin(f * Math.PI)
 		);
+		c.rotate(angle + f * 5);
+		c.beginPath();
+		c.moveTo(0, -size);
+		c.lineTo(size * 0.65, 0);
+		c.lineTo(0, size);
+		c.lineTo(-size * 0.65, 0);
+		c.closePath();
+		c.fillStyle = i % 2 === 0 ? '#ff78f0' : '#fff6e4';
+		c.fill();
+		c.strokeStyle = INK;
+		c.lineWidth = Math.max(1.2, S * 0.03);
+		c.stroke();
 		c.restore();
 	}
-	// the two eyes
-	for (const s of [-1, 1]) {
-		const ex = x + s * S * (0.1 + 0.4 * f);
-		const ey = y - S * (0.1 + 0.5 * f - 0.6 * f * f);
-		c.save();
-		c.globalAlpha *= a;
-		c.fillStyle = radial(c, ex, ey, 0, S * 0.08, ['#ffffff', '#e8e0d8']);
-		c.beginPath();
-		c.arc(ex, ey, S * 0.08, 0, TAU);
-		c.fill();
-		ink(c, S, 0.4);
-		c.fillStyle = '#1a0a08';
-		c.beginPath();
-		c.arc(ex + s * S * 0.02, ey, S * 0.035, 0, TAU);
-		c.fill();
-		c.restore();
-	}
+	c.restore();
+	if (f < 0.45) actorGlow(c, 'magenta', x, y, S * 0.75, (1 - f / 0.45) * 0.88);
 	// the score
 	const ty = y - S * (0.3 + 0.6 * f);
 	c.save();

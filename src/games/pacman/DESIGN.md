@@ -288,7 +288,7 @@ pads, and no ghosts but their lord.
     stay locked), pull, cross, void trail; an ash storm rises;
   - phase 3: + split (boss and echo close in from both ends), eruption (a disc around
     Pac-Man, then the ring around it), corruption of the outer corridors (slows; pale hands of the damned reach out of a crack in each tile and grab at the hero), blink,
-    brood (imps: small horned ghosts in Pinky / Inky / Clyde colours); night falls.
+    brood (the three Fanged Imps); night falls.
   - Every attack is telegraphed and checked for fairness: there is always a way out.
   - **Blink.** Blinky dives into a blood pool two or three cells away, then comes out of a
     boiling pool along Pac-Man's heading or behind him. The route is eight walkable cells
@@ -859,14 +859,14 @@ The four seasons alternate two short, dry granular electronic sounds when the he
   owner's pick over the old bone arch, which was seen but did not read as an exit). The heart stays the mint heart
   with a plus. The BFG orb is a pale green-white plasma with a green halo; the berserk's claws
   are orange.
-- **Blinky and the imps (in the game)**: the arcade ghost silhouette, cel-shaded like the
-  heroes (hard tone bands, a thick ink line, a rim light), bone horns, ink brows over yellow eyes.
-  One body colour, the arcade red, in every phase (the other colours are the imps': Pinky's,
-  Inky's and Clyde's, kept with their heading chevron). The phases differ by iron, the maze's own:
-  phase 1 short bone horns; phase 2 an iron helm; phase 3 the helm, cheek plates and long iron
-  horns. No wound, cracks, second pair of horns, glow or flames: each phase adds one thing, so the
-  shape stays readable at one tile. The echo is violet. A red body sinks into the red flesh, so the
-  ink line, the eyes and the rim light carry him.
+- **Blinky and the imps (in the game)** use the owner's `v3.html` character sheet. The Horned
+  Tooth has curled ram horns, a toothy grin and eyes that track the hero. A bone crest and scars
+  mark phase two. Phase three has an ivory hide, charcoal horns and crimson cheek scars. The echo
+  is violet. Bonehead, Big-Ears and Rhinoceros are the three Fanged Imps. They hop, flinch near
+  an armed hero, emerge from a hot slit and break into sparks and smoke.
+- **The split's Core Shards** are four hovering coral-and-bone spheres: Cyclops, Slit, Three-Eye
+  and Maw. Magenta crystal seals their jaws while they are vulnerable. They stretch toward
+  the core during the merge, and a caught shard bursts into bone and crystal.
 - **The boss's dash (in the game, the owner's pick B1 of the `hell-dash` prototype)**: not a
   trail behind the body but a transformation. Over the telegraph's last 0.25 s (the crouch, its
   floor glowing and cracking, comes first) the body shrinks into a red-hot lava ball with a net of

@@ -54,12 +54,9 @@ function modeOf(snap: BossSnapshot, tele: number): { mode: BossMode; k: number }
 }
 
 /**
- * Blinky, lord of hell (the owner's pick of the `hell-actors` prototype): his body and face are
- * `hellActors.drawBoss` (he breathes, leans, tracks the hero with his eyes, crouches before the
- * dash, swells before a cast, squeezes on a hit, slumps stunned, gloats; the phases grow his horns,
- * crack him, add tusks, a second pair of horns and lava). The dash stays the lava ball (`LavaDash`,
- * unchanged): over the wind-up's end he turns into it, rolls, and turns back. The echo is the same
- * body in cold violet.
+ * The Horned Tooth tracks the hero and changes its expression with the fight. The third phase
+ * has an ivory face and charcoal horns. The boss rolls as the lava ball during a dash, and the
+ * echo uses the same body in violet.
  */
 export class HellBlinkyView {
 	private readonly lava = new LavaDash();

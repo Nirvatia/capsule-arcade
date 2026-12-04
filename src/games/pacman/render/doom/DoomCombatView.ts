@@ -3,8 +3,9 @@ import type { GridService } from '../../logic/maze/GridService';
 import type { DoomBossService } from '../../logic/doom/DoomBossService';
 import type { DoomAbilityService } from '../../logic/doom/DoomAbilityService';
 import type { DoomPickupModel } from '../../logic/doom/DoomPickupModel';
+import type { DoomMinion } from '../../logic/doom/DoomMinions';
 import { minionPosition } from '../../logic/doom/DoomMinions';
-import { VOID_FLICKER } from '../../logic/doom/DoomBalance';
+import { BROOD_MINION_LIFETIME, VOID_FLICKER } from '../../logic/doom/DoomBalance';
 import type { DoomLight } from './DoomWorld';
 import { pickupArt } from './pickupArt';
 import {
@@ -27,6 +28,9 @@ import { block, liveTile, sealLocked, sealWarn, warnTile } from './attackArt';
 import { drawSlowHandTile, slowHandGrip, slowHands } from './finaleArt';
 import type { Tile } from './attackArt';
 
+const IMP_SPAWN_TIME = 0.32;
+const IMP_DEATH_TIME = 0.36;
+
 export class DoomCombatView {
 	/** The hero (tile coordinates), whom the slow tiles' hands reach for; set before `drawGround`. */
 	hero: { x: number; y: number } | null = null;
@@ -42,6 +46,11 @@ export class DoomCombatView {
 	>();
 	private pickupsSeen = false;
 	private pickups: PickupVisual[] = [];
+	private readonly minionDeaths = new Map<DoomMinion, number | null>();
+
+	clearMinions(): void {
+		this.minionDeaths.clear();
+	}
 
 	resetPickups(): void {
 		this.arrivals.clear();
@@ -120,10 +129,11 @@ export class DoomCombatView {
 		ctx: CanvasRenderingContext2D,
 		boss: DoomBossService,
 		layout: GridLayout,
-		time: number
+		time: number,
+		heroArmed = false
 	): void {
 		this.drawHazardBlasts(ctx, boss, layout, time);
-		this.drawMinions(ctx, boss, layout, time);
+		this.drawMinions(ctx, boss, layout, time, heroArmed);
 	}
 
 	/** Pull: chains of void dragging the player toward the boss. */
@@ -425,16 +435,32 @@ export class DoomCombatView {
 		ctx.restore();
 	}
 
-	/** Blinky's imps: small horned ghosts, eyes and chevron pointing where they run. */
+	/** Track the last pose long enough to finish the death animation after removal. */
 	private drawMinions(
 		ctx: CanvasRenderingContext2D,
 		boss: DoomBossService,
 		layout: GridLayout,
-		time: number
+		time: number,
+		heroArmed: boolean
 	): void {
 		const s = layout.tileSize;
-		for (const minion of boss.minionList) {
+		const active = boss.minionList;
+		for (const minion of active) {
+			if (minion.lifetime > 0) this.minionDeaths.set(minion, null);
+		}
+		for (const [minion, deathStart] of this.minionDeaths) {
+			const alive = active.includes(minion) && minion.lifetime > 0;
+			const death = alive ? null : (deathStart ?? time);
+			const die = death === null ? 0 : (time - death) / IMP_DEATH_TIME;
+			if (die >= 1) {
+				this.minionDeaths.delete(minion);
+				continue;
+			}
+			this.minionDeaths.set(minion, death);
 			const pos = minionPosition(minion);
+			const spawn = (BROOD_MINION_LIFETIME - minion.lifetime) / IMP_SPAWN_TIME;
+			const scared =
+				heroArmed && this.hero && Math.hypot(pos.x - this.hero.x, pos.y - this.hero.y) <= 2;
 			drawImp(
 				ctx,
 				minion.kind,
@@ -443,7 +469,9 @@ export class DoomCombatView {
 				s,
 				minion.facing,
 				time,
-				Math.min(1, minion.lifetime / 2)
+				alive ? Math.min(1, minion.lifetime / 2) : 1 - die,
+				!alive ? 'die' : spawn < 1 ? 'spawn' : scared ? 'scared' : 'walk',
+				alive ? Math.min(1, spawn) : die
 			);
 		}
 	}
