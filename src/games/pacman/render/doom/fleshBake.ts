@@ -1,7 +1,7 @@
 // The flesh hell, baked once (the owner's accepted scene,
 // `prototypes/pacman/art/hell-flesh-scene.html`, ported from its canvas code). The world is one
 // flesh with no void: a ground of fibres, pores, veins, half-buried ribs and pools of blood; the
-// maze is cut into it, its corridors the same flesh a little darker and wetter; its walls are
+// maze is cut into it, with dark grates in the corridors; its walls are
 // foundry steel, with inset tread plate and furnace vents within the same wall cells;
 // they sit in the floor: the light comes from the top left, a hot seam lies on the floor at the
 // foot of the lit sides, the far sides lie in a cast shadow; the tunnels are iron gateways drawn
@@ -137,6 +137,56 @@ function kindOf(S: GridMatrix, c: number, r: number): Kind {
 
 const tx = (c: number): number => MX + c * SCENE_TILE;
 const ty = (r: number): number => MY + r * SCENE_TILE;
+
+function paintFloorGrate(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	horizontal: boolean,
+	variation: number
+): void {
+	const T = SCENE_TILE;
+	const v = Math.round((variation - 0.5) * 4);
+	ctx.fillStyle = `rgb(${19 + v},${19 + v},${26 + v})`;
+	ctx.fillRect(x, y, T, T);
+
+	const pad = 4.5;
+	const well = T - pad * 2;
+	ctx.fillStyle = '#0c0b11';
+	ctx.fillRect(x + pad, y + pad, well, well);
+	const centerX = x + T / 2;
+	const centerY = y + T / 2;
+	const recess = ctx.createRadialGradient(centerX, centerY, 1, centerX, centerY, T * 0.44);
+	recess.addColorStop(0, 'rgba(38,14,20,0.45)');
+	recess.addColorStop(1, 'rgba(12,11,17,0)');
+	ctx.fillStyle = recess;
+	ctx.fillRect(x + pad, y + pad, well, well);
+
+	ctx.fillStyle = '#16161e';
+	for (let bar = 8.5; bar <= T - 8; bar += 5) {
+		if (horizontal) {
+			ctx.fillRect(x + pad, y + bar, well, 1.8);
+		} else {
+			ctx.fillRect(x + bar, y + pad, 1.8, well);
+		}
+	}
+
+	const rivet = 2.4;
+	ctx.fillStyle = 'rgba(5,5,10,0.8)';
+	for (const [dx, dy] of [
+		[rivet, rivet],
+		[T - rivet, rivet],
+		[rivet, T - rivet],
+		[T - rivet, T - rivet]
+	]) {
+		ctx.beginPath();
+		ctx.arc(x + dx, y + dy, 0.9, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.strokeStyle = 'rgba(5,5,10,0.82)';
+	ctx.lineWidth = 1;
+	ctx.strokeRect(x + 0.5, y + 0.5, T - 1, T - 1);
+}
 
 /** The hot line round the islands: its width, its glow's blur and the warm spread on the floor, px. */
 export interface CordLook {
@@ -402,8 +452,7 @@ export function bakeFlesh(S: GridMatrix, look: Partial<CordLook> = {}): FleshBak
 		g.stroke();
 		pools.push({ x: p[0], y: p[1], r: p[2], ph: pi * 1.7 });
 	});
-	// the ground outside the maze recedes: the corridors are painted from the bare flesh copied
-	// above, so they keep their tone while the background sinks
+	// the ground outside the maze recedes separately from the deck
 	if (st.bgDim > 0) {
 		g.fillStyle = `rgba(8,2,4,${st.bgDim})`;
 		g.fillRect(FRAME.x0, FRAME.y0, FRAME.w, FRAME.h);
@@ -431,8 +480,9 @@ export function bakeFlesh(S: GridMatrix, look: Partial<CordLook> = {}): FleshBak
 	const wallM = maskOf(isWall, 0);
 	const deckM = maskOf(isDeck, 0);
 
-	// the corridor floor: the same flesh as outside, a little darker and wetter
+	// the deck: recessed grates in the corridors, flesh beneath the walls and the lair
 	const ra = rng(17);
+	const rg = rng(607);
 	const arena = layer();
 	{
 		const a = arena.x;
@@ -456,6 +506,8 @@ export function bakeFlesh(S: GridMatrix, look: Partial<CordLook> = {}): FleshBak
 				if (k === 'lair') {
 					a.fillStyle = mixHex('#4a0e14', '#5e1519', ra());
 					a.fillRect(X, Y, T, T);
+				} else if (k === 'floor') {
+					paintFloorGrate(a, X, Y, (c + rr) % 2 === 0, rg());
 				}
 			}
 		}

@@ -78,7 +78,8 @@ render/
                    (`scene.live`) over the mood. Autumn, spring and summer share the corridor
                    floor `sceneFloor` (one opaque tone, a contact shadow, grass at the feet).
   doom/            DoomLevelRenderer, the flesh hell: DoomWorld (camera, mood) over a scene
-                   baked once (fleshBake, with fleshNoise), animated by the heartbeat (fleshLive)
+                   baked once (fleshBake, with fleshNoise and the corridor grates), animated by
+                   the heartbeat (fleshLive)
                    and shaded by a light map. foundryWalls paints the steel and vents,
                    fleshTeleport draws the tunnel airlocks, and abyssLair draws the shaft in floor
                    and foreground passes, resampling INTRO progress. Blinky and the imps (HellBlinkyView,

@@ -86,6 +86,7 @@ last (see Later).
    stop short of the walls, and the boiling exit warns before Blinky emerges.
    The visual pass from `hell-lair-abyss.html` is in the game (2026-12-03): foundry walls,
    lair-focused seams, ember fuel beads, tunnel airlocks and the chained abyss intro.
+   The corridor grates from the owner's `1440p_3.html` are in the game as the floor treatment.
    **The hell, the owner's list (2026-11-27)**: he finds the fight too empty (most of the time you
    wander an empty maze) and the BFG too strong. Done: the BFG's orb 350 to 250 and its tracers 150 to
    100 (six orb hits for the boss, was five), the tar pool keeps a margin from its tile's edge (tested).

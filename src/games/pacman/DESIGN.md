@@ -849,6 +849,8 @@ The four seasons alternate two short, dry granular electronic sounds when the he
 - One style for all of them: a clear silhouette with a wide dark outline, gradient fill,
   a gloss and a glint (`render/common/itemPaint`); the mock-ups' looks are not kept.
 - A boss level ends by the player's choice: the heart (+1 life) or the exit.
+- **The hell's corridor floor** uses dark recessed grates with alternating bar direction,
+  a faint red tint in the slots and four rivets around each tile.
 - **The hell's weapons and pickups (in the game)**: BFG (a steel cannon with a green lens),
   barrel (acid green, a flame mark, a lit fuse), berserk (a cream fist in an orange flame, the same
   as the HUD's icon: a dark iron gauntlet was lost on the grey plates), medkit (white with a red cross), each with a
