@@ -13,7 +13,7 @@ export interface SeasonData {
 }
 
 /** Seasons in season-level order: summer, autumn, winter, spring, and again. */
-const SEASONS: readonly SeasonName[] = ['summer', 'autumn', 'winter', 'spring'];
+export const SEASONS: readonly SeasonName[] = ['summer', 'autumn', 'winter', 'spring'];
 
 const SEASON_MAZE_NAMES: readonly string[] = SEASON_MAZES.map((_, i) => `grid_0${i + 1}`);
 

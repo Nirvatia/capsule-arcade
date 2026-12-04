@@ -1,5 +1,6 @@
 import type { EventBus } from '../engine/EventBus';
 import type { PacmanAudioCue, PacmanEventMap, PacmanStateName } from '../core/Events';
+import { SEASONS } from '../logic/level/SeasonCatalog';
 import { ArcadeSynth } from './ArcadeSynth';
 import { StationSynth } from './StationSynth';
 import { muted, volume } from './audioSettings';
@@ -27,6 +28,7 @@ export const WORLD_MUSIC: Readonly<
 };
 
 const AUDIO_BASE = '/assets/pacman/sfx/';
+const SEASON_DOT_SAMPLES = ['season-dot-1.wav', 'season-dot-2.wav'] as const;
 
 const PRELOAD_FILES: readonly string[] = [
 	'start.wav',
@@ -34,6 +36,7 @@ const PRELOAD_FILES: readonly string[] = [
 	'fright.wav',
 	'eat_dot_0.wav',
 	'eat_dot_1.wav',
+	...SEASON_DOT_SAMPLES,
 	'eat_fruit.wav',
 	'eat_ghost.wav',
 	'death_0.wav',
@@ -50,6 +53,7 @@ const UNLOCK_SOUNDS = [
 	'death_1.wav',
 	'eat_dot_0.wav',
 	'eat_dot_1.wav',
+	...SEASON_DOT_SAMPLES,
 	'eat_fruit.wav',
 	'eat_ghost.wav',
 	'extend.wav',
@@ -68,6 +72,7 @@ export class PacmanAudioPlayer {
 	private state: PacmanStateName = 'menu';
 	private powerActive = false;
 	private dotToggle = false;
+	private seasonDotToggle = false;
 	private deathToggle = false;
 	private readonly unsubscribeState: () => void;
 	private readonly unsubscribeCue: () => void;
@@ -242,6 +247,12 @@ export class PacmanAudioPlayer {
 			return;
 		}
 		if (cue === 'dot') {
+			const world = this.world();
+			if (SEASONS.some((season) => season === world)) {
+				this.seasonDotToggle = !this.seasonDotToggle;
+				this.play(SEASON_DOT_SAMPLES[this.seasonDotToggle ? 0 : 1], 0.55);
+				return;
+			}
 			this.dotToggle = !this.dotToggle;
 			this.play(this.dotToggle ? 'eat_dot_0.wav' : 'eat_dot_1.wav', 0.55);
 			return;

@@ -136,7 +136,8 @@ render/
                    by every world)
 audio/       PacmanAudioPlayer (samples; routes the arcade to ArcadeSynth; a world's own music
              from WORLD_MUSIC loops in place of the siren, paused for the fright and the pause,
-             see OST.md), ArcadeSynth, audioSettings (mute and master volume, in localStorage)
+             see OST.md; season dots alternate between the two preloaded season-dot WAVs),
+             ArcadeSynth, audioSettings (mute and master volume, in localStorage)
 ui/          PacmanUi (HUD + screens + fade over the canvas), hud/ (season/: the HUD of the
              four season worlds, `SeasonHud` in the side margins and `SeasonHudStack` in two bands
              on a taller screen, over `seasonArt` and `seasonThemes`; Hell's `BossHud` uses

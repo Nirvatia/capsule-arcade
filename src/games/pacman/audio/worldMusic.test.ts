@@ -124,3 +124,50 @@ describe('world music', () => {
 		player.destroy();
 	});
 });
+
+it('alternates season dot samples without changing other dot or ability sounds', async () => {
+	vi.resetModules();
+	vi.stubGlobal('localStorage', new FakeStorage());
+	vi.stubGlobal('window', {});
+	const played: string[] = [];
+	class FakeAudio {
+		constructor(private readonly src: string) {}
+
+		play(): Promise<void> {
+			played.push(this.src.split('/').pop()!);
+			return Promise.resolve();
+		}
+
+		pause(): void {}
+	}
+	vi.stubGlobal('Audio', FakeAudio);
+	const { EventBus } = await import('../engine/EventBus');
+	const { PacmanAudioPlayer } = await import('./PacmanAudioPlayer');
+	const events = new EventBus<import('../core/Events').PacmanEventMap>();
+	let world = 'summer';
+	const player = new PacmanAudioPlayer(
+		events,
+		undefined,
+		() => world,
+		() => (world === 'station' ? { infection: 0 } : null)
+	);
+	try {
+		for (world of ['summer', 'autumn', 'winter', 'spring', 'hell', 'hell', 'station']) {
+			events.emit('audio:cue', { cue: 'dot' });
+		}
+		world = 'summer';
+		events.emit('audio:cue', { cue: 'ability-fizzle' });
+		expect(played).toEqual([
+			'season-dot-1.wav',
+			'season-dot-2.wav',
+			'season-dot-1.wav',
+			'season-dot-2.wav',
+			'eat_dot_0.wav',
+			'eat_dot_1.wav',
+			'eat_dot_1.wav'
+		]);
+	} finally {
+		player.destroy();
+		vi.unstubAllGlobals();
+	}
+});
