@@ -15,15 +15,12 @@ import type { DoomSlotItem } from './DoomWeaponModel';
 import type { DoomBossService } from './DoomBossService';
 import { DoomSplitService } from './DoomSplitService';
 import { DoomFoodRegrowth } from './DoomFoodRegrowth';
+import { DoomProjectileHits } from './DoomProjectileHits';
 import { minionPosition } from './DoomMinions';
 import { assertDoomMap } from './DoomMapValidation';
 import {
 	PLAYER_MAX_HP,
 	PLAYER_IFRAMES,
-	BFG_ORB_DAMAGE,
-	BFG_ORB_GLANCE_DAMAGE,
-	BFG_ORB_STUN,
-	BFG_TRACER_DAMAGE,
 	BERSERK_SPEED_MUL,
 	FOOD_PER_SEGMENT,
 	FOOD_SEGMENTS,
@@ -32,15 +29,11 @@ import {
 	SPLIT_WINDOW_MUL,
 	RUSH_DAMAGE,
 	RUSH_STUN,
-	RUSH_TILES,
-	STING_DAMAGE
+	RUSH_TILES
 } from './DoomBalance';
 import type { DebugSink } from '../debug/debugLog';
 import { NO_DEBUG } from '../debug/debugLog';
 
-const BOSS_SHOT_HIT_RADIUS_SQ = 0.25;
-const MINION_SHOT_HIT_RADIUS_SQ = 0.25;
-const BOLT_HIT_RADIUS_SQ = 0.3;
 const RUSH_REACH_SQ = 0.9;
 const RECOIL_LOCK = 0.3;
 /** The unit step of a heading (none: to the right). */
@@ -78,12 +71,12 @@ export class DoomAbilityService {
 	private readonly weapons: DoomWeaponService;
 	private readonly splitValue: DoomSplitService;
 	private readonly foodRegrowth: DoomFoodRegrowth;
+	private readonly projectileHits: DoomProjectileHits;
 	private debug: DebugSink = NO_DEBUG;
 	private playerHpValue = PLAYER_MAX_HP;
 	private playerDeadValue = false;
 	private godModeValue = false;
 	private moveLockTimer = 0;
-	private ballHitBossValue = false;
 	private rushing = false;
 	private rushCounter = false;
 	private rushHit = false;
@@ -95,7 +88,6 @@ export class DoomAbilityService {
 	/** 1 at a refused press, fading: the HUD's dial flashes red. */
 	private refusedValue = 0;
 	private splitWasActive = false;
-	private readonly processedTracers = new Set<DoomBfgTracer>();
 
 	constructor(
 		grid: GridService,
@@ -122,6 +114,7 @@ export class DoomAbilityService {
 		progress.setDotGate(() => this.splitValue.active || this.weaponHasRoom());
 		this.events = events;
 		this.weapons = new DoomWeaponService(grid);
+		this.projectileHits = new DoomProjectileHits(boss, this.weapons);
 		this.pickups = new DoomPickupService(pickupTiles, this.needs());
 		this.splitValue = new DoomSplitService(grid, progress, score, events);
 		this.foodRegrowth = new DoomFoodRegrowth(grid, progress);
@@ -324,7 +317,6 @@ export class DoomAbilityService {
 			// A regrown dot changes the board count but gives no charge to the weapon.
 			this.foodSeen = this.progress.collectedDots;
 		}
-		this.ballHitBossValue = false;
 		this.weapons.update(dt);
 		if (this.weapons.consumeChargeCompleted()) {
 			this.weapons.fireBfg(player);
@@ -367,9 +359,7 @@ export class DoomAbilityService {
 		if (this.boss.consumeHazardHit()) {
 			this.damagePlayer(1, player, 'hazard');
 		}
-		this.resolveShotCollisions();
-		this.resolveBoltCollisions();
-		this.resolveTracerDamage();
+		this.projectileHits.resolve(this.splitWindowValue);
 		this.moveLockTimer = Math.max(0, this.moveLockTimer - dt);
 		player.setMovementLocked(this.weapons.bfgCharging || this.moveLockTimer > 0);
 	}
@@ -473,10 +463,9 @@ export class DoomAbilityService {
 		this.playerHpValue = PLAYER_MAX_HP;
 		this.playerDeadValue = false;
 		this.moveLockTimer = 0;
-		this.ballHitBossValue = false;
 		this.rushing = false;
 		this.splitWasActive = false;
-		this.processedTracers.clear();
+		this.projectileHits.reset();
 		this.progress.clearEnergizers();
 		this.foodSeen = this.progress.collectedDots;
 		this.foodRegrowth.reset();
@@ -590,129 +579,5 @@ export class DoomAbilityService {
 			return mx * mx + my * my < RUSH_REACH_SQ;
 		});
 		return struck;
-	}
-
-	private resolveShotCollisions(): void {
-		const shots = this.weapons.shots;
-		const bossPos = this.boss.position;
-		for (let i = shots.length - 1; i >= 0; i -= 1) {
-			const shot = shots[i];
-			const bdx = shot.x - bossPos.x;
-			const bdy = shot.y - bossPos.y;
-			if (bdx * bdx + bdy * bdy < BOSS_SHOT_HIT_RADIUS_SQ && !this.boss.isBlinkAirborne) {
-				// the real hit only on a stunned boss (the split's window); a glance otherwise
-				const stunned = this.boss.isStunned;
-				this.boss.takeDamage(
-					stunned ? BFG_ORB_DAMAGE : BFG_ORB_GLANCE_DAMAGE,
-					stunned ? 'Maw orb, stunned' : 'Maw orb, glance'
-				);
-				this.boss.applyStun(BFG_ORB_STUN);
-				this.weapons.pushFx({
-					kind: 'maw-hit',
-					x: bossPos.x,
-					y: bossPos.y,
-					dx: shot.vx,
-					dy: shot.vy,
-					detail: stunned ? 'full' : 'glance'
-				});
-				this.weapons.detonateShot(i, stunned ? 'full' : 'glance');
-				this.ballHitBossValue = true;
-				continue;
-			}
-			this.boss.killMinionsWhere((minion) => {
-				const pos = minionPosition(minion);
-				const mdx = shot.x - pos.x;
-				const mdy = shot.y - pos.y;
-				return mdx * mdx + mdy * mdy < MINION_SHOT_HIT_RADIUS_SQ;
-			});
-		}
-	}
-
-	private resolveBoltCollisions(): void {
-		const bolts = this.weapons.bolts;
-		const bossPos = this.boss.position;
-		for (let i = bolts.length - 1; i >= 0; i -= 1) {
-			const bolt = bolts[i];
-			const bdx = bolt.x - bossPos.x;
-			const bdy = bolt.y - bossPos.y;
-			if (
-				bdx * bdx + bdy * bdy < BOLT_HIT_RADIUS_SQ &&
-				!this.boss.defeated &&
-				!this.boss.isBlinkAirborne
-			) {
-				const mul = this.splitWindowValue ? SPLIT_WINDOW_MUL : 1;
-				this.boss.takeDamage(STING_DAMAGE * mul, mul > 1 ? 'Sting, split window' : 'Sting');
-				this.weapons.pushFx({
-					kind: 'sting-hit',
-					x: bolt.x,
-					y: bolt.y,
-					dx: bolt.vx,
-					dy: bolt.vy,
-					seed: bolt.seed,
-					detail: 'boss'
-				});
-				this.weapons.removeBolt(i);
-				continue;
-			}
-			const killed = this.boss.killMinionsWhere((minion) => {
-				const pos = minionPosition(minion);
-				const mdx = bolt.x - pos.x;
-				const mdy = bolt.y - pos.y;
-				if (mdx * mdx + mdy * mdy >= BOLT_HIT_RADIUS_SQ) return false;
-				this.weapons.pushFx({
-					kind: 'sting-hit',
-					x: pos.x,
-					y: pos.y,
-					seed: bolt.seed,
-					detail: 'imp'
-				});
-				return true;
-			});
-			if (killed > 0) {
-				this.weapons.removeBolt(i);
-			}
-		}
-	}
-
-	private resolveTracerDamage(): void {
-		const tracers = this.weapons.tracerList;
-		for (const tracer of tracers) {
-			if (this.processedTracers.has(tracer)) {
-				continue;
-			}
-			this.processedTracers.add(tracer);
-			if (!this.ballHitBossValue && this.tileInTracer(this.boss.tile.x, this.boss.tile.y, tracer)) {
-				this.boss.takeDamage(BFG_TRACER_DAMAGE, 'Maw tracer');
-			}
-			this.boss.killMinionsWhere((minion) => {
-				const pos = minionPosition(minion);
-				return this.tileInTracer(Math.floor(pos.x), Math.floor(pos.y), tracer);
-			});
-		}
-		const active = new Set(tracers);
-		for (const processed of this.processedTracers) {
-			if (!active.has(processed)) {
-				this.processedTracers.delete(processed);
-			}
-		}
-	}
-
-	private tileInTracer(tx: number, ty: number, tracer: DoomBfgTracer): boolean {
-		if (tracer.dx !== 0) {
-			const startX = Math.floor(tracer.x);
-			const lineY = Math.floor(tracer.y);
-			if (ty !== lineY) {
-				return false;
-			}
-			const endX = startX + tracer.dx * tracer.length;
-			return tx >= Math.min(startX, endX) && tx <= Math.max(startX, endX);
-		}
-		const startY = Math.floor(tracer.y);
-		const lineX = Math.floor(tracer.x);
-		if (tx !== lineX) {
-			return false;
-		}
-		const endY = startY + tracer.dy * tracer.length;
-		return ty >= Math.min(startY, endY) && ty <= Math.max(startY, endY);
 	}
 }
