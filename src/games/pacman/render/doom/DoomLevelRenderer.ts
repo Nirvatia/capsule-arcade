@@ -22,12 +22,8 @@ import { DoomWorld } from './DoomWorld';
 import type { DoomLight } from './DoomWorld';
 import { drawCrystalCore, drawCrystalSocket } from './crystalEnergizer';
 import { SPLIT_FEAR, SPLIT_MERGE } from '../../logic/doom/DoomBalance';
-import { drawStingNeedle } from './stingArt';
 import { fuelLight, fuelSprites } from './fuelArt';
-import { drawMawCharge } from './mawArt';
-import { MEDKIT_HEAL_TIME, drawHealAura, drawHealCrests } from './medkitFx';
-import { drawBerserkRush, drawCounterWindow } from './berserkArt';
-import { dirAngle } from './hellGhost';
+import { DoomHeroView } from './DoomHeroView';
 import { WeaponFxView, hitStrength } from './WeaponFxView';
 import { core as drawCore } from './bossArt';
 import { BOSS_NIGHT_TINT } from './bossVisibility';
@@ -79,18 +75,12 @@ function splitLightLane(grid: GridService, x: number, y: number) {
 
 export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	private readonly shared: SharedLayers;
+	private readonly heroView: DoomHeroView;
 	private readonly fxView = new DoomFxView();
 	private readonly weaponFx = new WeaponFxView();
 	private recoil: { x: number; y: number; amount: number; t: number } | null = null;
 	private gloatUntil = -1;
 	private now = 0;
-	private heroKick: {
-		until: number;
-		duration: number;
-		strength: number;
-		x: number;
-		y: number;
-	} | null = null;
 	private abyssAfter = 0;
 	/** When and where the boss died: his death plays, then his pool stays with his horns. */
 	private death: { start: number; x: number; y: number } | null = null;
@@ -105,7 +95,6 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	private bossHitFlash = 0;
 	private stingFlash = 0;
 	private mawFlash = 0;
-	private healStarted = -Infinity;
 	private world: DoomWorld | null = null;
 	private worldGrid: GridService | null = null;
 	/** The hell world shown by the season turn before the hell level exists. */
@@ -113,12 +102,11 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	private lastPlayerPos: { x: number; y: number } | null = null;
 	/** How far the lair's gate is open (the boss, his echo and the imps open it). */
 	private gate = 0;
-	/** When the current rush started (render time), or -1. */
-	private rushStart: { x: number; y: number; time: number; heading: number } | null = null;
 	private gateOf: { grid: GridService; tiles: Point[]; side: 1 | -1 } | null = null;
 
 	constructor(shared: SharedLayers) {
 		this.shared = shared;
+		this.heroView = new DoomHeroView(shared);
 	}
 
 	render(frame: RenderFrame): GridLayout {
@@ -133,11 +121,9 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			this.echoBossView.reset();
 			this.echoBeforeMeeting = null;
 			this.dashMeeting = null;
-			this.heroKick = null;
+			this.heroView.reset();
 			this.stingFlash = 0;
 			this.mawFlash = 0;
-			this.healStarted = -Infinity;
-			this.rushStart = null;
 		}
 		const doom = level.doom;
 		const phase = boss ? boss.phase : 1;
@@ -165,29 +151,9 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			for (const event of doom.consumeFx()) {
 				this.fxView.spawn(event);
 				this.weaponFx.spawn(event);
-				if (event.kind === 'rush') {
-					this.rushStart = {
-						x: event.x,
-						y: event.y,
-						time,
-						heading: Math.atan2(event.dy ?? 0, event.dx ?? 1)
-					};
-				}
 				if (event.kind === 'player-hit' || event.kind === 'bite') {
 					// he got the hero: he gloats for a moment
 					this.gloatUntil = time + GLOAT_TIME;
-					if (event.kind === 'bite') {
-						const x = event.dx ?? 0;
-						const y = event.dy ?? 0;
-						const length = Math.hypot(x, y) || 1;
-						this.heroKick = {
-							until: time + 0.38,
-							duration: 0.38,
-							strength: 0.16,
-							x: -x / length,
-							y: -y / length
-						};
-					}
 				}
 				const strength = hitStrength(event);
 				if (strength > 0 && boss && level.player) {
@@ -197,36 +163,12 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 					const d = Math.hypot(b.x - p.x, b.y - p.y) || 1;
 					this.recoil = { x: (b.x - p.x) / d, y: (b.y - p.y) / d, amount: 0.06 * strength, t: 0 };
 				}
-				if (
-					event.kind === 'sting-fire' &&
-					(!this.heroKick || time >= this.heroKick.until || this.heroKick.duration < 0.2)
-				) {
-					this.heroKick = {
-						until: time + 0.14,
-						duration: 0.14,
-						strength: 0.1,
-						x: -(event.dx ?? 0),
-						y: -(event.dy ?? 0)
-					};
-				}
 				if (event.kind === 'sting-hit' && event.detail === 'boss') this.stingFlash = 1;
 				if (event.kind === 'maw-hit') this.mawFlash = 1;
 				if (event.kind === 'boss-hit' || event.kind === 'rush-hit' || event.kind === 'maw-hit') {
 					this.bossHitFlash = 1;
 				}
-				if (event.kind === 'bfg-fire') {
-					this.shared.fireBurst();
-					if (!this.shared.paintsHeroRecoil) {
-						this.heroKick = {
-							until: time + 0.26,
-							duration: 0.26,
-							strength: 0.24,
-							x: -(event.dx ?? 0),
-							y: -(event.dy ?? 0)
-						};
-					}
-				}
-				if (event.kind === 'pickup' && event.detail === 'medkit') this.healStarted = time;
+				this.heroView.onEffect(event, time);
 			}
 			this.fxView.update(dt);
 			this.weaponFx.update(dt);
@@ -403,20 +345,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 				if (player && boss && fighting && !split) {
 					this.combatView.drawPull(ctx, boss, player.position, layout, time);
 				}
-				const healAge = time - this.healStarted;
-				if (player && healAge < MEDKIT_HEAL_TIME) {
-					const hop = healAge < 0.44 ? -Math.sin((healAge / 0.44) * Math.PI) * tileSize * 0.18 : 0;
-					const x = offsetX + player.position.x * tileSize;
-					const y = offsetY + player.position.y * tileSize;
-					drawHealAura(ctx, x, y + hop, tileSize, healAge);
-					ctx.save();
-					ctx.translate(0, hop);
-					this.drawHero(frame, layout, doom, time, corridorClip);
-					ctx.restore();
-					drawHealCrests(ctx, x, y + hop, tileSize, healAge);
-				} else {
-					this.drawHero(frame, layout, doom, time, corridorClip);
-				}
+				this.heroView.draw(frame, layout, doom, corridorClip);
 				if (player && boss && fighting && !split) {
 					if (boss.corruption > 0) {
 						this.corruptionView.drawCling(ctx, player.position, layout, time);
@@ -425,7 +354,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 				}
 			}
 			if (doom) {
-				this.drawBolts(ctx, doom, layout, time, corridorClip);
+				this.fxView.drawBolts(ctx, doom.bolts, layout, time, corridorClip);
 				this.fxView.draw(
 					ctx,
 					layout,
@@ -577,120 +506,6 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	}
 
 	/** The Sting's bolts. */
-	private drawBolts(
-		ctx: CanvasRenderingContext2D,
-		doom: DoomAbilityService,
-		layout: GridLayout,
-		time: number,
-		clip: Path2D
-	): void {
-		const tile = layout.tileSize;
-		for (const bolt of doom.bolts) {
-			const distance = Math.hypot(bolt.x - bolt.startX, bolt.y - bolt.startY);
-			if (distance < 0.46) continue;
-			drawStingNeedle(
-				ctx,
-				layout.offsetX + bolt.x * tile,
-				layout.offsetY + bolt.y * tile,
-				tile,
-				time,
-				bolt.seed,
-				Math.atan2(bolt.vy, bolt.vx),
-				distance * tile,
-				clip
-			);
-		}
-	}
-
-	/**
-	 * The hero, or during the berserk's rush the three-blade vortex he spins into (it grows in over the
-	 * first moment); a gold ring round him while a rush would be a counter (the boss's attack is live).
-	 */
-	private drawHero(
-		frame: RenderFrame,
-		layout: GridLayout,
-		doom: DoomAbilityService | null,
-		time: number,
-		clip: Path2D
-	): void {
-		const player = frame.level.player;
-		const rushing = Boolean(doom?.rushActive && player);
-		if (!rushing) {
-			if (this.rushStart) {
-				// the rush is over: he is back where the saw stopped, his old tail must not stay behind
-				this.shared.cutHeroTrail();
-			}
-			this.rushStart = null;
-			const boss = frame.level.doomBoss;
-			if (doom?.rushReady && doom.counterWindow && player && boss) {
-				const tile = layout.tileSize;
-				drawCounterWindow(
-					frame.ctx,
-					layout.offsetX + player.position.x * tile,
-					layout.offsetY + player.position.y * tile,
-					layout.offsetX + boss.position.x * tile,
-					layout.offsetY + boss.position.y * tile,
-					tile,
-					time,
-					clip
-				);
-			}
-			const kick = this.heroKick;
-			if (kick && player && time < kick.until) {
-				const tile = layout.tileSize;
-				const x = layout.offsetX + player.position.x * tile;
-				const y = layout.offsetY + player.position.y * tile;
-				const age = 1 - (kick.until - time) / kick.duration;
-				const bump = Math.sin(age * Math.PI) * tile * kick.strength;
-				frame.ctx.save();
-				frame.ctx.translate(x + kick.x * bump, y + kick.y * bump);
-				const wince = (1 - age) * kick.strength;
-				frame.ctx.scale(1 + 0.5 * wince, 1 - 0.8 * wince);
-				frame.ctx.translate(-x, -y);
-				this.shared.drawPlayer(frame, layout);
-				frame.ctx.restore();
-			} else {
-				this.shared.drawPlayer(frame, layout);
-			}
-		}
-		if (!doom || !player) {
-			return;
-		}
-		const S = layout.tileSize;
-		const x = layout.offsetX + player.position.x * S;
-		const y = layout.offsetY + player.position.y * S;
-		if (rushing) {
-			const position = player.position;
-			const start = (this.rushStart ??= {
-				x: position.x,
-				y: position.y,
-				time,
-				heading: dirAngle(player.facing ?? 'RIGHT')
-			});
-			const forward =
-				(position.x - start.x) * Math.cos(start.heading) +
-				(position.y - start.y) * Math.sin(start.heading);
-			drawBerserkRush(
-				frame.ctx,
-				x,
-				y,
-				S,
-				time,
-				time - start.time,
-				forward * S,
-				start.heading,
-				doom.rushIsCounter,
-				clip
-			);
-			return;
-		}
-
-		const facing = player.facing ?? 'RIGHT';
-		if (doom.bfgCharging) {
-			drawMawCharge(frame.ctx, x, y, S, time, doom.bfgChargeProgress, dirAngle(facing), clip);
-		}
-	}
-
 	/** The boss's death plays where he fell; the pool stays on the floor. */
 	private drawDeath(
 		ctx: CanvasRenderingContext2D,

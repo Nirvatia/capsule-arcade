@@ -2,7 +2,8 @@ import {
 	BFG_SHOT_LIFETIME,
 	type DoomFxEvent,
 	type DoomBfgShot,
-	type DoomBfgTracer
+	type DoomBfgTracer,
+	type DoomStingBolt
 } from '../../logic/doom/DoomWeaponService';
 import type { GridLayout } from '../maze/GridView';
 import { glowTexture } from './DoomSprites';
@@ -16,6 +17,7 @@ import {
 	drawSplitBurst
 } from './doomBossVfxArt';
 import { drawMawOrb, drawMawTracers } from './mawArt';
+import { drawStingNeedle } from './stingArt';
 
 interface Particle {
 	x: number;
@@ -187,6 +189,31 @@ export class DoomFxView {
 	}
 
 	/** Projectiles, lightning and every burst, drawn over the actors. */
+	drawBolts(
+		ctx: CanvasRenderingContext2D,
+		bolts: readonly DoomStingBolt[],
+		layout: GridLayout,
+		time: number,
+		clip: Path2D
+	): void {
+		const tile = layout.tileSize;
+		for (const bolt of bolts) {
+			const distance = Math.hypot(bolt.x - bolt.startX, bolt.y - bolt.startY);
+			if (distance < 0.46) continue;
+			drawStingNeedle(
+				ctx,
+				layout.offsetX + bolt.x * tile,
+				layout.offsetY + bolt.y * tile,
+				tile,
+				time,
+				bolt.seed,
+				Math.atan2(bolt.vy, bolt.vx),
+				distance * tile,
+				clip
+			);
+		}
+	}
+
 	draw(
 		ctx: CanvasRenderingContext2D,
 		layout: GridLayout,
