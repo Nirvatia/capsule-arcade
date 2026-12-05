@@ -2,7 +2,7 @@ import type { GridService } from '../maze/GridService';
 import type { GridPoint } from '../maze/GridModel';
 import type { PlayerService } from '../actors/PlayerService';
 import type { DoomDirection } from './DoomGraph';
-import { adjacentTile, bfsDistanceFrom, doomTileKey, isCorridorTile } from './DoomGraph';
+import { adjacentTile, isCorridorTile } from './DoomGraph';
 import { chooseChaseDirection } from './DoomMovement';
 import { DoomBossModel } from './DoomBossModel';
 import type { DoomAttackKind } from './DoomAttackCore';
@@ -23,7 +23,6 @@ import {
 	VOID_DURATION,
 	VOID_COOLDOWN,
 	BLINK_TIMING,
-	BLINK_DEST_MAX_DIST,
 	BLINK_COOLDOWN,
 	BROOD_TELEGRAPH,
 	BROOD_RECOVER,
@@ -59,22 +58,13 @@ import { DoomArena } from './DoomArena';
 import type { DoomEcho, PendingSeal, VoidCell } from './DoomArena';
 import { DoomMinionSwarm } from './DoomMinionSwarm';
 import { planAttack } from './DoomAttackPlanner';
-import { chaseTargetTile, findBlinkTarget, playerTileOf } from './DoomTargeting';
+import { chaseTargetTile, playerTileOf } from './DoomTargeting';
+import { DoomBlink } from './DoomBlink';
+import type { DoomBlinkFrame } from './DoomBlink';
 
 export type { DoomEcho, PendingSeal, VoidCell } from './DoomArena';
 
-interface BlinkAttack {
-	readonly origin: GridPoint;
-	readonly entrance: GridPoint;
-	exit: GridPoint | null;
-	exitAt: number;
-	returning: boolean;
-	checkedBreach: boolean;
-}
-
-export interface DoomBlinkFrame extends Readonly<BlinkAttack> {
-	readonly time: number;
-}
+export type { DoomBlinkFrame } from './DoomBlink';
 
 function noCooldowns(): Record<DoomAttackKind, number> {
 	const result = {} as Record<DoomAttackKind, number>;
@@ -100,8 +90,7 @@ export class DoomBossService {
 	private attackRetryTimer = 0;
 	private personalCooldowns: Record<DoomAttackKind, number> = noCooldowns();
 	private splitSegment: DoomSegment | null = null;
-	private blinkAttack: BlinkAttack | null = null;
-	private blinkContactGrace = false;
+	private readonly blink: DoomBlink;
 	/** The board was cleared after the boss fell (once). */
 	private defeatCleared = false;
 	private lastAttackKind: DoomAttackKind | null = null;
@@ -123,6 +112,7 @@ export class DoomBossService {
 		this.model = new DoomBossModel(spawn);
 		this.arena = new DoomArena(grid);
 		this.swarm = new DoomMinionSwarm(grid);
+		this.blink = new DoomBlink(grid, this.model);
 	}
 
 	get hp(): number {
@@ -218,19 +208,11 @@ export class DoomBossService {
 	}
 
 	get isBlinkAirborne(): boolean {
-		return this.model.attackKind === 'blink' && this.model.state === 'ACTIVE';
+		return this.blink.airborne;
 	}
 
 	get blinkFrame(): DoomBlinkFrame | null {
-		const attack = this.blinkAttack;
-		if (!attack || this.model.attackKind !== 'blink') return null;
-		const timer = this.model.stateTimer;
-		if (this.model.state === 'TELEGRAPH') return { ...attack, time: timer };
-		if (this.model.state === 'ACTIVE') return { ...attack, time: BLINK_TIMING.jump + timer };
-		if (this.model.state === 'RECOVER') {
-			return { ...attack, time: attack.exitAt + BLINK_TIMING.land - BLINK_TIMING.warning + timer };
-		}
-		return null;
+		return this.blink.frame;
 	}
 
 	get minionList(): readonly DoomMinion[] {
@@ -479,8 +461,7 @@ export class DoomBossService {
 		this.arena.reset();
 		this.defeatCleared = false;
 		this.splitSegment = null;
-		this.blinkAttack = null;
-		this.blinkContactGrace = false;
+		this.blink.reset();
 		this.attackRetryTimer = 0;
 		this.lastAttackKind = null;
 		this.bossContactHitValue = false;
@@ -523,7 +504,7 @@ export class DoomBossService {
 			this.model.voidTrailActive = true;
 			this.model.voidTrailTimer = VOID_DURATION[pi];
 		} else if (kind === 'blink') {
-			this.model.beginActive(BLINK_TIMING.land - BLINK_TIMING.jump);
+			this.blink.enterActive();
 		} else if (kind === 'brood') {
 			this.model.beginActive(0.1);
 			this.swarm.spawn(this.model.tile, this.model.hp);
@@ -587,93 +568,15 @@ export class DoomBossService {
 				this.model.attackKind = null;
 			}
 		} else if (kind === 'blink') {
-			this.updateBlink(player);
+			if (this.blink.update(player, () => this.playerSpeedFactor(player))) {
+				this.finishAttack(BLINK_TIMING.recover, 1);
+			}
 		} else if (kind === 'brood') {
 			if (this.model.stateTimer >= this.model.activeDuration) {
 				this.finishAttack(BROOD_RECOVER, 1.0);
 			}
 		} else if (this.model.stateTimer >= this.model.activeDuration) {
 			this.finishAttack(RIFT_RECOVER, RECOVER_DAMAGE_MUL);
-		}
-	}
-
-	private updateBlink(player: PlayerService): void {
-		const attack = this.blinkAttack;
-		if (!attack) {
-			this.finishAttack(BLINK_TIMING.recover, 1);
-			return;
-		}
-
-		const t = BLINK_TIMING.jump + this.model.stateTimer;
-		if (t < attack.exitAt) return;
-		const available = (tile: GridPoint): boolean => {
-			const { x, y } = player.position;
-			return (
-				isCorridorTile(this.grid, tile.x, tile.y) &&
-				!this.grid.isVoidBlocked(tile.x, tile.y) &&
-				Math.hypot(tile.x + 0.5 - x, tile.y + 0.5 - y) > 0.85
-			);
-		};
-		const returnThroughEntrance = (): void => {
-			attack.exitAt = t;
-			attack.exit = available(attack.entrance) ? attack.entrance : attack.origin;
-			attack.returning = true;
-		};
-		const chooseExit = (): GridPoint | null => {
-			const tile = playerTileOf(player);
-			let projected = tile;
-			const direction = player.facing;
-			if (direction && !player.isMovementLocked) {
-				const travel =
-					player.baseSpeed *
-					this.playerSpeedFactor(player) *
-					(BLINK_TIMING.land - BLINK_TIMING.warning);
-				for (let step = 0; step < Math.floor(travel); step++) {
-					const next = adjacentTile(projected, direction);
-					if (!isCorridorTile(this.grid, next.x, next.y) || this.grid.isVoidBlocked(next.x, next.y))
-						break;
-					projected = next;
-				}
-			}
-			return findBlinkTarget(this.grid, attack.entrance, tile, direction, projected);
-		};
-		if (!attack.exit) {
-			const target = chooseExit();
-			if (!target || !available(target)) {
-				returnThroughEntrance();
-				return;
-			}
-			// Start at the actual simulation tick that commits the destination.
-			attack.exitAt = t;
-			attack.exit = target;
-		}
-		const exitTime = t - attack.exitAt + BLINK_TIMING.warning;
-		if (exitTime < BLINK_TIMING.breach) return;
-		if (!attack.returning && !available(attack.exit)) {
-			returnThroughEntrance();
-			return;
-		}
-		if (!attack.returning && !attack.checkedBreach) {
-			attack.checkedBreach = true;
-			const distance = bfsDistanceFrom(this.grid, playerTileOf(player)).get(
-				doomTileKey(attack.exit)
-			);
-			if (distance === undefined || distance > BLINK_DEST_MAX_DIST + 2) {
-				const target = chooseExit();
-				if (target && available(target)) {
-					// A replacement pool gets a full warning before the boss can emerge.
-					attack.exitAt = t;
-					attack.exit = target;
-				} else {
-					returnThroughEntrance();
-				}
-				return;
-			}
-		}
-		if (exitTime >= BLINK_TIMING.land) {
-			this.blinkContactGrace = !available(attack.exit);
-			this.model.teleportTo(attack.exit);
-			this.finishAttack(BLINK_TIMING.recover, 1);
 		}
 	}
 
@@ -796,15 +699,7 @@ export class DoomBossService {
 		} else if (chosen === 'voidTrail') {
 			this.model.beginTelegraph('voidTrail', VOID_TELEGRAPH);
 		} else if (chosen === 'blink' && plan.blinkEntrance) {
-			this.blinkAttack = {
-				origin: this.model.tile,
-				entrance: plan.blinkEntrance,
-				exit: null,
-				exitAt: BLINK_TIMING.warning,
-				returning: false,
-				checkedBreach: false
-			};
-			this.model.beginTelegraph('blink', BLINK_TIMING.jump);
+			this.blink.start(plan.blinkEntrance);
 		} else if (chosen === 'brood') {
 			this.model.beginTelegraph('brood', BROOD_TELEGRAPH);
 		}
@@ -857,11 +752,8 @@ export class DoomBossService {
 		const playerPos = player.position;
 		const dx = playerPos.x - bossPos.x;
 		const dy = playerPos.y - bossPos.y;
-		if (this.blinkContactGrace) {
-			this.blinkContactGrace = dx * dx + dy * dy < CONTACT_DISTANCE * CONTACT_DISTANCE;
-			return;
-		}
-		if (dx * dx + dy * dy < CONTACT_DISTANCE * CONTACT_DISTANCE) {
+		const inRange = dx * dx + dy * dy < CONTACT_DISTANCE * CONTACT_DISTANCE;
+		if (!this.blink.blocksContact(inRange) && inRange) {
 			this.bossContactHitValue = true;
 		}
 	}
