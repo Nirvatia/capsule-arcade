@@ -25,19 +25,15 @@ import {
 import type { Lane } from './doomRift';
 import { CROSS_ACTIVE } from '../../logic/doom/DoomBalance';
 import { block, liveTile, sealLocked, sealWarn, warnTile } from './attackArt';
-import { drawSlowHandTile, slowHandGrip, slowHands } from './finaleArt';
-import type { Tile } from './attackArt';
 
 const IMP_SPAWN_TIME = 0.32;
 const IMP_DEATH_TIME = 0.36;
 
 export class DoomCombatView {
-	/** The hero (tile coordinates), whom the slow tiles' hands reach for; set before `drawGround`. */
+	/** The hero (tile coordinates), used to aim the imps' reaction. */
 	hero: { x: number; y: number } | null = null;
 
 	private readonly scars = new RiftScars();
-	private idleHands: CanvasRenderingContext2D | null = null;
-	private idleHandsFrame = -1;
 	/** When the cross's burst was first seen, for its short fade. */
 	private crossT0 = -1;
 	private readonly arrivals = new Map<
@@ -114,7 +110,6 @@ export class DoomCombatView {
 		layout: GridLayout,
 		time: number
 	): void {
-		this.drawCorruption(ctx, boss, grid, layout, time);
 		this.drawVoidCells(ctx, boss, layout, time);
 		this.drawPendingSeals(ctx, boss, layout, time);
 		this.scars.track(boss.hazardList, time);
@@ -195,67 +190,6 @@ export class DoomCombatView {
 			ctx.fill();
 		}
 		ctx.restore();
-	}
-
-	/** Phase 3: hands of the damned reach out of the outer corridors' tiles (they slow the player). */
-	private drawCorruption(
-		ctx: CanvasRenderingContext2D,
-		boss: DoomBossService,
-		grid: GridService,
-		layout: GridLayout,
-		time: number
-	): void {
-		if (boss.corruption <= 0) {
-			return;
-		}
-		const tiles: Tile[] = [];
-		for (let y = 0; y < grid.height; y += 1) {
-			for (let x = 0; x < grid.width; x += 1) {
-				if (boss.isCorrupted(x, y)) {
-					tiles.push({ c: x, r: y });
-				}
-			}
-		}
-		if (!tiles.length) return;
-		const { offsetX, offsetY, tileSize } = layout;
-		this.idleHands ??= document.createElement('canvas').getContext('2d');
-		const atlas = this.idleHands;
-		if (!atlas) {
-			slowHands(ctx, tiles, offsetX, offsetY, tileSize, time, this.hero);
-			return;
-		}
-		// The idle sway depends on column and time, so one animated row serves every slow tile.
-		const size = Math.max(1, Math.ceil(tileSize * Math.abs(ctx.getTransform().a)));
-		const frame = Math.floor(time * 30);
-		if (atlas.canvas.width !== grid.width * size || atlas.canvas.height !== size) {
-			atlas.canvas.width = grid.width * size;
-			atlas.canvas.height = size;
-			this.idleHandsFrame = -1;
-		}
-		if (frame !== this.idleHandsFrame) {
-			atlas.clearRect(0, 0, atlas.canvas.width, size);
-			for (let c = 0; c < grid.width; c++) {
-				drawSlowHandTile(atlas, { c, r: 0 }, 0, 0, size, time, null);
-			}
-			this.idleHandsFrame = frame;
-		}
-		for (const tile of tiles) {
-			if (slowHandGrip(tile, this.hero) > 0) {
-				drawSlowHandTile(ctx, tile, offsetX, offsetY, tileSize, time, this.hero);
-			} else {
-				ctx.drawImage(
-					atlas.canvas,
-					tile.c * size,
-					0,
-					size,
-					size,
-					offsetX + tile.c * tileSize,
-					offsetY + tile.r * tileSize,
-					tileSize,
-					tileSize
-				);
-			}
-		}
 	}
 
 	private drawPendingSeals(

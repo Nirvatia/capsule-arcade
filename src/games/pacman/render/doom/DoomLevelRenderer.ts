@@ -5,6 +5,7 @@ import type { DoomBossService } from '../../logic/doom/DoomBossService';
 import type { PacmanStateName } from '../../core/Events';
 import { DoomFxView } from './DoomFxView';
 import { DoomCombatView } from './DoomCombatView';
+import { DoomCorruptionView } from './DoomCorruptionView';
 import { ABYSS_AT_REST, abyssFrame } from './abyssLair';
 import {
 	bloodBlinkScene,
@@ -85,6 +86,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	private readonly bossView = new HellBlinkyView();
 	private readonly echoBossView = new HellBlinkyView();
 	private readonly combatView = new DoomCombatView();
+	private readonly corruptionView = new DoomCorruptionView();
 	private bossHitFlash = 0;
 	private world: DoomWorld | null = null;
 	private worldGrid: GridService | null = null;
@@ -204,6 +206,9 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 
 		// on level clear only the world: the season turn flips it over, actors stay out
 		if (state !== 'level-clear') {
+			if (boss && fighting && !split) {
+				this.corruptionView.draw(ctx, boss, grid, layout, time, level.player?.position ?? null);
+			}
 			this.fxView.drawGround(ctx, layout);
 			this.shared.drawCollectibles(frame, layout);
 			if (doom && level.progress) {
@@ -276,6 +281,9 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 					this.combatView.drawPull(ctx, boss, player.position, layout, time);
 				}
 				this.drawHero(frame, layout, doom, time);
+				if (player && boss && boss.corruption > 0 && fighting && !split) {
+					this.corruptionView.drawCling(ctx, player.position, layout, time);
+				}
 			}
 			if (doom) {
 				this.drawBolts(ctx, doom, layout);

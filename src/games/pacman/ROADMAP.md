@@ -150,12 +150,12 @@ last (see Later).
      forms on it; a ghost
      eaten bursts into flesh, its eyes fly and its score rises. Left: his look in play (seen in the
      browser: the omen); the four running back are the merge as before;
-   - **the finale and the slow: done** (2026-11-28, same page, in the game as `render/doom/finaleArt`):
+   - **the finale: done** (2026-11-28, same page, in the game as `render/doom/finaleArt`):
      his death (he swells under turning beams, bursts white with two shock rings, flesh flung far, his
      horns thrown high, blood rain; the pool with his horns stays), the hell's heart (+1 life, a red
      heart in a white bone frame) and exit (an iron hatch open on gold light) in place of the shared
-     ones, and the phase-3 slow drawn as pale hands of the damned out of a crack, reaching for the
-     hero on their tile (the tar is gone; the sinews, the chains and the bog were the other three).
+     ones. The phase-3 slow uses the owner's `HELL_BOSS_ATTACK_1.html` (2026-12-06):
+     connected dark blood with bubbles, hands and sticky strands that react to the approaching hero.
      **The art pass is complete.** Then from his play (2026-11-28): all four eaten gives his last
      weapon back charged; the hero's trail is cut after a rush (it was left behind); a spent weapon is
      tossed back and sinks into the floor; a refused press draws nothing on the field (the click and

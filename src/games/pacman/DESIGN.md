@@ -287,7 +287,7 @@ pads, and no ghosts but their lord.
   - phase 2: + seals (the junctions ahead of Pac-Man burn, a hit if standing on one, then
     stay locked), pull, cross, void trail; an ash storm rises;
   - phase 3: + split (boss and echo close in from both ends), eruption (a disc around
-    Pac-Man, then the ring around it), corruption of the outer corridors (slows; pale hands of the damned reach out of a crack in each tile and grab at the hero), blink,
+    Pac-Man, then the ring around it), corruption of the outer corridors (slows), blink,
     brood (the three Fanged Imps); night falls.
   - Every attack is telegraphed and checked for fairness: there is always a way out.
   - **Blink.** Blinky dives into a blood pool two or three cells away, then comes out of a
@@ -887,8 +887,9 @@ The four seasons alternate two short FM-synth tones with a rising pitch when the
   closes and the star is drawn stroke by stroke on a darkened tile; once locked it is a dark plate
   with the whole glyph, a temporary wall that does no harm. _A void cell_ left by the boss is an
   iron shutter with braces, rivets and a dim red sigil, also a temporary wall. _Slowing_ (the
-  corrupted corridors of phase 3): black glossy tar with bubbles, clipped to its tiles, nothing
-  burns. _The pull_ is unchanged (cords with ember beads).
+  corrupted corridors of phase 3): connected pools of dark blood ripple and bubble quietly. As the
+  hero nears, the veins brighten and crimson hands and sticky strands reach toward the hero. All
+  of the effect is clipped to corrupted corridor tiles. _The pull_ uses cords with ember beads.
 - **The hell's heroes (final, as they are)**: the season heroes (the owner's decision: they stay as they are, no hell mark, no armor) plus one thing the hell adds, the BFG charge: the body swells and the mouth gapes, a green ring closes in on it, a glow lights the throat, white-hot at the end; the release is a recoil and a flash. The berserk is the rage look (his flare). The rolling ball at the rifts is the heroes' own.
 - **The hell's night and storm.** A dark maroon wash is cut by a light map that follows the
   corridors from the player, the boss, pickups and bursts. The lair seam, furnace vents and
