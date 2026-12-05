@@ -1,6 +1,15 @@
 import type { DoomTile, DoomDirection } from './DoomGraph';
 import { adjacentTile } from './DoomGraph';
 import {
+	BLINK_COOLDOWN,
+	BROOD_COOLDOWN,
+	CROSS_COOLDOWN,
+	ERUPTION_COOLDOWN,
+	PULL_COOLDOWN,
+	RIFT_COOLDOWN,
+	SEAL_COOLDOWN,
+	SPLIT_COOLDOWN,
+	VOID_COOLDOWN,
 	BLINK_WEIGHTS,
 	BROOD_WEIGHTS,
 	CROSS_WEIGHTS,
@@ -38,6 +47,19 @@ export const DOOM_ATTACK_KINDS: readonly DoomAttackKind[] = [
 	'split',
 	'eruption'
 ];
+
+/** Cooldown measured after an attack enters recovery. Dash uses the shared attack timer. */
+export const ATTACK_COOLDOWNS: Readonly<Partial<Record<DoomAttackKind, number>>> = {
+	cross: CROSS_COOLDOWN,
+	voidTrail: VOID_COOLDOWN,
+	blink: BLINK_COOLDOWN,
+	brood: BROOD_COOLDOWN,
+	rift: RIFT_COOLDOWN,
+	seal: SEAL_COOLDOWN,
+	pull: PULL_COOLDOWN,
+	split: SPLIT_COOLDOWN,
+	eruption: ERUPTION_COOLDOWN
+};
 
 export type DoomAttackWeights = Readonly<Record<DoomAttackKind, number>>;
 

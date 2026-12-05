@@ -6,7 +6,7 @@ import { chooseChaseDirection } from './DoomMovement';
 import { DoomBossModel } from './DoomBossModel';
 import { DoomBossDash } from './DoomBossDash';
 import type { DoomAttackKind } from './DoomAttackCore';
-import { DOOM_ATTACK_KINDS, tileDistance } from './DoomAttackCore';
+import { ATTACK_COOLDOWNS, DOOM_ATTACK_KINDS, tileDistance } from './DoomAttackCore';
 import type { DoomHazard, DoomSegment } from './DoomHazards';
 import {
 	bossChaseSpeed,
@@ -18,15 +18,11 @@ import {
 	CROSS_TELEGRAPH,
 	CROSS_ACTIVE,
 	CROSS_RECOVER,
-	CROSS_COOLDOWN,
 	VOID_TELEGRAPH,
 	VOID_DURATION,
-	VOID_COOLDOWN,
 	BLINK_TIMING,
-	BLINK_COOLDOWN,
 	BROOD_TELEGRAPH,
 	BROOD_RECOVER,
-	BROOD_COOLDOWN,
 	RECOVER_DAMAGE_MUL,
 	ATTACK_RETRY_INTERVAL,
 	PHASE_THRESHOLDS,
@@ -34,19 +30,14 @@ import {
 	RIFT_TELEGRAPH,
 	RIFT_ACTIVE,
 	RIFT_RECOVER,
-	RIFT_COOLDOWN,
 	SEAL_TELEGRAPH,
-	SEAL_COOLDOWN,
 	PULL_TELEGRAPH,
 	PULL_DURATION,
-	PULL_COOLDOWN,
 	SPLIT_TELEGRAPH,
 	SPLIT_RECOVER,
-	SPLIT_COOLDOWN,
 	ERUPTION_TELEGRAPH,
 	ERUPTION_WAVE_GAP,
 	ERUPTION_ACTIVE,
-	ERUPTION_COOLDOWN,
 	SHAKE_TRANSITION,
 	SHAKE_SPLIT
 } from './DoomBalance';
@@ -565,29 +556,8 @@ export class DoomBossService {
 		this.model.beginRecover(recoverDuration, damageMultiplier);
 		if (this.model.attackKind) {
 			this.lastAttackKind = this.model.attackKind;
-			this.setPersonalCooldown(this.model.attackKind);
-		}
-	}
-
-	private setPersonalCooldown(kind: DoomAttackKind): void {
-		if (kind === 'cross') {
-			this.personalCooldowns.cross = CROSS_COOLDOWN;
-		} else if (kind === 'voidTrail') {
-			this.personalCooldowns.voidTrail = VOID_COOLDOWN;
-		} else if (kind === 'blink') {
-			this.personalCooldowns.blink = BLINK_COOLDOWN;
-		} else if (kind === 'brood') {
-			this.personalCooldowns.brood = BROOD_COOLDOWN;
-		} else if (kind === 'rift') {
-			this.personalCooldowns.rift = RIFT_COOLDOWN;
-		} else if (kind === 'seal') {
-			this.personalCooldowns.seal = SEAL_COOLDOWN;
-		} else if (kind === 'pull') {
-			this.personalCooldowns.pull = PULL_COOLDOWN;
-		} else if (kind === 'split') {
-			this.personalCooldowns.split = SPLIT_COOLDOWN;
-		} else if (kind === 'eruption') {
-			this.personalCooldowns.eruption = ERUPTION_COOLDOWN;
+			const cooldown = ATTACK_COOLDOWNS[this.model.attackKind];
+			if (cooldown !== undefined) this.personalCooldowns[this.model.attackKind] = cooldown;
 		}
 	}
 
