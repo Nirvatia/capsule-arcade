@@ -2,10 +2,11 @@ import { glowTexture } from '../common/textures';
 import { smoothstep } from '../common/trailRibbon';
 import { inkDroplet } from './doomPhantomFx';
 import { lightGlow } from './hellGhost';
-import { paintSpentGauntlet, paintSpentSting } from './pickupArt';
+import { paintSpentGauntlet, paintSpentMaw, paintSpentSting } from './pickupArt';
 
 type Ctx = CanvasRenderingContext2D;
-type PaintedPickup = 'berserk' | 'plasma';
+type PaintedWeapon = 'berserk' | 'plasma' | 'bfg';
+type PaintedPickup = PaintedWeapon | 'medkit';
 
 const INK = '#110206';
 const TAU = Math.PI * 2;
@@ -39,6 +40,22 @@ const palettes = {
 		steam: 0xc2e4ee,
 		spentSpark: '#9ef6ff',
 		paintSpent: paintSpentSting
+	},
+	bfg: {
+		inward: '121,255,151',
+		outward: '158,255,183',
+		arrivalGlow: '72,255,118',
+		collectRim: '182,255,201',
+		collectGlow: '72,255,118',
+		sparks: ['#ecfff0', '#46ff80'],
+		steam: 0xb8e4c4,
+		spentSpark: '#9effb8',
+		paintSpent: paintSpentMaw
+	},
+	medkit: {
+		inward: '255,112,130',
+		outward: '255,196,208',
+		arrivalGlow: '255,86,108'
 	}
 } as const;
 
@@ -96,7 +113,7 @@ export function drawWeaponCollect(
 	y: number,
 	tile: number,
 	progress: number,
-	kind: PaintedPickup,
+	kind: PaintedWeapon,
 	clip?: Path2D
 ): void {
 	const palette = palettes[kind];
@@ -137,7 +154,7 @@ export function drawSpentWeapon(
 	tile: number,
 	heading: number,
 	progress: number,
-	kind: PaintedPickup,
+	kind: PaintedWeapon,
 	clip?: Path2D
 ): void {
 	const palette = palettes[kind];

@@ -382,7 +382,13 @@ from (unchanged); the **split** is the phase change, plain Pac-Man with a window
     still for its charge (0.8 s), then the orb: **400 damage only on a stunned boss** (the split's
     window, or a rush's or an orb's stun), **150 otherwise** (a glance), and a 1 s stun; the tracers
     along the corridors as before.
-  - **Medkit**: only when hurt (+1 HP), 15–20 s after he is hurt, on its own wait.
+    A green sphere boils at the muzzle, releases with a recoil ring, and sheds ionized sparks as
+    it flies. On impact the real tracer corridors light up from the point of detonation. A glance
+    throws a compact crescent, while a full hit adds wider shock rings and flying armor fragments.
+    The cannon rises from an emerald implosion, then bounces and vents steam when spent.
+  - **Medkit**: only when hurt (+1 HP), 15–20 s after he is hurt, on its own wait. The case
+    arrives in a rose implosion. On pickup, two heartbeat rings and rising crosses follow the
+    healed hero through a short hop.
     The armour and the snare were dropped (2026-11-28: too many things, no hierarchy).
 
 ## 7a. The station (boss level)

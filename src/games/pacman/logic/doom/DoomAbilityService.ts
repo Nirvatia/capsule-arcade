@@ -634,14 +634,15 @@ export class DoomAbilityService {
 					stunned ? 'Maw orb, stunned' : 'Maw orb, glance'
 				);
 				this.boss.applyStun(BFG_ORB_STUN);
-				this.weapons.pushFx({ kind: 'boss-hit', x: bossPos.x, y: bossPos.y });
 				this.weapons.pushFx({
 					kind: 'maw-hit',
 					x: bossPos.x,
 					y: bossPos.y,
+					dx: shot.vx,
+					dy: shot.vy,
 					detail: stunned ? 'full' : 'glance'
 				});
-				this.weapons.detonateShot(i);
+				this.weapons.detonateShot(i, stunned ? 'full' : 'glance');
 				this.ballHitBossValue = true;
 				continue;
 			}

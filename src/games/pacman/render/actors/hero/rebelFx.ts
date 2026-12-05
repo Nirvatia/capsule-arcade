@@ -1,3 +1,4 @@
+import { drawMawCharge } from '../../doom/mawArt';
 // Canvas effects from the Blitz and Kira character sheet.
 import { clamp01 } from './Hero';
 import type { RebelKind } from './rebelArt';
@@ -77,7 +78,7 @@ function disc(ctx: Ctx, x: number, y: number, radius: number, fill: string): voi
 }
 
 export function paintRebelCharge(
-	ctx: Ctx,
+	ctx: CanvasRenderingContext2D,
 	x: number,
 	y: number,
 	tile: number,
@@ -85,51 +86,7 @@ export function paintRebelCharge(
 	t: number,
 	charge: number
 ): void {
-	const muzzleX = x + Math.cos(angle) * tile * 0.54;
-	const muzzleY = y + Math.sin(angle) * tile * 0.54;
-	const r = tile * (0.06 + 0.16 * charge) * (1 + Math.sin(t * 36) * 0.08);
-	stampRebelGlow(ctx, 'bfg', muzzleX, muzzleY, tile * (0.28 + 0.34 * charge), 0.72 * charge);
-	ctx.save();
-	const alpha = ctx.globalAlpha;
-	for (let i = 0; i < 6; i++) {
-		const phase = 1 - ((t * 3.2 + i / 6) % 1);
-		const a = (i / 6) * TAU + t * 2.4;
-		const d = r + phase * tile * 0.36;
-		ctx.globalAlpha = alpha * phase * charge;
-		disc(
-			ctx,
-			muzzleX + Math.cos(a) * d,
-			muzzleY + Math.sin(a) * d,
-			Math.max(1.1, tile * 0.028 * phase),
-			'#9effb8'
-		);
-	}
-	ctx.globalAlpha = alpha;
-	disc(ctx, muzzleX, muzzleY, r, '#36f06e');
-	ctx.strokeStyle = INK;
-	ctx.lineWidth = Math.max(1.3, tile * 0.036);
-	ctx.stroke();
-	disc(ctx, muzzleX - r * 0.2, muzzleY - r * 0.2, r * 0.48, '#eaffef');
-	ctx.restore();
-}
-
-export function paintRebelShot(ctx: Ctx, x: number, y: number, tile: number, angle: number): void {
-	const radius = tile * 0.2;
-	stampRebelGlow(ctx, 'bfg', x, y, tile * 0.55, 0.78);
-	ctx.save();
-	ctx.globalCompositeOperation = 'source-over';
-	ctx.translate(x, y);
-	ctx.rotate(angle);
-	ctx.fillStyle = 'rgba(54,240,110,0.55)';
-	ctx.beginPath();
-	ctx.ellipse(-radius * 0.6, 0, radius * 1.9, radius * 0.58, 0, 0, TAU);
-	ctx.fill();
-	disc(ctx, 0, 0, radius, '#48ff80');
-	ctx.strokeStyle = INK;
-	ctx.lineWidth = Math.max(1.3, tile * 0.035);
-	ctx.stroke();
-	disc(ctx, 0, 0, radius * 0.52, '#ffffff');
-	ctx.restore();
+	drawMawCharge(ctx, x, y, tile, t, charge, angle);
 }
 
 export function paintRebelImpact(

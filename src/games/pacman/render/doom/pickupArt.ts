@@ -22,10 +22,12 @@ function iconShadow(c: Ctx, y: number, rx: number, ry: number, a = 0.72): void {
 	c.fill();
 }
 
-function paintBfgArt(ctx: Ctx, time: number, bob: number, animated: boolean): void {
+function paintBfgArt(ctx: Ctx, time: number, bob: number, animated: boolean, spent = false): void {
 	const pulse = animated ? 0.78 + 0.22 * Math.sin(time * 5.2) : 1;
-	iconShadow(ctx, 41, 31 - bob * 0.8, 6.2, 0.7);
-	bloom(ctx, 2, -2 + bob, 44, '86,255,98', 0.28 * pulse);
+	if (!spent) {
+		iconShadow(ctx, 41, 31 - bob * 0.8, 6.2, 0.7);
+		bloom(ctx, 2, -2 + bob, 44, '86,255,98', 0.28 * pulse);
+	}
 
 	ctx.save();
 	ctx.translate(0, 1 + bob);
@@ -43,7 +45,14 @@ function paintBfgArt(ctx: Ctx, time: number, bob: number, animated: boolean): vo
 			ctx.lineTo(-42, 13);
 			ctx.closePath();
 		},
-		linear(ctx, -42, -14, -24, 19, ['#e8f0f6', '#9faab8', '#545e6a']),
+		linear(
+			ctx,
+			-42,
+			-14,
+			-24,
+			19,
+			spent ? ['#666d73', '#464d54'] : ['#e8f0f6', '#9faab8', '#545e6a']
+		),
 		5
 	);
 
@@ -57,7 +66,7 @@ function paintBfgArt(ctx: Ctx, time: number, bob: number, animated: boolean): vo
 			ctx.lineTo(-23, 34);
 			ctx.closePath();
 		},
-		linear(ctx, 0, 13, 0, 34, ['#828e9b', '#3d4550']),
+		linear(ctx, 0, 13, 0, 34, spent ? ['#505762', '#2c3138'] : ['#828e9b', '#3d4550']),
 		4.8
 	);
 
@@ -75,7 +84,7 @@ function paintBfgArt(ctx: Ctx, time: number, bob: number, animated: boolean): vo
 			ctx.lineTo(-16, -18);
 			ctx.closePath();
 		},
-		linear(ctx, 0, -31, 0, -18, ['#f4f8fb', '#b4bfc9']),
+		linear(ctx, 0, -31, 0, -18, spent ? ['#717780', '#525a62'] : ['#f4f8fb', '#b4bfc9']),
 		4.4
 	);
 
@@ -85,27 +94,34 @@ function paintBfgArt(ctx: Ctx, time: number, bob: number, animated: boolean): vo
 			ctx.beginPath();
 			ctx.roundRect(-27, -20, 47, 37, 6);
 		},
-		linear(ctx, 0, -20, 0, 17, ['#eef4f9', '#9ba7b4', '#47505c']),
+		linear(ctx, 0, -20, 0, 17, spent ? ['#626a72', '#262b32'] : ['#eef4f9', '#9ba7b4', '#47505c']),
 		5.2
 	);
 
-	ctx.fillStyle = 'rgba(255,255,255,.78)';
+	ctx.fillStyle = spent ? '#777e84' : 'rgba(255,255,255,.78)';
 	ctx.fillRect(-23, -17, 38, 3.5);
 
-	bloom(ctx, -4, -1, 25, '94,255,82', 0.65 * pulse);
+	if (!spent) bloom(ctx, -4, -1, 25, '94,255,82', 0.65 * pulse);
 	inkPart(
 		ctx,
 		() => {
 			ctx.beginPath();
 			ctx.roundRect(-21, -12, 31, 22, 5);
 		},
-		radial(ctx, -6, -2, 2, 20, ['#f4ffdc', '#72ff56', '#1eb828', '#0a4c14']),
+		radial(
+			ctx,
+			-6,
+			-2,
+			2,
+			20,
+			spent ? ['#465e4c', '#121d16'] : ['#f4ffdc', '#72ff56', '#1eb828', '#0a4c14']
+		),
 		3.8
 	);
 
 	ctx.fillStyle = '#1c2228';
 	for (const rx of [-13, -5, 3]) ctx.fillRect(rx, -12, 3.4, 22);
-	ctx.fillStyle = 'rgba(255,255,255,.88)';
+	ctx.fillStyle = spent ? '#586759' : 'rgba(255,255,255,.88)';
 	ctx.fillRect(-18, -9, 24, 3);
 
 	inkPart(
@@ -114,7 +130,7 @@ function paintBfgArt(ctx: Ctx, time: number, bob: number, animated: boolean): vo
 			ctx.beginPath();
 			ctx.roundRect(17, -15, 16, 28, 3);
 		},
-		linear(ctx, 0, -15, 0, 13, ['#dce4ec', '#7c8896', '#373f4a']),
+		linear(ctx, 0, -15, 0, 13, spent ? ['#59616a', '#3c434c'] : ['#dce4ec', '#7c8896', '#373f4a']),
 		4.8
 	);
 
@@ -132,22 +148,35 @@ function paintBfgArt(ctx: Ctx, time: number, bob: number, animated: boolean): vo
 			ctx.lineTo(29, 13);
 			ctx.closePath();
 		},
-		linear(ctx, 29, -23, 43, 21, ['#f6fafe', '#aab6c2', '#4d5662']),
+		linear(
+			ctx,
+			29,
+			-23,
+			43,
+			21,
+			spent ? ['#727880', '#545c64'] : ['#f6fafe', '#aab6c2', '#4d5662']
+		),
 		4.8
 	);
 
-	bloom(ctx, 40, -1, 20, '120,255,96', 0.86 * pulse);
-	inkPart(
-		ctx,
-		() => {
-			ctx.beginPath();
-			ctx.ellipse(37.5, -0.5, 5.2, 12.5, 0, 0, TAU);
-		},
-		radial(ctx, 37, -1, 1, 13, ['#ffffff', '#a8ff7c', '#26d436']),
-		3.2
-	);
+	if (!spent) {
+		bloom(ctx, 40, -1, 20, '120,255,96', 0.86 * pulse);
+		inkPart(
+			ctx,
+			() => {
+				ctx.beginPath();
+				ctx.ellipse(37.5, -0.5, 5.2, 12.5, 0, 0, TAU);
+			},
+			radial(ctx, 37, -1, 1, 13, ['#ffffff', '#a8ff7c', '#26d436']),
+			3.2
+		);
+	}
 
 	ctx.restore();
+}
+
+export function paintSpentMaw(ctx: Ctx): void {
+	paintBfgArt(ctx, 0, 0, false, true);
 }
 
 function paintPlasmaArt(

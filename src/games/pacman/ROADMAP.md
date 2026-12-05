@@ -168,6 +168,8 @@ last (see Later).
      Stun, split, bite, hit and death use the owner's `HELL_BOSS_VFX.html` (2026-12-06).
      The berserk's vortex, counter and gauntlet effects use the owner's `HELL_WEAPON_BERSERK.html`.
      The Sting's muzzle, needle, impacts and rifle effects use the owner's `HELL_WEAPON_STING.html`.
+     The Maw's charge, orb, beams and impacts, its cannon pickup, and the medkit use the owner's
+     `HELL_WEAPON_MAW.html`.
      Left: the owner's look at their poses in play.
      **Earlier mock-ups** (`prototypes/pacman/hell-phase`, built from the game's own hell):
      (1) **food** for the empty maze. Round one (souls, bones, eyes): the souls' glow hurt the eyes, the

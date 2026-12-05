@@ -43,7 +43,7 @@ function playerView(skin: HeroSkin, ms: boolean): HeroView {
  */
 export class SharedLayers {
 	private readonly skin = readHeroSkin();
-	readonly paintsHeroCharge = this.skin === 'rebel';
+	readonly paintsHeroRecoil = this.skin === 'rebel';
 	private readonly heroView = playerView(this.skin, false);
 	private readonly msHeroView = playerView(this.skin, true);
 	private readonly fruitView = new FruitView();

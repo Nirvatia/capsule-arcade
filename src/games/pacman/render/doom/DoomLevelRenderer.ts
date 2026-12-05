@@ -24,7 +24,8 @@ import { drawCrystalCore, drawCrystalSocket } from './crystalEnergizer';
 import { SPLIT_FEAR, SPLIT_MERGE } from '../../logic/doom/DoomBalance';
 import { drawStingNeedle } from './stingArt';
 import { fuelLight, fuelSprites } from './fuelArt';
-import { mawCharge } from './weaponArt';
+import { drawMawCharge } from './mawArt';
+import { MEDKIT_HEAL_TIME, drawHealAura, drawHealCrests } from './medkitFx';
 import { drawBerserkRush, drawCounterWindow } from './berserkArt';
 import { dirAngle } from './hellGhost';
 import { WeaponFxView, hitStrength } from './WeaponFxView';
@@ -103,6 +104,8 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	private readonly corruptionView = new DoomCorruptionView();
 	private bossHitFlash = 0;
 	private stingFlash = 0;
+	private mawFlash = 0;
+	private healStarted = -Infinity;
 	private world: DoomWorld | null = null;
 	private worldGrid: GridService | null = null;
 	/** The hell world shown by the season turn before the hell level exists. */
@@ -132,6 +135,8 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			this.dashMeeting = null;
 			this.heroKick = null;
 			this.stingFlash = 0;
+			this.mawFlash = 0;
+			this.healStarted = -Infinity;
 			this.rushStart = null;
 		}
 		const doom = level.doom;
@@ -205,14 +210,25 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 					};
 				}
 				if (event.kind === 'sting-hit' && event.detail === 'boss') this.stingFlash = 1;
-				if (event.kind === 'boss-hit' || event.kind === 'rush-hit') {
+				if (event.kind === 'maw-hit') this.mawFlash = 1;
+				if (event.kind === 'boss-hit' || event.kind === 'rush-hit' || event.kind === 'maw-hit') {
 					this.bossHitFlash = 1;
 				}
 				if (event.kind === 'bfg-fire') {
 					this.shared.fireBurst();
+					if (!this.shared.paintsHeroRecoil) {
+						this.heroKick = {
+							until: time + 0.26,
+							duration: 0.26,
+							strength: 0.24,
+							x: -(event.dx ?? 0),
+							y: -(event.dy ?? 0)
+						};
+					}
 				}
+				if (event.kind === 'pickup' && event.detail === 'medkit') this.healStarted = time;
 			}
-			this.fxView.update(dt, doom.shots);
+			this.fxView.update(dt);
 			this.weaponFx.update(dt);
 			if (this.recoil) {
 				this.recoil.t += dt;
@@ -222,6 +238,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			}
 			this.bossHitFlash = Math.max(0, this.bossHitFlash - dt / 0.32);
 			this.stingFlash = Math.max(0, this.stingFlash - dt / 0.28);
+			this.mawFlash = Math.max(0, this.mawFlash - dt / 0.42);
 		}
 
 		// camera shake moves the world and the actors, never the screen-space overlay
@@ -284,7 +301,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			if (boss && fighting && !split) {
 				this.corruptionView.draw(ctx, boss, grid, layout, time, level.player?.position ?? null);
 			}
-			this.fxView.drawGround(ctx, layout, corridorClip);
+			this.fxView.drawGround(ctx, layout, corridorClip, doom?.tracerList);
 			this.shared.drawCollectibles(frame, layout);
 			if (doom && level.progress) {
 				this.drawFood(
@@ -386,7 +403,20 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 				if (player && boss && fighting && !split) {
 					this.combatView.drawPull(ctx, boss, player.position, layout, time);
 				}
-				this.drawHero(frame, layout, doom, time, corridorClip);
+				const healAge = time - this.healStarted;
+				if (player && healAge < MEDKIT_HEAL_TIME) {
+					const hop = healAge < 0.44 ? -Math.sin((healAge / 0.44) * Math.PI) * tileSize * 0.18 : 0;
+					const x = offsetX + player.position.x * tileSize;
+					const y = offsetY + player.position.y * tileSize;
+					drawHealAura(ctx, x, y + hop, tileSize, healAge);
+					ctx.save();
+					ctx.translate(0, hop);
+					this.drawHero(frame, layout, doom, time, corridorClip);
+					ctx.restore();
+					drawHealCrests(ctx, x, y + hop, tileSize, healAge);
+				} else {
+					this.drawHero(frame, layout, doom, time, corridorClip);
+				}
 				if (player && boss && fighting && !split) {
 					if (boss.corruption > 0) {
 						this.corruptionView.drawCling(ctx, player.position, layout, time);
@@ -400,9 +430,9 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 					ctx,
 					layout,
 					doom.shots,
-					doom.tracerList,
-					this.shared.paintsHeroCharge,
-					corridorClip
+					[],
+					corridorClip,
+					fighting ? boss?.position : undefined
 				);
 				this.weaponFx.draw(ctx, layout, corridorClip);
 			}
@@ -656,8 +686,8 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 		}
 
 		const facing = player.facing ?? 'RIGHT';
-		if (doom.bfgCharging && !this.shared.paintsHeroCharge) {
-			mawCharge(frame.ctx, x, y, S, facing, doom.bfgChargeProgress);
+		if (doom.bfgCharging) {
+			drawMawCharge(frame.ctx, x, y, S, time, doom.bfgChargeProgress, dirAngle(facing), clip);
 		}
 	}
 
@@ -890,6 +920,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			look: Math.atan2(target.y - at.y, target.x - at.x),
 			hit: echo ? 0 : Math.max(this.bossHitFlash, this.stingFlash * 0.55),
 			stingFlash: echo ? 0 : this.stingFlash,
+			mawFlash: echo ? 0 : this.mawFlash,
 			echo,
 			gloat: !echo && this.now < this.gloatUntil
 		};

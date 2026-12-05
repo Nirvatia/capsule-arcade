@@ -5,8 +5,8 @@ import type { DoomSlotItem } from './DoomWeaponModel';
 import { STING_RATE, STING_SPEED } from './DoomBalance';
 
 const BFG_BALL_SPEED = 14;
-const BFG_SHOT_LIFETIME = 2.0;
-const BFG_TRACER_VISIBLE = 0.25;
+export const BFG_SHOT_LIFETIME = 2.0;
+export const BFG_TRACER_VISIBLE = 0.25;
 const BOLT_LIFETIME = 2.0;
 
 /** A projectile along a corridor: the Maw's orb or a Sting bolt (tile units). */
@@ -65,7 +65,10 @@ export interface DoomBfgTracer {
 	dy: number;
 	length: number;
 	timer: number;
+	readonly impact?: MawImpact;
 }
+
+export type MawImpact = 'full' | 'glance' | 'wall';
 
 const STEP: Record<string, readonly [number, number]> = {
 	UP: [0, -1],
@@ -219,12 +222,20 @@ export class DoomWeaponService {
 		this.stingClock = 0;
 	}
 
-	detonateShot(index: number): void {
+	detonateShot(index: number, impact: MawImpact = 'wall'): void {
 		if (index < 0 || index >= this.bfgShots.length) {
 			return;
 		}
 		const shot = this.bfgShots[index];
-		this.spawnTracers(shot.x, shot.y);
+		this.pushFx({
+			kind: 'bfg-impact',
+			x: shot.x,
+			y: shot.y,
+			dx: shot.vx,
+			dy: shot.vy,
+			detail: impact
+		});
+		this.spawnTracers(shot.x, shot.y, impact);
 		this.bfgShots.splice(index, 1);
 	}
 
@@ -336,8 +347,7 @@ export class DoomWeaponService {
 		return !this.grid.isWalkable(tileX, tileY);
 	}
 
-	private spawnTracers(x: number, y: number): void {
-		this.pushFx({ kind: 'bfg-impact', x, y });
+	private spawnTracers(x: number, y: number, impact: MawImpact): void {
 		const directions = [
 			{ dx: 1, dy: 0 },
 			{ dx: -1, dy: 0 },
@@ -354,7 +364,15 @@ export class DoomWeaponService {
 				testY += dir.dy;
 			}
 			if (length > 0) {
-				this.tracers.push({ x, y, dx: dir.dx, dy: dir.dy, length, timer: BFG_TRACER_VISIBLE });
+				this.tracers.push({
+					x,
+					y,
+					dx: dir.dx,
+					dy: dir.dy,
+					length,
+					timer: BFG_TRACER_VISIBLE,
+					impact
+				});
 			}
 		}
 	}

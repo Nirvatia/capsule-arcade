@@ -2,12 +2,7 @@ import { clamp01, NO_FEEL } from './Hero';
 import type { HeroFeel, HeroState } from './Hero';
 import { drawRebel, drawRebelBody, REBEL_BODY_RATIO } from './rebelArt';
 import type { RebelFace, RebelKind, RebelPose } from './rebelArt';
-import {
-	paintRebelCharge,
-	paintRebelImpact,
-	paintRebelKnockout,
-	paintRebelPortal
-} from './rebelFx';
+import { paintRebelImpact, paintRebelKnockout, paintRebelPortal } from './rebelFx';
 import { FLOW } from '../../../config/flowConfig';
 import { drawSeasonKnockout, drawSeasonRebel, drawSeasonRebelBody } from './seasonRebelArt';
 
@@ -246,7 +241,6 @@ export class RebelHero {
 		const impact = (t - this.bumpAt) / BUMP;
 		if (impact < 1 && this.feel.puff)
 			paintRebelImpact(ctx, this.kind, x, y, S, angle, impact, pose.faceMode === 'puff');
-		if (this.charge > 0.02) paintRebelCharge(ctx, x, y, S, angle, t, this.charge);
 	}
 
 	private hasBlitzTrail(state: HeroState): boolean {

@@ -1,4 +1,9 @@
-import type { DoomFxEvent, DoomBfgShot, DoomBfgTracer } from '../../logic/doom/DoomWeaponService';
+import {
+	BFG_SHOT_LIFETIME,
+	type DoomFxEvent,
+	type DoomBfgShot,
+	type DoomBfgTracer
+} from '../../logic/doom/DoomWeaponService';
 import type { GridLayout } from '../maze/GridView';
 import { glowTexture } from './DoomSprites';
 import { rgba } from '../common/color';
@@ -10,7 +15,7 @@ import {
 	drawBossHit,
 	drawSplitBurst
 } from './doomBossVfxArt';
-import { paintRebelShot } from '../actors/hero/rebelFx';
+import { drawMawOrb, drawMawTracers } from './mawArt';
 
 interface Particle {
 	x: number;
@@ -36,24 +41,6 @@ interface Ring {
 	width: number;
 }
 
-interface Flash {
-	x: number;
-	y: number;
-	life: number;
-	max: number;
-	radius: number;
-	tint: number;
-}
-
-interface Decal {
-	x: number;
-	y: number;
-	life: number;
-	max: number;
-	radius: number;
-	seed: number;
-}
-
 type BossBurstKind = 'split-burst' | 'bite' | 'boss-hit';
 
 interface BossBurst {
@@ -68,28 +55,10 @@ interface BossBurst {
 
 const POOL = 420;
 const TAU = Math.PI * 2;
-const PLASMA_CORE = 0xffffff;
-const PLASMA_HOT = 0xffee88;
-const PLASMA = 0xff8800;
-const BFG_HALO = 0x40ff50;
-/** The orb's body: pale green-white, like the BFG's lens. */
-const ORB_CORE = 0xa8ffb0;
 
-const PICKUP_TINT: Record<string, number> = {
-	bfg: 0x40ff50,
-	medkit: 0xff3a2a
-};
-
-/**
- * Weapon and impact effects of the hell level, in tile coordinates: the plasma orb fired by
- * Pac-Man and its lightning, the boss's burst into the split (shockwave, debris, smoke, scorch),
- * the berserk's rush, pickups and hits.
- */
 export class DoomFxView {
 	private readonly particles: Particle[] = [];
 	private readonly rings: Ring[] = [];
-	private readonly flashes: Flash[] = [];
-	private readonly decals: Decal[] = [];
 	private readonly bossBursts: BossBurst[] = [];
 	private shakeValue = 0;
 	private hurtValue = 0;
@@ -129,8 +98,6 @@ export class DoomFxView {
 			p.active = false;
 		}
 		this.rings.length = 0;
-		this.flashes.length = 0;
-		this.decals.length = 0;
 		this.bossBursts.length = 0;
 		this.shakeValue = 0;
 		this.hurtValue = 0;
@@ -139,24 +106,11 @@ export class DoomFxView {
 	spawn(event: DoomFxEvent): void {
 		const { x, y } = event;
 		switch (event.kind) {
-			case 'bfg-fire': {
-				const dx = event.dx ?? 1;
-				const dy = event.dy ?? 0;
-				const mx = x + dx * 0.45;
-				const my = y + dy * 0.45;
-				this.flash(mx, my, 1.3, PLASMA_HOT, 0.25);
-				this.cone(mx, my, Math.atan2(dy, dx), 0.8, 22, 4, 11, PLASMA_HOT);
+			case 'bfg-fire':
 				this.shakeValue = Math.max(this.shakeValue, 0.25);
 				break;
-			}
 			case 'bfg-impact':
-				this.flash(x, y, 2.6, PLASMA_CORE, 0.35);
-				this.flash(x, y, 1.8, BFG_HALO, 0.5);
-				this.ring(x, y, 3.2, PLASMA_HOT, 0.45, 0.22);
-				this.ring(x, y, 2.0, PLASMA, 0.7, 0.35);
-				this.radial(x, y, 46, 3, 12, PLASMA_HOT, 'spark', 0.3, 0.9);
-				this.decal(x, y, 0.75);
-				this.shakeValue = Math.max(this.shakeValue, 0.45);
+				this.shakeValue = Math.max(this.shakeValue, event.detail === 'full' ? 0.6 : 0.45);
 				break;
 			case 'split-burst':
 				this.bossBurst('split-burst', x, y, SPLIT_BURST_LIFE);
@@ -167,26 +121,6 @@ export class DoomFxView {
 				this.hurtValue = 1;
 				this.shakeValue = Math.max(this.shakeValue, 0.4);
 				break;
-			case 'pickup': {
-				if (event.detail === 'berserk' || event.detail === 'plasma') break;
-				const tint = PICKUP_TINT[event.detail ?? ''] ?? 0xffffff;
-				this.ring(x, y, 1.3, tint, 0.45, 0.1);
-				this.flash(x, y, 1.0, tint, 0.3);
-				for (let i = 0; i < 16; i += 1) {
-					this.emit(
-						x + (Math.random() - 0.5) * 0.6,
-						y + (Math.random() - 0.5) * 0.3,
-						(Math.random() - 0.5) * 0.6,
-						-1.5 - Math.random() * 2,
-						0.5 + Math.random() * 0.4,
-						0.06 + Math.random() * 0.05,
-						tint,
-						0.96,
-						'spark'
-					);
-				}
-				break;
-			}
 			case 'boss-hit':
 				this.bossBurst('boss-hit', x, y, BOSS_HIT_LIFE);
 				break;
@@ -199,7 +133,7 @@ export class DoomFxView {
 		}
 	}
 
-	update(dt: number, shots: readonly DoomBfgShot[]): void {
+	update(dt: number): void {
 		this.time += dt;
 		for (const p of this.particles) {
 			if (!p.active) {
@@ -216,9 +150,7 @@ export class DoomFxView {
 			p.vx *= drag;
 			p.vy *= drag;
 		}
-		for (const list of [this.rings, this.flashes, this.decals, this.bossBursts] as Array<
-			Array<{ life: number }>
-		>) {
+		for (const list of [this.rings, this.bossBursts] as Array<Array<{ life: number }>>) {
 			for (let i = list.length - 1; i >= 0; i -= 1) {
 				list[i].life -= dt;
 				if (list[i].life <= 0) {
@@ -228,55 +160,17 @@ export class DoomFxView {
 		}
 		this.shakeValue = Math.max(0, this.shakeValue - dt * 2.5);
 		this.hurtValue = Math.max(0, this.hurtValue - dt * 2.2);
-		// plasma sheds sparks along its path
-		for (const shot of shots) {
-			const speed = Math.hypot(shot.vx, shot.vy) || 1;
-			for (let i = 0; i < 2; i += 1) {
-				const a = Math.random() * TAU;
-				this.emit(
-					shot.x,
-					shot.y,
-					(-shot.vx / speed) * 1.5 + Math.cos(a) * 1.2,
-					(-shot.vy / speed) * 1.5 + Math.sin(a) * 1.2,
-					0.25 + Math.random() * 0.25,
-					0.05 + Math.random() * 0.06,
-					i ? PLASMA_HOT : PLASMA,
-					0.9,
-					'spark'
-				);
-			}
-		}
 	}
 
-	/** Scorch marks on the floor, drawn under everything else. */
-	drawGround(ctx: CanvasRenderingContext2D, layout: GridLayout, clip?: Path2D): void {
+	/** Corridor beams and the split's residue are below the actors. */
+	drawGround(
+		ctx: CanvasRenderingContext2D,
+		layout: GridLayout,
+		clip?: Path2D,
+		tracers: readonly DoomBfgTracer[] = []
+	): void {
 		const S = layout.tileSize;
-		ctx.save();
-		for (const d of this.decals) {
-			const a = Math.min(1, d.life / 1.5) * 0.7;
-			const cx = layout.offsetX + d.x * S;
-			const cy = layout.offsetY + d.y * S;
-			const r = d.radius * S;
-			const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-			g.addColorStop(0, `rgba(8,4,2,${a})`);
-			g.addColorStop(0.6, `rgba(20,8,4,${a * 0.6})`);
-			g.addColorStop(1, 'rgba(0,0,0,0)');
-			ctx.fillStyle = g;
-			ctx.beginPath();
-			for (let i = 0; i <= 12; i += 1) {
-				const ang = (i / 12) * TAU;
-				const rr = r * (0.75 + 0.25 * Math.sin(d.seed + i * 2.3));
-				const px = cx + Math.cos(ang) * rr;
-				const py = cy + Math.sin(ang) * rr;
-				if (i === 0) {
-					ctx.moveTo(px, py);
-				} else {
-					ctx.lineTo(px, py);
-				}
-			}
-			ctx.fill();
-		}
-		ctx.restore();
+		drawMawTracers(ctx, tracers, layout, this.time, clip);
 		for (const burst of this.bossBursts) {
 			if (burst.kind === 'split-burst') {
 				drawSplitBurst(
@@ -298,64 +192,39 @@ export class DoomFxView {
 		layout: GridLayout,
 		shots: readonly DoomBfgShot[],
 		tracers: readonly DoomBfgTracer[],
-		rebelShot = false,
-		clip?: Path2D
+		mask?: Path2D | boolean,
+		boss?: { x: number; y: number }
 	): void {
+		const clip = typeof mask === 'boolean' ? undefined : mask;
 		const S = layout.tileSize;
 		const X = (x: number) => layout.offsetX + x * S;
 		const Y = (y: number) => layout.offsetY + y * S;
+		drawMawTracers(ctx, tracers, layout, this.time, clip);
+		for (const shot of shots) {
+			const speed = Math.hypot(shot.vx, shot.vy) || 1;
+			const dx = shot.vx / speed;
+			const dy = shot.vy / speed;
+			const distance = (BFG_SHOT_LIFETIME - shot.life) * speed;
+			if (distance < 0.44) continue;
+			const bx = boss ? boss.x - shot.x : 0;
+			const by = boss ? boss.y - shot.y : 0;
+			const range = boss && Math.abs(bx * dy - by * dx) < 0.25 ? (bx * dx + by * dy) * S : null;
+			drawMawOrb(
+				ctx,
+				X(shot.x),
+				Y(shot.y),
+				S,
+				this.time,
+				Math.atan2(dy, dx),
+				distance * S,
+				range,
+				clip
+			);
+		}
 		ctx.save();
 		ctx.lineCap = 'round';
 		ctx.lineJoin = 'round';
 		ctx.globalCompositeOperation = 'lighter';
-
-		for (const tracer of tracers) {
-			this.drawLightning(ctx, X(tracer.x), Y(tracer.y), tracer, S);
-		}
-
-		for (const shot of shots) {
-			const x = X(shot.x);
-			const y = Y(shot.y);
-			if (rebelShot) {
-				paintRebelShot(ctx, x, y, S, Math.atan2(shot.vy, shot.vx));
-				continue;
-			}
-			const speed = Math.hypot(shot.vx, shot.vy) || 1;
-			const ux = shot.vx / speed;
-			const uy = shot.vy / speed;
-			const tail = 1.6 * S;
-			const grad = ctx.createLinearGradient(x, y, x - ux * tail, y - uy * tail);
-			grad.addColorStop(0, rgba(ORB_CORE, 0.9));
-			grad.addColorStop(0.4, rgba(BFG_HALO, 0.45));
-			grad.addColorStop(1, rgba(BFG_HALO, 0));
-			ctx.strokeStyle = grad;
-			ctx.lineWidth = S * 0.42;
-			ctx.globalAlpha = 1;
-			ctx.beginPath();
-			ctx.moveTo(x, y);
-			ctx.lineTo(x - ux * tail, y - uy * tail);
-			ctx.stroke();
-			const wobble = 1 + 0.12 * Math.sin(this.time * 40 + shot.x * 3);
-			const halo = S * 1.9 * wobble;
-			ctx.drawImage(glowTexture(BFG_HALO), x - halo / 2, y - halo / 2, halo, halo);
-			const corona = S * 1.1 * wobble;
-			ctx.drawImage(glowTexture(BFG_HALO), x - corona / 2, y - corona / 2, corona, corona);
-			ctx.fillStyle = rgba(ORB_CORE, 1);
-			ctx.beginPath();
-			ctx.arc(x, y, S * 0.24 * wobble, 0, TAU);
-			ctx.fill();
-			ctx.fillStyle = '#ffffff';
-			ctx.beginPath();
-			ctx.arc(x, y, S * 0.13, 0, TAU);
-			ctx.fill();
-		}
-
-		for (const f of this.flashes) {
-			const k = f.life / f.max;
-			const r = f.radius * S * (1.1 - 0.3 * k);
-			ctx.globalAlpha = k;
-			ctx.drawImage(glowTexture(f.tint), X(f.x) - r, Y(f.y) - r, r * 2, r * 2);
-		}
 
 		for (const ring of this.rings) {
 			const k = ring.life / ring.max;
@@ -450,39 +319,6 @@ export class DoomFxView {
 		ctx.restore();
 	}
 
-	/** Plasma lightning along a BFG tracer: re-jagged every frame, white core. */
-	private drawLightning(
-		ctx: CanvasRenderingContext2D,
-		x0: number,
-		y0: number,
-		tracer: DoomBfgTracer,
-		S: number
-	): void {
-		const k = Math.min(1, tracer.timer / 0.1);
-		const len = tracer.length * S;
-		const steps = Math.max(3, Math.ceil(tracer.length * 2));
-		const nx = -tracer.dy;
-		const ny = tracer.dx;
-		const points: Array<[number, number]> = [];
-		for (let i = 0; i <= steps; i += 1) {
-			const u = i / steps;
-			const j = i === 0 || i === steps ? 0 : (Math.random() - 0.5) * S * 0.5;
-			points.push([x0 + tracer.dx * len * u + nx * j, y0 + tracer.dy * len * u + ny * j]);
-		}
-		for (const [color, width] of [
-			[rgba(PLASMA, 0.45 * k), 0.5],
-			[rgba(PLASMA_HOT, 0.8 * k), 0.18],
-			[rgba(0xffffff, k), 0.06]
-		] as const) {
-			ctx.globalAlpha = 1;
-			ctx.strokeStyle = color;
-			ctx.lineWidth = Math.max(1, S * width);
-			ctx.beginPath();
-			points.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
-			ctx.stroke();
-		}
-	}
-
 	private emit(
 		x: number,
 		y: number,
@@ -547,37 +383,6 @@ export class DoomFxView {
 		}
 	}
 
-	private cone(
-		x: number,
-		y: number,
-		angle: number,
-		spread: number,
-		n: number,
-		vmin: number,
-		vmax: number,
-		tint: number
-	): void {
-		for (let i = 0; i < n; i += 1) {
-			const a = angle + (Math.random() - 0.5) * spread;
-			const v = vmin + Math.random() * (vmax - vmin);
-			this.emit(
-				x,
-				y,
-				Math.cos(a) * v,
-				Math.sin(a) * v,
-				0.2 + Math.random() * 0.3,
-				0.05 + Math.random() * 0.06,
-				tint,
-				0.88,
-				'spark'
-			);
-		}
-	}
-
-	private flash(x: number, y: number, radius: number, tint: number, life: number): void {
-		this.flashes.push({ x, y, radius, tint, life, max: life });
-	}
-
 	private ring(
 		x: number,
 		y: number,
@@ -587,9 +392,5 @@ export class DoomFxView {
 		width: number
 	): void {
 		this.rings.push({ x, y, radius, tint, life, max: life, width });
-	}
-
-	private decal(x: number, y: number, radius: number): void {
-		this.decals.push({ x, y, radius, life: 8, max: 8, seed: Math.random() * 100 });
 	}
 }

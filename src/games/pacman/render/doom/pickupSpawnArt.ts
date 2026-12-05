@@ -1,7 +1,6 @@
 import type { DoomPickupKind } from '../../logic/doom/DoomPickupModel';
-import { clamp01, easeIn, easeOut } from '../actors/hero/Hero';
-import { bloom, linear, TAU, type Ctx } from './fleshPaint';
-import { rng } from './fleshNoise';
+import { clamp01, easeOut } from '../actors/hero/Hero';
+import { linear, TAU, type Ctx } from './fleshPaint';
 import { pickupArt } from './pickupArt';
 import { drawWeaponArrival } from './weaponPickupFx';
 
@@ -17,28 +16,6 @@ export interface PickupVisual {
 	readonly phase: number;
 	readonly ready: boolean;
 }
-
-const effects = (() => {
-	const r = rng(409);
-	const sparks = Array.from({ length: 14 }, (_, i) => {
-		const a = (i / 14) * TAU + (r() - 0.5) * 0.26;
-		return {
-			vx: Math.cos(a) * (0.55 + r() * 0.68),
-			vy: Math.sin(a) * (0.42 + r() * 0.46),
-			lift: 0.36 + r() * 0.52,
-			size: 0.038 + r() * 0.034,
-			delay: r() * 0.07,
-			life: 0.44 + r() * 0.28
-		};
-	});
-	const streaks = Array.from({ length: 8 }, (_, i) => ({
-		angle: (i / 8) * TAU + (r() - 0.5) * 0.22,
-		start: 1.55 + r() * 0.75,
-		length: 0.38 + r() * 0.28,
-		delay: r() * 0.08
-	}));
-	return { sparks, streaks };
-})();
 
 export function drawPickupPad(c: Ctx, { x, y, tile, kind }: PickupVisual): void {
 	c.save();
@@ -117,83 +94,6 @@ function ring(c: Ctx, radius: number, width: number, rgb: string, alpha: number)
 	c.stroke();
 }
 
-function implodeAndBurst(c: Ctx, tile: number, rgb: string, u: number): void {
-	c.save();
-	c.globalCompositeOperation = 'lighter';
-	if (u < 0.34) {
-		const converge = u / 0.34;
-		ring(
-			c,
-			tile * (2.05 - 1.72 * easeIn(converge)),
-			tile * (0.035 + 0.05 * converge),
-			rgb,
-			0.85 * Math.sin(converge * Math.PI * 0.92)
-		);
-		c.lineCap = 'round';
-		for (const { angle, start, length, delay } of effects.streaks) {
-			const p = clamp01((converge - delay) / (1 - delay));
-			if (p <= 0) continue;
-			const head = tile * start * (1 - easeIn(p));
-			const tail = head + tile * length * (1 - p * 0.55);
-			c.strokeStyle = `rgba(${rgb},${0.9 * Math.sin(p * Math.PI)})`;
-			c.lineWidth = Math.max(1.1, tile * 0.045);
-			c.beginPath();
-			c.moveTo(Math.cos(angle) * tail, Math.sin(angle) * tail);
-			c.lineTo(Math.cos(angle) * head, Math.sin(angle) * head);
-			c.stroke();
-		}
-		const heat = tile * (0.55 * converge + 0.12);
-		bloom(c, 0, 0, heat, rgb, 0.58 * converge);
-		bloom(c, 0, 0, heat * 0.68, '255,255,248', 0.92 * converge);
-	}
-	if (u >= 0.3) {
-		const p = clamp01((u - 0.3) / 0.7);
-		ring(
-			c,
-			tile * (0.36 + 1.95 * easeOut(p)),
-			tile * 0.085 * (1 - p * 0.6),
-			rgb,
-			0.9 * (1 - p) ** 2
-		);
-		if (p < 0.64) {
-			const inner = p / 0.64;
-			ring(
-				c,
-				tile * (0.28 + 1.12 * easeOut(inner)),
-				tile * 0.055 * (1 - inner * 0.5),
-				'255,255,248',
-				0.92 * (1 - inner) ** 2
-			);
-		}
-		if (p < 0.28) {
-			const flash = (1 - p / 0.28) ** 2;
-			bloom(c, 0, 0, tile * 1.1, rgb, 0.56 * flash);
-			bloom(c, 0, 0, tile * 0.7, '255,255,248', 0.95 * flash);
-		}
-		for (const spark of effects.sparks) {
-			const q = (p - spark.delay) / spark.life;
-			if (q <= 0 || q >= 1) continue;
-			const alpha = (1 - q) ** 2;
-			const x = spark.vx * tile * Math.sqrt(q);
-			const y = spark.vy * tile * Math.sqrt(q) - spark.lift * tile * (q - 0.76 * q * q);
-			const size = spark.size * tile * (1 - q * 0.45);
-			c.fillStyle = `rgba(${rgb},${0.82 * alpha})`;
-			c.beginPath();
-			c.arc(x, y, size * 1.65, 0, TAU);
-			c.fill();
-			c.fillStyle = `rgba(255,255,244,${alpha})`;
-			c.beginPath();
-			c.moveTo(x, y - size * 1.3);
-			c.lineTo(x + size * 0.65, y);
-			c.lineTo(x, y + size * 1.3);
-			c.lineTo(x - size * 0.65, y);
-			c.closePath();
-			c.fill();
-		}
-	}
-	c.restore();
-}
-
 export function drawPickupVisual(c: Ctx, visual: PickupVisual): void {
 	const { x, y, kind, tile, age, time, phase, ready } = visual;
 	const { rgb, paint } = pickupArt[kind];
@@ -202,10 +102,7 @@ export function drawPickupVisual(c: Ctx, visual: PickupVisual): void {
 	c.translate(x, y);
 	c.globalAlpha *= ready ? 1 : 0.45;
 	beacon(c, visual, rgb, u);
-	if (u < 1) {
-		if (kind === 'berserk' || kind === 'plasma') drawWeaponArrival(c, tile, u, kind);
-		else implodeAndBurst(c, tile, rgb, u);
-	}
+	if (u < 1) drawWeaponArrival(c, tile, u, kind);
 	if (u >= 0.28) {
 		const jump = u < 0.5;
 		const lift = jump ? Math.sin(clamp01((u - 0.28) / 0.22) * Math.PI) : 0;

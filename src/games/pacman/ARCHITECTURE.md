@@ -112,8 +112,8 @@ render/
                    Sting's muzzle, needle and impact effects are in stingArt, driven by shot events.
                    weaponPickupFx shares the arrival, pickup and spent animation for the rifle and
                    gauntlet. berserkArt draws the vortex, trail, counter cue and
-                   impact, and the gauntlet effects. weaponArt draws the Maw's charge and hits, a weapon arriving
-                   and spent (tossed away); WeaponFxView plays the weapons' fx events
+                   impact. mawArt paints the boiling orb, charge, release, real tracer lanes and impacts.
+                   medkitFx wraps the hero in a two-pulse healing effect; WeaponFxView plays the weapons' fx events
                    (`sting-hit`, `rush-hit`, `maw-hit`, `spent`, `ghost-eaten`,
                    `split-form`) with them. bossArt draws hit chips by strength, the ribbed
                    heart core, the boss forming, and the eaten shard's lilac burst. finaleArt
@@ -142,7 +142,7 @@ render/
                   The older looks extend Hero: FruitHero (OrangeHero and MelonHero), vesselHero
                   (CinnabarHero and JadeHero), and the previous PacmanHero and MsPacmanHero used
                   by prototypes. The ability mask still uses drawIceBow. heroCharge paints the
-                  earlier skins' Maw charge. SharedLayers.attract supplies the food's pull.
+                  the Maw charge for earlier skins. SharedLayers.attract supplies the food's pull.
   items/          fruit (one painter per kind), bonus life, exit and egg
   maze/ debug/
   common/          textures, trailRibbon (pure trails: a ribbon from an actor's recent positions whose width and alpha go to 0 at both ends and with age; the dash's lava track, the comet's tails), GlPass (every WebGL2 pass), moodBuffer (a world's atmosphere and

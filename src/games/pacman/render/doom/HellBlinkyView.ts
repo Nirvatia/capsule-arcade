@@ -28,6 +28,7 @@ export interface BossSnapshot {
 	/** 0..1 after taking a hit (he squeezes his eyes and recoils). */
 	readonly hit: number;
 	readonly stingFlash?: number;
+	readonly mawFlash?: number;
 	/** The phase-3 decoy: same body, cold violet and translucent. */
 	readonly echo: boolean;
 	readonly echoMotion?: 'appearing' | 'running' | 'shattering';
@@ -196,6 +197,9 @@ export class HellBlinkyView {
 		if (morph > 0.005) lava.drawBall(ctx, x, y, S, heading, phase, time, snap.echo, snap.hit, clip);
 		if (snap.stingFlash && !snap.echo) {
 			lightGlow(ctx, x, y, S * 0.46, '102,244,255', 0.48 * snap.stingFlash);
+		}
+		if (snap.mawFlash && !snap.echo) {
+			lightGlow(ctx, x, y, S * 0.55, '116,255,158', 0.55 * snap.mawFlash);
 		}
 		if (clip) ctx.clip(clip);
 		lava.drawAir(ctx, S, time, snap.echo, this.dashHeading);
