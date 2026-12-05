@@ -1,3 +1,6 @@
+import type { DoomBossService } from '../../logic/doom/DoomBossService';
+import type { GridService } from '../../logic/maze/GridService';
+
 // When the hell's lair gate is open: while the boss (once he has materialised), his echo or an
 // imp goes through it, it slides open; it shuts behind them. Only who leaves or enters counts:
 // inside the lair, near the gate; outside, already stepping into the doorway. The boss running
@@ -87,4 +90,33 @@ export function easeGate(current: number, wanted: number, dt: number): number {
 	const rate = wanted > current ? OPEN_RATE : CLOSE_RATE;
 	const next = current + (wanted - current) * Math.min(1, dt * rate);
 	return Math.abs(wanted - next) < 0.002 ? wanted : next;
+}
+
+export class DoomLairGate {
+	private openness = 0;
+	private gateOf: { grid: GridService; tiles: Point[]; side: 1 | -1 } | null = null;
+
+	/** Opens the lair's gate for the boss (once he has materialised), his echo and the imps going through it. */
+	update(grid: GridService | null, boss: DoomBossService | null, dt: number): number {
+		const actors: Point[] = [];
+		if (grid && boss) {
+			if (this.gateOf?.grid !== grid) {
+				const tiles = gateTiles(grid);
+				this.gateOf = { grid, tiles, side: lairSide(grid, tiles) };
+			}
+			if (boss.introProgress >= 1) {
+				actors.push(boss.position);
+			}
+			const echo = boss.echoPosition();
+			if (echo) {
+				actors.push(echo);
+			}
+			for (const imp of boss.minionList) {
+				actors.push({ x: imp.tile.x + 0.5, y: imp.tile.y + 0.5 });
+			}
+		}
+		const wanted = this.gateOf ? gateWanted(this.gateOf.tiles, actors, this.gateOf.side) : 0;
+		this.openness = easeGate(this.openness, wanted, dt);
+		return this.openness;
+	}
 }

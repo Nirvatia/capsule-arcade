@@ -18,8 +18,7 @@ import { WeaponFxView, hitStrength } from './WeaponFxView';
 import { collectDoomLights } from './doomLights';
 import { drawBoss } from './hellActors';
 import { drawBossDeath, drawSplitOmen, drawStunFloor, drawStunOverlay } from './doomBossVfxArt';
-import { easeGate, gateTiles, gateWanted, lairSide } from './doomGate';
-import type { Point } from './doomGate';
+import { DoomLairGate } from './doomGate';
 import type { SharedLayers } from '../SharedLayers';
 import type { LevelRenderer, PreviewFrame, RenderFrame, WorldPreview } from '../RenderFrame';
 import type { GridMatrix } from '../../config/gridConfig';
@@ -66,9 +65,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	/** The hell world shown by the season turn before the hell level exists. */
 	private previewWorld: { grid: GridMatrix; world: DoomWorld } | null = null;
 	private lastPlayerPos: { x: number; y: number } | null = null;
-	/** How far the lair's gate is open (the boss, his echo and the imps open it). */
-	private gate = 0;
-	private gateOf: { grid: GridService; tiles: Point[]; side: 1 | -1 } | null = null;
+	private readonly gate = new DoomLairGate();
 
 	constructor(shared: SharedLayers) {
 		this.shared = shared;
@@ -110,8 +107,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			state !== 'level-clear' && fighting && !doom?.split.active ? boss?.blinkFrame : null;
 		const blink = blinkFrame ? bloodBlinkScene(blinkFrame) : null;
 		const splitWindow = state !== 'level-clear' && fighting && doom?.splitWindow && boss?.isStunned;
-		this.updateGate(grid, fighting ? boss : null, dt);
-		world.setGateOpen(this.gate);
+		world.setGateOpen(this.gate.update(grid, fighting ? boss : null, dt));
 
 		if (doom) {
 			for (const event of doom.consumeFx()) {
@@ -394,29 +390,6 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			this.worldGrid = frame.grid;
 		}
 		return this.world;
-	}
-
-	/** Opens the lair's gate for the boss (once he has materialised), his echo and the imps going through it. */
-	private updateGate(grid: GridService | null, boss: DoomBossService | null, dt: number): void {
-		const actors: Point[] = [];
-		if (grid && boss) {
-			if (this.gateOf?.grid !== grid) {
-				const tiles = gateTiles(grid);
-				this.gateOf = { grid, tiles, side: lairSide(grid, tiles) };
-			}
-			if (boss.introProgress >= 1) {
-				actors.push(boss.position);
-			}
-			const echo = boss.echoPosition();
-			if (echo) {
-				actors.push(echo);
-			}
-			for (const imp of boss.minionList) {
-				actors.push({ x: imp.tile.x + 0.5, y: imp.tile.y + 0.5 });
-			}
-		}
-		const wanted = this.gateOf ? gateWanted(this.gateOf.tiles, actors, this.gateOf.side) : 0;
-		this.gate = easeGate(this.gate, wanted, dt);
 	}
 
 	/** The hell world before the fight: no boss, no actors, calm (phase 1 mood). */
