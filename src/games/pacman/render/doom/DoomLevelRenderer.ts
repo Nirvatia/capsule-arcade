@@ -8,13 +8,13 @@ import { ABYSS_AT_REST, abyssFrame } from './abyssLair';
 import { bloodBlinkScene, drawBlinkBoss, drawBlinkPools } from './BloodBlinkView';
 import { HellBlinkyView } from './HellBlinkyView';
 import { DashCorridor, drawDashMeeting } from './doomPhantomFx';
-import type { BossSnapshot } from './HellBlinkyView';
+import { DoomBossReactions } from './DoomBossReactions';
 import { DoomWorld } from './DoomWorld';
 import { drawCrystalCore, drawCrystalSocket } from './crystalEnergizer';
 import { collectSplitCrystals, drawDoomSplit, splitLightLane } from './doomSplitView';
 import { drawFuelField } from './doomFuelView';
 import { DoomHeroView } from './DoomHeroView';
-import { WeaponFxView, hitStrength } from './WeaponFxView';
+import { WeaponFxView } from './WeaponFxView';
 import { collectDoomLights } from './doomLights';
 import { drawBoss } from './hellActors';
 import { drawBossDeath, drawSplitOmen, drawStunFloor, drawStunOverlay } from './doomBossVfxArt';
@@ -31,10 +31,6 @@ import type { GridLayout } from '../maze/GridView';
  */
 /** Seconds the boss's death plays (the pool stays after). */
 const DEATH_TIME = 3;
-/** Seconds the boss gloats after hitting the hero. */
-const GLOAT_TIME = 1.2;
-/** Seconds of the boss's recoil from a hit. */
-const RECOIL_TIME = 0.22;
 /** The omen's cracks open fully over this long (the old transition's length). */
 const OMEN_LOOK = 2.5;
 
@@ -43,9 +39,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	private readonly heroView: DoomHeroView;
 	private readonly fxView = new DoomFxView();
 	private readonly weaponFx = new WeaponFxView();
-	private recoil: { x: number; y: number; amount: number; t: number } | null = null;
-	private gloatUntil = -1;
-	private now = 0;
+	private readonly bossReactions = new DoomBossReactions();
 	private abyssAfter = 0;
 	/** When and where the boss died: his death plays, then his pool stays with his horns. */
 	private death: { start: number; x: number; y: number } | null = null;
@@ -57,9 +51,6 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	private dashMeeting: { x: number; y: number; time: number } | null = null;
 	private readonly combatView = new DoomCombatView();
 	private readonly corruptionView = new DoomCorruptionView();
-	private bossHitFlash = 0;
-	private stingFlash = 0;
-	private mawFlash = 0;
 	private world: DoomWorld | null = null;
 	private worldGrid: GridService | null = null;
 	/** The hell world shown by the season turn before the hell level exists. */
@@ -74,7 +65,6 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 
 	render(frame: RenderFrame): GridLayout {
 		const { ctx, dt, time, state, level, grid } = frame;
-		this.now = time;
 		const world = this.worldFor(frame);
 		world.resize(frame.width, frame.height, frame.pixelRatio);
 		const boss = level.doomBoss;
@@ -85,8 +75,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			this.echoBeforeMeeting = null;
 			this.dashMeeting = null;
 			this.heroView.reset();
-			this.stingFlash = 0;
-			this.mawFlash = 0;
+			this.bossReactions.resetWeaponFlashes();
 		}
 		const doom = level.doom;
 		const phase = boss ? boss.phase : 1;
@@ -113,36 +102,12 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			for (const event of doom.consumeFx()) {
 				this.fxView.spawn(event);
 				this.weaponFx.spawn(event);
-				if (event.kind === 'player-hit' || event.kind === 'bite') {
-					// he got the hero: he gloats for a moment
-					this.gloatUntil = time + GLOAT_TIME;
-				}
-				const strength = hitStrength(event);
-				if (strength > 0 && boss && level.player) {
-					// he recoils away from the hero, harder for a harder hit
-					const p = level.player.position;
-					const b = boss.position;
-					const d = Math.hypot(b.x - p.x, b.y - p.y) || 1;
-					this.recoil = { x: (b.x - p.x) / d, y: (b.y - p.y) / d, amount: 0.06 * strength, t: 0 };
-				}
-				if (event.kind === 'sting-hit' && event.detail === 'boss') this.stingFlash = 1;
-				if (event.kind === 'maw-hit') this.mawFlash = 1;
-				if (event.kind === 'boss-hit' || event.kind === 'rush-hit' || event.kind === 'maw-hit') {
-					this.bossHitFlash = 1;
-				}
+				this.bossReactions.onEffect(event, time, boss, level.player);
 				this.heroView.onEffect(event, time);
 			}
 			this.fxView.update(dt);
 			this.weaponFx.update(dt);
-			if (this.recoil) {
-				this.recoil.t += dt;
-				if (this.recoil.t >= RECOIL_TIME) {
-					this.recoil = null;
-				}
-			}
-			this.bossHitFlash = Math.max(0, this.bossHitFlash - dt / 0.32);
-			this.stingFlash = Math.max(0, this.stingFlash - dt / 0.28);
-			this.mawFlash = Math.max(0, this.mawFlash - dt / 0.42);
+			this.bossReactions.update(dt);
 		}
 
 		// camera shake moves the world and the actors, never the screen-space overlay
@@ -230,7 +195,14 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 				const echo = boss.echo;
 				const echoPos = boss.echoPosition();
 				if (echo && echoPos) {
-					const base = this.bossSnapshot(level, boss, echoPos, true, echo.presence);
+					const base = this.bossReactions.snapshot(
+						level.player,
+						boss,
+						echoPos,
+						true,
+						echo.presence,
+						time
+					);
 					this.echoBossView.draw(
 						ctx,
 						{
@@ -250,12 +222,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 					this.echoBossView.drawEchoWake(ctx, layout, time, clip);
 					this.echoBeforeMeeting = null;
 				}
-				const r = this.recoil;
-				const kick = r ? Math.sin((r.t / RECOIL_TIME) * Math.PI) * r.amount : 0;
-				const at = {
-					x: boss.position.x + (r ? r.x * kick : 0),
-					y: boss.position.y + (r ? r.y * kick : 0)
-				};
+				const at = this.bossReactions.position(boss);
 				if (blink) {
 					const player = level.player?.position ?? boss.position;
 					drawBlinkPools(ctx, blink, layout, grid, time, 'back');
@@ -264,7 +231,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 				} else if (!introDrawn) {
 					this.bossView.draw(
 						ctx,
-						this.bossSnapshot(level, boss, at, false, 1),
+						this.bossReactions.snapshot(level.player, boss, at, false, 1, time),
 						layout,
 						time,
 						clip,
@@ -347,7 +314,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 		const d = this.death;
 		const tile = layout.tileSize;
 		const progress = Math.min(1, (time - d.start) / DEATH_TIME);
-		const pose = this.bossSnapshot(level, boss, d, false, 1);
+		const pose = this.bossReactions.snapshot(level.player, boss, d, false, 1, time);
 		const phase = Math.min(3, Math.max(1, pose.phase)) as 1 | 2 | 3;
 		drawBossDeath(
 			ctx,
@@ -447,34 +414,5 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			this.echoBeforeMeeting = null;
 			this.dashMeeting = { x: (at.x + pos.x) / 2, y: (at.y + pos.y) / 2, time };
 		}
-	}
-
-	private bossSnapshot(
-		level: LevelLoader,
-		boss: DoomBossService,
-		at: { x: number; y: number },
-		echo: boolean,
-		presence: number
-	): BossSnapshot {
-		const rs = boss.renderState;
-		const player = level.player;
-		const target = player ? player.position : { x: at.x - 1, y: at.y };
-		return {
-			x: at.x,
-			y: at.y,
-			phase: boss.phase,
-			state: boss.state,
-			shape: rs.shape,
-			dir: rs.dir,
-			progress: rs.progress,
-			alpha: echo ? Math.max(0, Math.min(1, presence)) : rs.alpha,
-			intro: boss.introProgress,
-			look: Math.atan2(target.y - at.y, target.x - at.x),
-			hit: echo ? 0 : Math.max(this.bossHitFlash, this.stingFlash * 0.55),
-			stingFlash: echo ? 0 : this.stingFlash,
-			mawFlash: echo ? 0 : this.mawFlash,
-			echo,
-			gloat: !echo && this.now < this.gloatUntil
-		};
 	}
 }

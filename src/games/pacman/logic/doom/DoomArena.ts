@@ -1,7 +1,7 @@
 import type { GridService } from '../maze/GridService';
 import type { GridPoint } from '../maze/GridModel';
 import type { PlayerService } from '../actors/PlayerService';
-import { DOOM_DIRECTION_STEP, isCorridorTile } from './DoomGraph';
+import { DOOM_DIRECTION_STEP } from './DoomGraph';
 import { DoomEchoActor } from './DoomEchoActor';
 import type { DoomEcho } from './DoomEchoActor';
 import { tileDistance } from './DoomAttackCore';
