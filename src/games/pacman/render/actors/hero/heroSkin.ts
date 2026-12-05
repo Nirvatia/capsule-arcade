@@ -1,13 +1,14 @@
-// The vessels are the default. The dev panel can save either look and reload the game's views.
-export type HeroSkin = 'fruit' | 'vessel';
+// The Rebels are the default. The dev panel can still select the earlier looks.
+export type HeroSkin = 'rebel' | 'fruit' | 'vessel';
 
 const KEY = 'pacman:hero-skin';
 
 export function readHeroSkin(): HeroSkin {
 	try {
-		return localStorage.getItem(KEY) === 'fruit' ? 'fruit' : 'vessel';
+		const skin = localStorage.getItem(KEY);
+		return skin === 'fruit' || skin === 'vessel' ? skin : 'rebel';
 	} catch {
-		return 'vessel';
+		return 'rebel';
 	}
 }
 

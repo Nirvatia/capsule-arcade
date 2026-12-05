@@ -1,5 +1,5 @@
 import { clamp01, easeIn, easeOut } from '../actors/hero/Hero';
-import { MX, MY, SCENE_TILE } from './fleshBake';
+import { ABYSS_ROOM, MX, MY, SCENE_TILE } from './fleshBake';
 import { rng } from './fleshNoise';
 import { bloom, chamferRect, TAU, type Ctx } from './fleshPaint';
 import { drawBoss } from './hellActors';
@@ -39,10 +39,7 @@ export interface AbyssBoss {
 }
 
 /** Exact 5x3 lair coordinates in scene space (32 px / tile): cols 10..14, rows 12..14. */
-const LAIR_C0 = 10;
-const LAIR_R0 = 12;
-const LAIR_COLS = 5;
-const LAIR_ROWS = 3;
+const { col: LAIR_C0, row: LAIR_R0, cols: LAIR_COLS, rows: LAIR_ROWS } = ABYSS_ROOM;
 const LAIR_X0 = MX + LAIR_C0 * SCENE_TILE;
 const LAIR_Y0 = MY + LAIR_R0 * SCENE_TILE;
 const LAIR_W = LAIR_COLS * SCENE_TILE; // 160
@@ -777,17 +774,6 @@ export function drawAbyssFloor(c: Ctx, frame: AbyssFrame, time: number): void {
 	drawAbyssWellBase(c, frame, time);
 	drawMistStratum(c, ABYSS_FX.mistDeep, 0.72, frame.abyssGlow, time, frame.mistScatter);
 	drawAbyssChains(c, frame, time, false);
-}
-
-export function clipAbyssSurround(c: Ctx): void {
-	c.beginPath();
-	c.rect(
-		LAIR_X0 - SCENE_TILE * 1.5,
-		LAIR_Y0 - SCENE_TILE * 1.5,
-		LAIR_W + 3 * SCENE_TILE,
-		LAIR_H + 3 * SCENE_TILE
-	);
-	c.clip();
 }
 
 /** The upper effects and the boss are interleaved by ascent depth. */

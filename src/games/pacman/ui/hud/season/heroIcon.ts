@@ -8,6 +8,8 @@
 // default, `heroSkin`) the icon is the orange or the watermelon slice instead, drawn the same way:
 // peel, flesh, the bite cut through, the eye, the leaf or the gold bow.
 import { readHeroSkin } from '../../../render/actors/hero/heroSkin';
+import { drawRebelBody } from '../../../render/actors/hero/rebelArt';
+import { drawSeasonRebelBody } from '../../../render/actors/hero/seasonRebelArt';
 
 const TAU = Math.PI * 2;
 
@@ -50,15 +52,25 @@ const BOW = {
 };
 
 /** The icon baked into a data URL. */
-export function heroIcon(ms: boolean): string {
+export function heroIcon(ms: boolean, seasonal = false): string {
 	const scale = 8;
 	const size = 80;
 	const canvas = document.createElement('canvas');
 	canvas.width = canvas.height = size * scale;
 	const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
 	ctx.scale(scale, scale);
+	const skin = readHeroSkin();
+	if (skin === 'rebel') {
+		const draw = seasonal ? drawSeasonRebelBody : drawRebelBody;
+		draw(ctx, size / 2, size * 0.54, size, 0, {
+			hero: ms ? 'kira' : 'blitz',
+			look: { x: 0.7, y: 0 },
+			shadow: false
+		});
+		return canvas.toDataURL();
+	}
 	ctx.translate(size * 0.55, size * (ms ? 0.6 : 0.52));
-	if (readHeroSkin() === 'fruit') paintFruitIcon(ctx, size * 0.33, ms);
+	if (skin === 'fruit') paintFruitIcon(ctx, size * 0.33, ms);
 	else paintHeroIcon(ctx, size * 0.35, ms);
 	return canvas.toDataURL();
 }

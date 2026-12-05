@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GRID_CLASSIC } from '../../config/mazes';
-import { CORNER_WINDOW, RAGE, rageSpeed } from '../../config/actorConfig';
+import { BLITZ_TIME, CORNER_WINDOW } from '../../config/actorConfig';
 import { EventBus } from '../../engine/EventBus';
 import type { PacmanEventMap } from '../../core/Events';
 import { GridModel } from '../maze/GridModel';
@@ -81,16 +81,9 @@ describe('cornering', () => {
 	});
 });
 
-describe('the rage', () => {
-	it('dashes +20 % for the first second, then steps down to +10 % with no blend', () => {
-		expect(rageSpeed(0)).toBe(1.2);
-		expect(rageSpeed(0.99)).toBe(1.2);
-		expect(rageSpeed(1)).toBe(1.1);
-		expect(rageSpeed(5)).toBe(1.1);
-	});
-
+describe('the seasonal energizers', () => {
 	for (const profile of ['pacman', 'ms-pacman'] as const) {
-		it(`an energizer (${profile}) does not stop play; Pac-Man dashes`, () => {
+		it(`an energizer (${profile}) keeps its speed rules for the entire power`, () => {
 			const session = buildLevelSession({
 				events: new EventBus<PacmanEventMap>(),
 				level: 1,
@@ -110,15 +103,15 @@ describe('the rage', () => {
 			progress.collectAt(at!.x, at!.y);
 			combat.update(1 / 60);
 			expect(combat.consumeHitStop()).toBe(0);
-			if (profile === 'pacman') expect(player.rageSpeed).toBe(RAGE.dash);
-			else expect(player.rageSpeed).toBe(1);
-			// a second in: the step down, no blend
+			const speed = profile === 'pacman' ? BLITZ_TIME.playerRate : 1;
+			expect(player.rageSpeed).toBe(speed);
+			expect(combat.mazeDelta(1)).toBe(profile === 'pacman' ? BLITZ_TIME.mazeRate : 1);
 			for (let i = 0; i < 60; i++) combat.update(1 / 60);
-			if (profile === 'pacman') expect(player.rageSpeed).toBe(RAGE.lead);
-			else expect(player.rageSpeed).toBe(1);
+			expect(player.rageSpeed).toBe(speed);
 			// it fades and ends with the power
 			for (let i = 0; i < 60 * 30; i++) combat.update(1 / 60);
 			expect(player.rageSpeed).toBe(1);
+			expect(combat.mazeDelta(1)).toBe(1);
 		});
 	}
 });

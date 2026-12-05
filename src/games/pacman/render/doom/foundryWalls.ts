@@ -11,10 +11,12 @@ interface Geometry {
 	readonly LH: number;
 	readonly innerM: HTMLCanvasElement;
 	readonly frameM: HTMLCanvasElement;
+	readonly ventMask: HTMLCanvasElement;
+	readonly detailScale: 1 | 2;
 	isWall(col: number, row: number): boolean;
 	tx(col: number): number;
 	ty(row: number): number;
-	layer(): { cv: HTMLCanvasElement; x: Ctx };
+	layer(scale?: 1 | 2): { cv: HTMLCanvasElement; x: Ctx };
 	paintRust(ctx: Ctx, x: number, y: number, rng: Rng): void;
 }
 
@@ -24,7 +26,7 @@ export function paintFoundryWalls(tp: Ctx, ex: Ctx, sh: Geometry): void {
 	const r = rng(307);
 
 	// 1. Outer raised armored frame surface (bright cool gunmetal so islands pop sharply off crimson floor)
-	const frameCv = sh.layer();
+	const frameCv = sh.layer(sh.detailScale);
 	const fc = frameCv.x;
 	const fg = fc.createLinearGradient(tx(0), ty(0), tx(cols), ty(rows));
 	fg.addColorStop(0, '#665f65');
@@ -67,7 +69,7 @@ export function paintFoundryWalls(tp: Ctx, ex: Ctx, sh: Geometry): void {
 		}
 
 	// 2. Recessed dark industrial inner deck bay (`innerM`)
-	const bayCv = sh.layer();
+	const bayCv = sh.layer(sh.detailScale);
 	const bc = bayCv.x;
 	const bg = bc.createLinearGradient(tx(0), ty(0), tx(cols), ty(rows));
 	bg.addColorStop(0, '#433d43');
@@ -165,9 +167,9 @@ export function paintFoundryWalls(tp: Ctx, ex: Ctx, sh: Geometry): void {
 		}
 
 	// Compose raised outer frame + sunken inner bay
-	tp.drawImage(clipTo(frameCv.cv, frameM), LX, LY);
-	tp.drawImage(clipTo(bayCv.cv, innerM), LX, LY);
-	ex.drawImage(clipTo(ventEmis.cv, innerM), LX, LY);
+	tp.drawImage(clipTo(frameCv.cv, frameM), LX, LY, LW, LH);
+	tp.drawImage(clipTo(bayCv.cv, innerM), LX, LY, LW, LH);
+	ex.drawImage(clipTo(ventEmis.cv, sh.ventMask), LX, LY);
 
 	// Heavy machined hex bolts ONLY at convex outer corners (clean industrial grammar, no rivet noise!)
 	const bolt = (bx: number, by: number) => {

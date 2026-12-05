@@ -266,7 +266,7 @@
 			<div class="dev-row">
 				<span class="dev-lab">Герои</span>
 				<div class="dev-ctl">
-					{#each [['fruit', 'Фрукты'], ['vessel', 'Сосуды']] as [skin, label] (skin)}
+					{#each [['rebel', 'Бунтари'], ['fruit', 'Фрукты'], ['vessel', 'Сосуды']] as [skin, label] (skin)}
 						<button
 							type="button"
 							class="dev-btn"

@@ -8,7 +8,7 @@ import { isTeleportToken } from '../../config/gridConfig';
 import type { GridLayout } from '../maze/GridView';
 import { DoomLightmap } from './DoomLightmap';
 import { DOOM_BG, DOOM_TILE } from './DoomBake';
-import { bakeFlesh, FRAME, MX, MY, SCENE_TILE } from './fleshBake';
+import { bakeFlesh, FRAME, isHellGrate, MX, MY, SCENE_TILE } from './fleshBake';
 import type { AbyssBoss, AbyssFrame } from './abyssLair';
 import type { CordLook } from './fleshBake';
 import { MoodBuffer } from '../common/moodBuffer';
@@ -23,7 +23,7 @@ import {
 } from './DoomSprites';
 
 const T = DOOM_TILE;
-/** World units per unit of the flesh scene (which is drawn at 32 to a tile). */
+/** World units per logical scene unit. The maze bitmap can use twice that density. */
 const SCENE_SCALE = T / SCENE_TILE;
 const SHADE_SCALE = 0.25;
 const SHADE_INTERVAL_MS = 30;
@@ -182,13 +182,16 @@ export class DoomWorld {
 
 	/** The flesh scene: baked the first time the world is drawn (it takes a moment). */
 	private scene: FleshLive | null = null;
+	private detailScale: 1 | 2 = 1;
+	private atmosphereClip: Path2D | null = null;
 	private readonly mood = new MoodBuffer();
 	private styleId: MoodStyleId = 'cord';
 
 	constructor(
 		S: GridMatrix,
 		pickupTiles: ReadonlyArray<{ x: number; y: number }>,
-		private readonly cordLook: Partial<CordLook> = {}
+		private readonly cordLook: Partial<CordLook> = {},
+		private readonly fixedDetail?: 1 | 2
 	) {
 		this.S = S;
 		this.R = S.length;
@@ -283,6 +286,12 @@ export class DoomWorld {
 		this.sc = board.scale;
 		this.wx = board.x;
 		this.wy = board.y;
+		const detailScale = this.fixedDetail ?? (T * this.sc * dpr > SCENE_TILE ? 2 : 1);
+		if (detailScale !== this.detailScale) {
+			this.detailScale = detailScale;
+			this.scene = null;
+		}
+		this.atmosphereClip = this.buildAtmosphereClip();
 		const W = Math.max(vw, vh);
 		this.mist.forEach((f, i) => {
 			f.w = W * 0.8;
@@ -293,6 +302,25 @@ export class DoomWorld {
 		if (first) {
 			this.flakes = this.makeFlakes();
 		}
+	}
+
+	/** Group adjacent grates so the screen wash has no seams inside a corridor. */
+	private buildAtmosphereClip(): Path2D {
+		const path = new Path2D();
+		const size = T * this.sc;
+		path.rect(0, 0, this.vw, this.vh);
+		for (let row = 0; row < this.R; row += 1) {
+			let start = -1;
+			for (let col = 0; col <= this.C; col += 1) {
+				if (isHellGrate(this.S, col, row)) {
+					if (start < 0) start = col;
+				} else if (start >= 0) {
+					path.rect(this.wx + start * size, this.wy + row * size, (col - start) * size, size);
+					start = -1;
+				}
+			}
+		}
+		return path;
 	}
 
 	update(dt: number): void {
@@ -383,7 +411,7 @@ export class DoomWorld {
 
 	/** The flesh scene: ground, maze, walls and what moves in them. Leaves the context untransformed. */
 	drawWorld(ctx: CanvasRenderingContext2D, abyss?: AbyssFrame): void {
-		this.scene ??= new FleshLive(bakeFlesh(this.S, this.cordLook));
+		this.scene ??= new FleshLive(bakeFlesh(this.S, this.cordLook, this.detailScale));
 		this.scene.setGate(this.gateOpen);
 		ctx.save();
 		ctx.globalAlpha = 1;
@@ -435,16 +463,19 @@ export class DoomWorld {
 		const vh = this.vh;
 		const t = this.t;
 		ctx.save();
+		if (this.atmosphereClip) ctx.clip(this.atmosphereClip, 'evenodd');
 		const pg = glowTexture(0xa89a90);
 		for (const p of this.dust) {
 			img(ctx, pg, p.px * vw - p.sz / 2, p.py * vh - p.sz / 2, p.sz, p.sz, p.alpha);
 		}
 		this.mood.draw(ctx, vw, vh, this.paintAtmosphere);
+		ctx.restore();
 		// darker than the prototype's red wash so the light map actually reads as light
 		const st = this.moodStyle;
 		const beat = Math.min(1, heartbeat(t));
 		const na = st.night * (1 - st.beat * beat) * this.nightV;
 		if (na > 0) {
+			ctx.save();
 			ctx.globalCompositeOperation = 'multiply';
 			ctx.globalAlpha = na;
 			ctx.drawImage(this.shadeLayer(actorLights), 0, 0, vw, vh);
@@ -458,8 +489,8 @@ export class DoomWorld {
 				ctx.translate(-MX, -MY);
 				this.scene.drawCord(ctx, t, st.cord * this.nightV);
 			}
+			ctx.restore();
 		}
-		ctx.restore();
 	}
 
 	/** Mist, light, wash and the ash storm's tint, in screen space (see `MoodBuffer`). */

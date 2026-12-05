@@ -2,7 +2,7 @@ import type { GridService } from '../../logic/maze/GridService';
 import type { DoomDirection } from '../../logic/doom/DoomGraph';
 import type { DoomShape, DoomStateName } from '../../logic/doom/DoomBossModel';
 import type { GridLayout } from '../maze/GridView';
-import { dirAngle, lightGlow } from './hellGhost';
+import { dirAngle } from './hellGhost';
 import { LavaDash } from './doomDashFx';
 import { drawPhantomRift, drawPhantomShatter, PhantomBody } from './doomPhantomFx';
 import { drawBoss } from './hellActors';
@@ -56,7 +56,7 @@ function modeOf(snap: BossSnapshot, tele: number): { mode: BossMode; k: number }
 	}
 }
 
-/** The Horned Tooth tracks the hero and changes its expression with the fight. The third phase has an ivory face and charcoal horns. */
+/** The Horned Tooth tracks the hero and changes its expression with the fight. The third phase has a torn bone mask, crimson jaw and obsidian horns. */
 export class HellBlinkyView {
 	private lava = new LavaDash();
 	private readonly phantom = new PhantomBody();
@@ -168,7 +168,6 @@ export class HellBlinkyView {
 
 		ctx.save();
 		ctx.globalAlpha *= snap.alpha * (snap.echo ? 0.88 : 1) * (0.3 + 0.7 * intro);
-		if (!snap.echo) lightGlow(ctx, x, y, S * 0.53, '255,70,30', tele * 0.3);
 
 		// The body shrinks as it turns into the ball.
 		if (morph < 0.999) {

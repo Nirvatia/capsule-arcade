@@ -67,11 +67,13 @@ size of one tile.
   slightly (§6).
 - **Food**: dots 10, energizers 50. Clearing the board wins the level: +1000, and +2000 more
   for a perfect clear (no death, no dot lost).
-- **Energizer (Pac-Man)**: the ghosts turn scared and turn round for the season's power time
-  (6–6.5 s); they flash in the last 2 s. Eaten ghosts give 200, 400, 800, 1600 within one
-  energizer and run home as eyes. Pac-Man dashes while it lasts: +20 % speed for its first
-  second, then +10 % to its end, a step with no blend (not in the arcade).
-- **The energizer's blow (both heroes)**: the play stops for 0.1 s as it is eaten (§9).
+- **Energizer (Pac-Man), Blitz-Time**: for the current season and level's power time, the maze
+  runs at 60% and Blitz at 125% of his own speed. Passing through an active ghost is safe.
+  The first pass marks that ghost and pauses play for 45 ms. A further energizer restores
+  the timer and keeps the marks. At expiry Blitz stands still for a 220 ms snap.
+  Then the marks detonate together at the ghosts' current positions and Blitz can move again.
+  Only marked ghosts stop and become harmless for one second. A mark gives no score and still
+  counts for the lair puzzle. The power, snap and recovery use ordinary play time.
 - **Overdrive (Ms. Pac-Man)**: instead of scaring, an energizer starts a 5 s overdrive.
   Touching a ghost hypnotises it for 4 s (+200). Touching another moves the hypnosis over
   (+200) and frees the first, scared. A ghost that wakes up on its own is enraged for 2 s
@@ -280,7 +282,12 @@ hypnosis have no ghosts to work on here, and her berserk shows as her powered lo
 Level 5 (and every 5th): a burnt version of the meadow with lava, pentagrams and teleporter
 pads, and no ghosts but their lord.
 
-- **Boss: Blinky, lord of hell** — a red demon ghost, one tile in size (drawn anew 2026-11-28, `hell-actors`: he breathes, leans, tracks the hero with his eyes, crouches before the lava-ball dash, swells before a cast, squeezes on a hit, slumps stunned, gloats after hitting the hero; bull horns growing each phase, tusks at the mouth's corners and glowing cracks from phase 2, in phase 3 lava cracks, bone brow ridges with a spike and burning eyes in dark sockets; the face sits on a lit mask, lit from inside in phase 3, and the cracks keep off it so it reads in every phase, the owner's pick 2026-11-28), 1500 HP, three
+- **Boss: Blinky, lord of hell** — a demon ghost one tile in size. He breathes, leans, tracks the
+  hero with his eyes, crouches before the lava-ball dash, swells before a cast, winces on a hit,
+  slumps when stunned and gloats after hitting the hero. The full body and lava ball stay inside
+  their tile silhouettes. Warm rim light, glowing eyes and a heat halo separate them from the
+  grates. His echo has a violet palette, and his night light warms with his phase.
+  He has 1500 HP and three
   phases (at 1000 and 500 HP), each with its look and attack set
   (`logic/doom/DoomBalance.ts`):
   - phase 1: ambush chase, dash, rift (the corridor burns end to end);
@@ -805,10 +812,27 @@ The four seasons alternate two short FM-synth tones with a rising pitch when the
 
 ## 12. Art direction (keep)
 
-- Organic and alive, not metal: soft bodies, breathing; the heroes stay round (their size
-  pulses on a spring, they are never stretched into an ellipse).
+- Organic and alive: round bodies at rest, breathing, with short stretches and squashes during
+  turns, impacts and bites.
 - Effects stay inside the tile (no coronas spilling onto walls).
-- **The heroes are fruits** (the owner, 2026-11-27; `render/actors/hero/FruitHero`): Pac-Man an
+- **The Street Rebels are the default heroes**. On season levels (2026-12-05,
+  `HEROES_SPRITESHEET_BASE.html`, `HEROES_SPRITESHEET_BUFF.html`), Blitz is a blue squirrel and
+  Kira a pink kitsune. They sit upright and lower into a four-paw gallop, lean through turns and
+  roll into three-bladed balls near portals. Blitz leaves blue echoes under power, marks ghosts
+  with cyan charges and snaps to set them off. Kira's tails, paws and pendulum light up, and the
+  hypnosis contact is a pink heart and sparks. The knockout scatters Blitz's sparks or Kira's
+  stars and pendulum. The menu and season HUD use their portraits.
+- **Earlier Rebel art** (`HEROES_SPRITESHEET.html`) is used in Hell and B-7.
+  Pac-Man is cyan Blitz with shark fins and gills, and Ms. Pac-Man is pink Kira with hot-tipped
+  cat ears and a gold hoop. Their round bodies breathe, blink and track the turn the player asks
+  for. In motion, a curved wave or magma stripe rolls over the body. Corners kick up water or
+  embers. A wall impact squashes the body and throws a splash, and food has a quick gulp or a
+  wide bite followed by a satisfied look. Blitz's power brings out a hydroblade, foam waves and
+  shark teeth. Kira's power lights her ears, hoop and magma ring. In tunnels they roll as
+  three-bladed balls with afterimages and a cyan splash. Defeat brings crossed-out eyes, a
+  collapse, then water and bubbles or embers and a bouncing gold hoop. HUD and menu use the same
+  faces. The arcade keeps its pixel art. Earlier looks remain in the dev panel.
+- **The fruit look** (the owner, 2026-11-27; `render/actors/hero/FruitHero`): Pac-Man an
   orange slice, Ms. Pac-Man a watermelon slice, the bite is the mouth; 0.3135 of a tile, the ice rim
   and the bow inside the tile. Cel-shaded like the rest (bands, an ink line heavier on the shadow
   side, the light upper left), simple rounded shapes that read at 14 px. The orange: a dimpled peel,
@@ -838,7 +862,7 @@ The four seasons alternate two short FM-synth tones with a rising pitch when the
   the mouth and shrink. No tongue for either hero.
 - Ms. Pac-Man, the jade squall vessel: the same glass ball in jade, a sculpted cinnabar-red silk bow with a gold knot and swallow tails, a curl of jade wind on the nape, the wedge eye curved; in the power a glowing white-mint rim and an obsidian-jade body. The ball: a jade triskele.
 - The heroes' trail is a ribbon stream (the vessels' one exception to "no ribbons"): his a crimson stroke with a gold thread and glossy drops, hers a mint ribbon of wind with white air cuts; in the power the stream mirrors the inverted body (a glowing shell, a dark core, gold stars / a double braid of wind). The same in every season (the owner, 2026-11-25: no season particles on the vessels); it bends with a turn and is never drawn across a tunnel jump.
-- The menu and HUD coins carry a simplified version of the heroes' real art (the owner, 2026-11-26;
+- The menu and HUD coins for the vessel look carry its simplified art (the owner, 2026-11-26;
   `heroIcon`): the cinnabar and the jade glass vessels with the dark rim, the mouth, the glowing
   wedge eye, the highlight, the liquid's line and the stream behind, her red bow with the gold
   knot; no particles or aura, so they read at twenty pixels.
@@ -853,7 +877,8 @@ The four seasons alternate two short FM-synth tones with a rising pitch when the
   a gloss and a glint (`render/common/itemPaint`); the mock-ups' looks are not kept.
 - A boss level ends by the player's choice: the heart (+1 life) or the exit.
 - **The hell's corridor floor** uses dark recessed grates with alternating bar direction,
-  a faint red tint in the slots and four rivets around each tile.
+  a faint red tint in the slots and four rivets around each tile. Screen-space haze and tint
+  skip the grates. Local light and the third phase's night still shade the floor.
 - **The hell's weapons and pickups (in the game)**: BFG (a steel cannon with a green lens),
   barrel (acid green, a flame mark, a lit fuse), berserk (a cream fist in an orange flame, the same
   as the HUD's icon: a dark iron gauntlet was lost on the grey plates), medkit (white with a red cross), each with a
@@ -862,14 +887,17 @@ The four seasons alternate two short FM-synth tones with a rising pitch when the
   owner's pick over the old bone arch, which was seen but did not read as an exit). The heart stays the mint heart
   with a plus. The BFG orb is a pale green-white plasma with a green halo; the berserk's claws
   are orange.
-- **Blinky and the imps (in the game)** use the owner's `v3.html` character sheet. The Horned
-  Tooth has curled ram horns, a toothy grin and eyes that track the hero. A bone crest and scars
-  mark phase two. Phase three has an ivory hide, charcoal horns and crimson cheek scars. The echo
-  is violet. Bonehead, Big-Ears and Rhinoceros are the three Fanged Imps. They hop, flinch near
-  an armed hero, emerge from a hot slit and break into sparks and smoke.
-- **The split's Core Shards** are four hovering coral-and-bone spheres: Cyclops, Slit, Three-Eye
-  and Maw. Magenta crystal seals their jaws while they are vulnerable. They stretch toward
-  the core during the merge, and a caught shard bursts into bone and crystal.
+- **Blinky (in the game)** uses the owner's v5 `HELL_BOSS_SPRITESHEET.html`. The Horned Tooth has
+  a wide grin, coral skin and curled ivory horns in phase one. Phase two deepens the red, adds
+  a three-pronged bone crest and chars the horn tips. Phase three has a torn ivory half-mask
+  above a crimson jaw and smooth obsidian horns. The echo is violet.
+- **The imps** use the v5 sheet's ivory Bonehead, terracotta Big-Ears and rose-clay Rhinoceros.
+  They hop, tuck their arrow-tipped tails near an armed hero, spring from a glowing slit and
+  break into sparks and smoke.
+- **The split's Core Shards** use the v5 sheet's Cyclops, Slit, Three-Eye and Maw. Their coral
+  bodies drain to lavender and retract their bone spikes when vulnerable, then pulse coral as
+  the effect wears off. They stretch toward the core during the merge. A caught shard swells
+  and bursts into lilac drops.
 - **Boss combat effects**: a stunned boss has an orbit of skulls and a draining gold ring.
   The split's damage window adds converging chevrons along the corridor. The split opens glowing
   cracks, then bursts into two shock rings and leaves a scorched crater under the core. A hit on
@@ -896,7 +924,10 @@ The four seasons alternate two short FM-synth tones with a rising pitch when the
   of the effect is clipped to corrupted corridor tiles. _The pull_ casts forged chains toward the
   hero, closes a fiery collar, sends heat along the links toward the boss and scatters broken
   links when the pull ends.
-- **The hell's heroes (final, as they are)**: the season heroes (the owner's decision: they stay as they are, no hell mark, no armor) plus one thing the hell adds, the BFG charge: the body swells and the mouth gapes, a green ring closes in on it, a glow lights the throat, white-hot at the end; the release is a recoil and a flash. The berserk is the rage look (his flare). The rolling ball at the rifts is the heroes' own.
+- **The hell's heroes** use the season bodies, tunnel balls and power forms. For the Rebels,
+  the Maw gathers an emerald orb in front of the hero with converging sparks and a green
+  catchlight. Its release pushes the hero back and fires the outlined plasma orb. The older
+  skins retain their charge aura.
 - **The hell's night and storm.** A dark maroon wash is cut by a light map that follows the
   corridors from the player, the boss, pickups and bursts. The lair seam, furnace vents and
   airlocks emit light through the wash. The storm uses ash streaks and warm embers.

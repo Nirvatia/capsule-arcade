@@ -3,10 +3,9 @@
 // ripple. The baked layers come from `fleshBake`; everything here is drawn in the scene's own
 // units, so the caller maps the scene onto the screen first.
 import type { FleshBake } from './fleshBake';
-import { FRAME, SCENE_TILE } from './fleshBake';
+import { ABYSS_SURROUND, FRAME, SCENE_TILE } from './fleshBake';
 import {
 	ABYSS_AT_REST,
-	clipAbyssSurround,
 	drawAbyssAir,
 	drawAbyssFloor,
 	type AbyssBoss,
@@ -193,19 +192,23 @@ export class FleshLive {
 		ctx.globalAlpha = 1;
 
 		// the maze: corridors, walls; the tunnels' gateways and the lair's gate on top
-		ctx.drawImage(b.maze, b.local.x, b.local.y);
+		ctx.drawImage(
+			b.maze,
+			b.local.x,
+			b.local.y,
+			b.maze.width / b.detailScale,
+			b.maze.height / b.detailScale
+		);
 		ctx.globalAlpha = 0.32;
 		ctx.drawImage(b.floorGlow, b.local.x, b.local.y);
 		ctx.globalAlpha = 1;
 		for (const tn of b.tunnels) {
 			paintTeleport(ctx, tn, t, T);
 		}
-		if (b.abyss) {
+		if (b.wallsOverlay) {
 			drawAbyssFloor(ctx, lair, t);
-			ctx.save();
-			clipAbyssSurround(ctx);
-			ctx.drawImage(b.wallsOverlay, b.local.x, b.local.y);
-			ctx.restore();
+			const { x, y, w, h } = ABYSS_SURROUND;
+			ctx.drawImage(b.wallsOverlay, x, y, w, h);
 		}
 		if (b.gate) {
 			paintGateBars(ctx, b.gate, this.gateOpen);
@@ -239,7 +242,7 @@ export class FleshLive {
 		t: number,
 		boss: AbyssBoss | null
 	): boolean {
-		if (!this.bake.abyss) return false;
+		if (!this.bake.wallsOverlay) return false;
 		drawAbyssAir(ctx, lair, t, boss);
 		return boss !== null;
 	}

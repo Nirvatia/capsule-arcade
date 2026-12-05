@@ -279,7 +279,15 @@ export class DoomAbilityService {
 		}
 		split.update(dt, player, this.boss, () => this.damagePlayer(1, player, 'ghost'));
 		for (const e of split.consumeEatenFx()) {
-			this.weapons.pushFx({ kind: 'ghost-eaten', x: e.x, y: e.y, detail: String(e.points) });
+			this.weapons.pushFx({
+				kind: 'ghost-eaten',
+				x: e.x,
+				y: e.y,
+				dx: e.dx,
+				dy: e.dy,
+				shard: e.shard,
+				detail: String(e.points)
+			});
 		}
 		if (split.consumeBurst()) {
 			this.weapons.clearShots();

@@ -46,6 +46,7 @@ export interface DoomFxEvent {
 	readonly dx?: number;
 	readonly dy?: number;
 	readonly detail?: string;
+	readonly shard?: 0 | 1 | 2 | 3;
 }
 
 export interface DoomBfgTracer {

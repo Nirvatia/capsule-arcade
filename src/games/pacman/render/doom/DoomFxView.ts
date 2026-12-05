@@ -10,6 +10,7 @@ import {
 	drawBossHit,
 	drawSplitBurst
 } from './doomBossVfxArt';
+import { paintRebelShot } from '../actors/hero/rebelFx';
 
 interface Particle {
 	x: number;
@@ -309,6 +310,7 @@ export class DoomFxView {
 		layout: GridLayout,
 		shots: readonly DoomBfgShot[],
 		tracers: readonly DoomBfgTracer[],
+		rebelShot = false,
 		clip?: Path2D
 	): void {
 		const S = layout.tileSize;
@@ -324,11 +326,15 @@ export class DoomFxView {
 		}
 
 		for (const shot of shots) {
+			const x = X(shot.x);
+			const y = Y(shot.y);
+			if (rebelShot) {
+				paintRebelShot(ctx, x, y, S, Math.atan2(shot.vy, shot.vx));
+				continue;
+			}
 			const speed = Math.hypot(shot.vx, shot.vy) || 1;
 			const ux = shot.vx / speed;
 			const uy = shot.vy / speed;
-			const x = X(shot.x);
-			const y = Y(shot.y);
 			const tail = 1.6 * S;
 			const grad = ctx.createLinearGradient(x, y, x - ux * tail, y - uy * tail);
 			grad.addColorStop(0, rgba(ORB_CORE, 0.9));

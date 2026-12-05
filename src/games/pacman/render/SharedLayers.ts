@@ -5,6 +5,9 @@ import { CinnabarHero } from './actors/hero/CinnabarHero';
 import { JadeHero } from './actors/hero/JadeHero';
 import { FRUIT_BODY_RATIO, MelonHero, OrangeHero } from './actors/hero/FruitHero';
 import { readHeroSkin } from './actors/hero/heroSkin';
+import type { HeroSkin } from './actors/hero/heroSkin';
+import { RebelHero } from './actors/hero/RebelHero';
+import { REBEL_BODY_RATIO } from './actors/hero/rebelArt';
 import { CJ_BODY_RATIO } from './actors/hero/vesselHero';
 import type { PacmanAudioCue } from '../core/Events';
 import type { PlayerDrawOptions } from './actors/playerDrawOptions';
@@ -22,19 +25,27 @@ import type { RenderFrame } from './RenderFrame';
 /** The hell's exit hatch and heart after the boss: their size against a tile. */
 const HELL_REWARD_SCALE = 0.85;
 
+function playerView(skin: HeroSkin, ms: boolean): HeroView {
+	switch (skin) {
+		case 'rebel':
+			return new HeroView(new RebelHero(ms ? 'kira' : 'blitz'), null, REBEL_BODY_RATIO);
+		case 'fruit':
+			return new HeroView(ms ? new MelonHero() : new OrangeHero(), chargePainter, FRUIT_BODY_RATIO);
+		case 'vessel':
+			return new HeroView(ms ? new JadeHero() : new CinnabarHero(), chargePainter, CJ_BODY_RATIO);
+	}
+}
+
 /**
  * Layers drawn the same way on every level: Pac-Man and the bonuses. Level renderers place
  * the bonuses in their draw order; the pipeline draws Pac-Man over the level decay and the
  * season turn. The HUD and the screens are Svelte (`ui/PacmanUi`), not canvas.
  */
 export class SharedLayers {
-	private readonly fruit = readHeroSkin() === 'fruit';
-	private readonly heroView = this.fruit
-		? new HeroView(new OrangeHero(), chargePainter, FRUIT_BODY_RATIO)
-		: new HeroView(new CinnabarHero(), chargePainter, CJ_BODY_RATIO);
-	private readonly msHeroView = this.fruit
-		? new HeroView(new MelonHero(), chargePainter, FRUIT_BODY_RATIO)
-		: new HeroView(new JadeHero(), chargePainter, CJ_BODY_RATIO);
+	private readonly skin = readHeroSkin();
+	readonly paintsHeroCharge = this.skin === 'rebel';
+	private readonly heroView = playerView(this.skin, false);
+	private readonly msHeroView = playerView(this.skin, true);
 	private readonly fruitView = new FruitView();
 	private readonly easterEggView = new EasterEggView();
 	private readonly abilityView = new AbilityView();
@@ -106,6 +117,10 @@ export class SharedLayers {
 		this.msHeroView.kick();
 	}
 
+	heroAccent(accent: 'snap' | 'touchWink'): void {
+		(accent === 'snap' ? this.heroView : this.msHeroView).playAccent(accent);
+	}
+
 	drawPlayer(frame: RenderFrame, layout: GridLayout): void {
 		const player = frame.level.player;
 		if (!player) {
@@ -117,7 +132,12 @@ export class SharedLayers {
 		// Ms. Pac-Man the heroine or Pac-Man the hero, the hell included
 		const view = frame.level.profile === 'ms-pacman' ? this.msHeroView : this.heroView;
 		const ctx = frame.ctx;
-		const options = { ...this.playerOptions(frame), paused: frame.paused };
+		const options = {
+			...this.playerOptions(frame),
+			paused: frame.paused,
+			seasonArt: !frame.level.stationMode && !frame.level.secretMode,
+			snapping: frame.level.combat?.blitzSnapping
+		};
 		const drawHero = (c: CanvasRenderingContext2D) =>
 			view.draw(c, player, layout, frame.time, options);
 		const level = frame.level;

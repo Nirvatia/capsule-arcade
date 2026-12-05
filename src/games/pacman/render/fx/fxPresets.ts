@@ -40,6 +40,11 @@ const NONE: FxRecipe = {
 /** The effect of a gameplay moment, in the season's style. Pure: no state, no drawing. */
 export function recipeFor(fx: PacmanFx, style: FxStyle): FxRecipe {
 	switch (fx.kind) {
+		case 'blitz-tag':
+		case 'blitz-snap':
+		case 'blitz-detonate':
+		case 'kira-charm':
+			return NONE;
 		case 'ghost-eaten': {
 			const tint = GHOST_TINT[fx.ghost];
 			return {

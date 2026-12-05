@@ -24,4 +24,7 @@ export interface PlayerDrawOptions {
 	readonly chargeLight?: boolean;
 	/** The game is paused: the hero's acting that reacts to stops and turns holds still. */
 	readonly paused?: boolean;
+	/** Use the updated Blitz and Kira art for the default hero skin. */
+	readonly seasonArt?: boolean;
+	readonly snapping?: boolean;
 }

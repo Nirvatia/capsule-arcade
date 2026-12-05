@@ -37,6 +37,15 @@ const HOMES: readonly GridPoint[] = [
 	{ x: 20, y: 8 },
 	{ x: 12, y: 18 }
 ];
+interface EatenShard {
+	readonly x: number;
+	readonly y: number;
+	readonly dx: number;
+	readonly dy: number;
+	readonly points: number;
+	readonly shard: 0 | 1 | 2 | 3;
+}
+
 const STEP: Record<string, readonly [number, number]> = {
 	UP: [0, -1],
 	DOWN: [0, 1],
@@ -59,7 +68,7 @@ export class DoomSplitService {
 	private coreValue: GridPoint | null = null;
 	private eatenValue = 0;
 	/** Where ghosts were eaten since the last look, and for how much (for their effect). */
-	private readonly eatenFx: Array<{ x: number; y: number; points: number }> = [];
+	private readonly eatenFx: EatenShard[] = [];
 	private chain = 0;
 	private merging: Array<{ x: number; y: number; ghost: number }> = [];
 	private burstValue = false;
@@ -103,7 +112,7 @@ export class DoomSplitService {
 	}
 
 	/** The ghosts eaten since the last call (once each). */
-	consumeEatenFx(): Array<{ x: number; y: number; points: number }> {
+	consumeEatenFx(): EatenShard[] {
 		return this.eatenFx.splice(0);
 	}
 
@@ -283,7 +292,14 @@ export class DoomSplitService {
 				this.chain = Math.min(3, this.chain + 1);
 				this.eatenValue += 1;
 				this.score.add(points);
-				this.eatenFx.push({ x: d.x, y: d.y, points });
+				this.eatenFx.push({
+					x: d.x,
+					y: d.y,
+					dx: d.dx,
+					dy: d.dy,
+					points,
+					shard: i as 0 | 1 | 2 | 3
+				});
 				this.events.emit('audio:cue', { cue: 'ghost-eaten' });
 				this.events.emit('fx:event', {
 					kind: 'ghost-eaten',

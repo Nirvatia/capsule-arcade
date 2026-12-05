@@ -16,6 +16,30 @@ import { CJ_BODY_RATIO } from './hero/vesselHero';
 /** The hero's radius in tiles: the vessels' body. */
 const RADIUS = CJ_BODY_RATIO;
 
+type HeroActor = Pick<
+	Hero,
+	| 'setFeel'
+	| 'cutTrail'
+	| 'gulp'
+	| 'eat'
+	| 'kick'
+	| 'reset'
+	| 'turnKick'
+	| 'bump'
+	| 'setBall'
+	| 'setSink'
+	| 'setCharge'
+	| 'setRadius'
+	| 'update'
+	| 'draw'
+> & {
+	readonly paintsShadow?: boolean;
+	setOver?(painter: OverPainter | null): void;
+	teleport?(): void;
+	setSeasonArt?(seasonal: boolean): void;
+	playAccent?(accent: 'snap' | 'touchWink'): void;
+};
+
 function facingAngle(facing: string | null, fallback: number): number {
 	if (facing === 'UP') return -Math.PI / 2;
 	if (facing === 'DOWN') return Math.PI / 2;
@@ -89,7 +113,7 @@ function shadow(): HTMLCanvasElement {
 
 export class HeroView {
 	constructor(
-		private readonly hero: Hero,
+		private readonly hero: HeroActor,
 		/** The light painted over the body in the hell (the BFG charge). */
 		private readonly chargeLight: OverPainter | null = null,
 		/** The body's radius against the tile: the vessels' and the fruits' differ. */
@@ -144,9 +168,15 @@ export class HeroView {
 	trigger(cue: PacmanAudioCue): void {
 		if (cue === 'teleport') {
 			this.afterTunnel = AFTER_TUNNEL;
+			this.hero.teleport?.();
 		} else if (cue === 'dot') {
 			this.hero.gulp();
-		} else if (cue === 'fruit-collect' || cue === 'egg-collect' || cue === 'ghost-eaten') {
+		} else if (
+			cue === 'fruit-collect' ||
+			cue === 'egg-collect' ||
+			cue === 'ghost-eaten' ||
+			cue === 'energizer'
+		) {
 			this.hero.eat();
 		}
 	}
@@ -154,6 +184,10 @@ export class HeroView {
 	/** The BFG's release: the body recoils and flashes. */
 	kick(): void {
 		this.hero.kick();
+	}
+
+	playAccent(accent: 'snap' | 'touchWink'): void {
+		this.hero.playAccent?.(accent);
 	}
 
 	reset(): void {
@@ -201,7 +235,7 @@ export class HeroView {
 
 		// a turn taken: the smear and the kick-up start from the heading he leaves; a stop
 		// against a wall: one bump. Not while paused (he stands still then, but hit nothing)
-		if (!options.paused) {
+		if (!options.paused && !options.snapping) {
 			if (player.facing && this.lastFacing && player.facing !== this.lastFacing) {
 				this.hero.turnKick(facingAngle(this.lastFacing, this.angle));
 			}
@@ -215,7 +249,7 @@ export class HeroView {
 		// cutting a corner: a turn asked to the side, he drifts a little towards it
 		let lx = 0;
 		let ly = 0;
-		const desired = player.desired;
+		const desired = options.snapping ? null : player.desired;
 		if (this.feel.lean && desired && player.facing && desired !== player.facing && !options.dying) {
 			const da = facingAngle(desired, this.angle);
 			const fa = facingAngle(player.facing, this.angle);
@@ -227,6 +261,11 @@ export class HeroView {
 		const lk = Math.min(1, dt * 14);
 		this.leanX += (lx - this.leanX) * lk;
 		this.leanY += (ly - this.leanY) * lk;
+		if (options.snapping) {
+			this.leanX = 0;
+			this.leanY = 0;
+			this.running = false;
+		}
 		const look =
 			this.feel.gaze && desired && desired !== player.facing
 				? facingAngle(desired, this.angle)
@@ -236,12 +275,13 @@ export class HeroView {
 		this.afterTunnel = Math.max(0, this.afterTunnel - dt);
 		this.hero.setBall(!options.dying && (Boolean(options.padAhead) || this.afterTunnel > 0));
 		this.hero.setSink(options.padSink ?? 0);
-		this.hero.setOver(options.chargeLight ? this.chargeLight : null);
+		this.hero.setOver?.(options.chargeLight ? this.chargeLight : null);
+		this.hero.setSeasonArt?.(Boolean(options.seasonArt));
 		this.hero.setCharge(options.dying ? 0 : options.charge);
 		this.hero.setRadius(S * this.radius);
 		const hx = layout.offsetX + (pos.x + this.leanX) * S;
 		const hy = layout.offsetY + (pos.y + this.leanY) * S;
-		if (this.feel.shadow && !options.dying) {
+		if (this.feel.shadow && !this.hero.paintsShadow && !options.dying) {
 			// a soft contact shadow, off to the side away from the key light (upper left)
 			const r = S * this.radius;
 			ctx.drawImage(shadow(), hx - r * 1.05 + r * 0.32, hy - r * 0.95 + r * 0.45, r * 2.1, r * 1.9);
@@ -251,7 +291,8 @@ export class HeroView {
 			y: hy,
 			look,
 			angle: this.angle,
-			moving: !options.dying && this.speed > 0.5,
+			moving: !options.dying && !options.snapping && this.speed > 0.5,
+			snapping: options.snapping,
 			// the hell's berserk is the awoken look, for both heroes
 			power: options.look === 'energized' || options.look === 'berserk',
 			ending: Boolean(options.ending),

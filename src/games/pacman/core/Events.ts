@@ -85,6 +85,15 @@ export interface PacmanDebugLogPayload {
 export type PacmanFx =
 	| { kind: 'ghost-eaten'; x: number; y: number; points: number; ghost: GhostKind }
 	| { kind: 'energizer'; x: number; y: number }
+	| { kind: 'blitz-tag'; x: number; y: number }
+	| { kind: 'kira-charm'; x: number; y: number }
+	| { kind: 'blitz-snap'; x: number; y: number }
+	| {
+			kind: 'blitz-detonate';
+			x: number;
+			y: number;
+			targets: ReadonlyArray<{ x: number; y: number }>;
+	  }
 	| { kind: 'fruit'; x: number; y: number; points: number }
 	| { kind: 'egg'; x: number; y: number; points: number }
 	| { kind: 'extra-life'; x: number; y: number }

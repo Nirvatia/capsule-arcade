@@ -17,8 +17,8 @@ const ctx = view.getContext('2d') as CanvasRenderingContext2D;
 const loupe = document.getElementById('loupe') as HTMLCanvasElement;
 const lctx = loupe.getContext('2d') as CanvasRenderingContext2D;
 
-const now = new DoomWorld(GRID_DOOM, []);
-const sit = new DoomWorld(GRID_DOOM, []);
+const now = new DoomWorld(GRID_DOOM, [], {}, 1);
+const sit = new DoomWorld(GRID_DOOM, [], {}, 1);
 // the candidate's world draws the same scene with the pass over its maze layer
 (sit as unknown as { scene: FleshLive }).scene = new FleshLive(depthBake(bakeFlesh(GRID_DOOM), GRID_DOOM));
 const hero = new PacmanHero();

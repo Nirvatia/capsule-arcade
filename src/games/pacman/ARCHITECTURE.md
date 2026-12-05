@@ -78,12 +78,13 @@ render/
                    (`scene.live`) over the mood. Autumn, spring and summer share the corridor
                    floor `sceneFloor` (one opaque tone, a contact shadow, grass at the feet).
   doom/            DoomLevelRenderer, the flesh hell: DoomWorld (camera, mood) over a scene
-                   baked once (fleshBake, with fleshNoise and the corridor grates), animated by
-                   the heartbeat (fleshLive)
-                   and shaded by a light map. foundryWalls paints the steel and vents,
+                   baked by fleshBake and animated by the heartbeat (fleshLive). The maze surface
+                   uses 64 px per tile above 32 physical screen pixels per tile. The ground and
+                   soft light buffers keep their original resolution. The atmosphere clips around
+                   corridor grates before the night light map is applied. foundryWalls paints the steel and vents,
                    fleshTeleport draws the tunnel airlocks, and abyssLair draws the shaft in floor
-                   and foreground passes, resampling INTRO progress. hellActors exports the v3
-                   painters (toothBoss, fangImp, splitShard) to the boss, imp and split views.
+                   and foreground passes, resampling INTRO progress. hellActors exports the v5
+                   painters toothBoss, fangImp and splitShard to the boss, imp and split views.
                    doomAttackEffects draws the rift, cross and two eruption waves from live tiles
                    and timers; DoomAttackView retains their short cooling effects.
                    doomBossVfxArt draws stun, split, contact bites, boss hits and the death
@@ -131,7 +132,17 @@ render/
   transitions/decay/       the death black hole: field (Dijkstra), timeline (pure clock), WebGL2 pass
   transitions/seasonTurn/  level clear: corridor lights + tile cards to the next world
   transitions/arcadeShift/ the way into the arcade (mosaic, CRT on) and out of it (CRT off, a dot unfolds the world)
-  actors/ (hero/: the shared Hero; the heroes in the game are the fruits, FruitHero (OrangeHero, MelonHero: cel-shaded cut fruits, the buff's ice rim and fizzy ribbon, the calm juice ribbon; their eye and his brow are heroEye, "cocky"), with `heroSkin` (the look kept in storage, 'fruit' by default or 'vessel'; HeroView takes the body's radius per look; the dev panel's Герои switches and reloads; the HUD and menu icons follow it, `heroIcon`); the vessels, the other choice: vesselHero (their base: the wedge eye, the drop and star shapes, the stream's flicks, the contour turned inside out in the power through Hero's `drawSilhouetteOutline` hook; `CJ_BODY_RATIO` is HeroView's radius), CinnabarHero (Pac-Man), JadeHero (Ms. Pac-Man); their streams are heroWake ribbons at `VESSEL_STREAM_STEP`; the previous looks PacmanHero (the sun) and MsPacmanHero (the white comet, `drawIceBow` still drawn by the mask's ghost form) are kept for the icons and the prototypes; heroSeasons (the season's colours), heroFx (fire drops, outline-free embers, the highlight star); heroCharge (the hell's BFG charge light, painted over the body), playerDrawOptions; HeroView drives them, in every world, with the game's feel `GAME_FEEL`: the gaze, the smear, the bump, the shadow, the kick-up, the sphere, and the food's pull through `SharedLayers.attract`) items/ (fruit: one file each; bonus life, exit, egg) maze/ debug/
+  actors/         HeroView feeds movement, food, power, bumps, teleports, death and the Maw to its actor.
+                  SharedLayers selects 'rebel' (default), 'fruit' or 'vessel' through heroSkin.
+                  The dev panel switches and reloads, and heroIcon draws the same selected look.
+                  hero/RebelHero maps game cues to the Blitz and Kira poses in rebelArt.
+                  rebelFx draws the impact, portal, knockout and Maw art with cached glows.
+                  The older looks extend Hero: FruitHero (OrangeHero and MelonHero), vesselHero
+                  (CinnabarHero and JadeHero), and the previous PacmanHero and MsPacmanHero used
+                  by prototypes. The ability mask still uses drawIceBow. heroCharge paints the
+                  earlier skins' Maw charge. SharedLayers.attract supplies the food's pull.
+  items/          fruit (one painter per kind), bonus life, exit and egg
+  maze/ debug/
   common/          textures, trailRibbon (pure trails: a ribbon from an actor's recent positions whose width and alpha go to 0 at both ends and with age; the dash's lava track, the comet's tails), GlPass (every WebGL2 pass), moodBuffer (a world's atmosphere and
                    night in two small maps, a shade and a light, drawn over the screen, over a
                    part of it or into a baked background), renderQuality (the quality tiers' DPR
@@ -267,10 +278,11 @@ still takes it (`LATE_TURN`). Food is eaten once the hero's centre is within `EA
 A turn pressed within `CORNER_WINDOW` (0.4 of a tile) of a junction is cut: `PlayerModel.cutCorner`
 counts the hero on the junction (its food eaten) and keeps where he really is as a corner offset
 that every step on the new axis shrinks as much, so he runs the corner on the diagonal (the
-arcade's cornering; not into a tunnel's pad). `CombatService` sets Pac-Man's rage speed each
-frame (`RAGE`, `rageSpeed` in `config/actorConfig`: +20 % for the first second, then +10 %, a step; not
-her overdrive, not the arcade). Taking an energizer never stops play; only eating a ghost has
-its separate hit-stop.
+arcade's cornering; not into a tunnel's pad). `CombatService` owns the seasonal `BLITZ_TIME`
+clock, marked ghosts and one-second recovery. `PlayingState` advances the maze at 75% and
+the hero at normal game time with a 120% speed factor. `MeadowLevelRenderer` draws the new
+seasonal looks and effects from `seasonRebelArt`. The two special boss worlds and arcade use
+their own rules and art.
 Tests: `logic/actors/playerControl.test.ts`, `logic/actors/playerCorner.test.ts`.
 
 Touch (`core/touchInput.ts`): `InputController` listens to the window's pointer events (not
@@ -364,7 +376,7 @@ to read the difficulty ramp (`config/difficultyConfig.ts`, applied in `buildLeve
 - `render/actors/hero/vesselHero.test.ts` — the vessels' stream is not drawn across a tunnel
   jump (the mock-up's did).
 - `logic/actors/playerControl.test.ts` — reversal, late turns, held keys.
-- `logic/actors/playerCorner.test.ts` — cornering on the diagonal, the rage's dash and the energizer's hit-stop.
+- `logic/actors/playerCorner.test.ts` — diagonal cornering and movement during the seasonal buffs.
 - `logic/zone/zone.test.ts` — the Zone: its maze passes `validateMaze`; the emission's phases; the
   anomalies' placement, warning and inertness; the bolt; a tushkan's walk and death; the wave's
   hurt in the open and none in a shelter; the Monolith, the wishes and their modifiers.

@@ -31,8 +31,7 @@ Token budget: code first, art after the mechanics of its part.
 
 ## Order
 
-**I** the main game (abilities' sound/tuning, the heroes' rage
-bite, a real-phone check, the mazes), **II** the boss levels (the hell's polish, the random boss,
+**I** the main game (abilities' sound/tuning, a real-phone check, the mazes), **II** the boss levels (the hell's polish, the random boss,
 the new worlds), **III** the interface of each new boss. The depth/post-processing pass comes
 last (see Later).
 
@@ -43,9 +42,12 @@ last (see Later).
    wavs); hand-play whether 5 s mask / 3 s shock / 6-tile reach feel "modest but worth it"
    (`config/abilityConfig.ts`); look at her magenta ghost form beside Pinky and his gold one
    beside Clyde at game scale.
-2. **The heroes: the rage bite and a cornering bot.** Left: the ghost's crunch and the chain
-   200-1600 rising with the rage; a balance bot that presses turns early so its numbers show the
-   cornering. Kept: no tongue; the heroes' looks are the owner's mock-up `Heroes.html` (in the game
+2. **The heroes and a cornering bot.** Left: a balance bot that presses turns early so its
+   numbers show the cornering. The seasons and the hell use the updated Rebel art
+   (2026-12-05, `HEROES_SPRITESHEET_BASE.html` and `HEROES_SPRITESHEET_BUFF.html`), at 105%
+   of its previous size. Blitz-Time remains a seasonal rule.
+   Kira keeps the current hypnosis rules. Earlier skins remain selectable. Kept: no tongue; the
+   vessel look is the owner's mock-up `Heroes.html` (in the game
    2026-11-25, carried over as drawn; `DESIGN.md` §12): Pac-Man the cinnabar vessel, Ms. Pac-Man
    the jade vessel. Left: the owner plays them; then delete the sun and the comet (`PacmanHero`,
    `MsPacmanHero` and their tests; `drawIceBow` moves to the mask) unless the icons want them. The
@@ -88,6 +90,8 @@ last (see Later).
    The visual pass from `hell-lair-abyss.html` is in the game (2026-12-03): foundry walls,
    lair-focused seams, ember fuel beads, tunnel airlocks and the chained abyss intro.
    The corridor grates from the owner's `1440p_3.html` are in the game as the floor treatment.
+   Since 2026-12-05, the walls and grates bake at 64 px per tile when the screen can resolve it.
+   The grates keep their dark palette under the screen-space atmosphere.
    **The hell, the owner's list (2026-11-27)**: he finds the fight too empty (most of the time you
    wander an empty maze) and the BFG too strong. Done: the BFG's orb 350 to 250 and its tracers 150 to
    100 (six orb hits for the boss, was five), the tar pool keeps a margin from its tile's edge (tested).
@@ -147,8 +151,8 @@ last (see Later).
      window lights the floor of the boss's corridor in amber; on a hit he recoils away from the hero and sheds
      flesh chips by its strength (the Sting, a rush or a glance, the full Maw); the omen's cracks; the
      core is a beating heart cradled by two pale ribs (owner's pick from `hell-hud`); a flash as he
-     forms on it; a ghost
-     eaten bursts into flesh, its eyes fly and its score rises. Left: his look in play (seen in the
+     forms on it; an eaten shard swells, bursts into lilac drops and shows the rising score.
+     Left: his look in play (seen in the
      browser: the omen); the four running back are the merge as before;
    - **the rewards** (`render/doom/finaleArt`): the hell's heart (+1 life, a red heart in a
      white bone frame) and exit (an iron hatch open on gold light). The phase-3 slow uses the owner's `HELL_BOSS_ATTACK_1.html` (2026-12-06):
@@ -157,7 +161,7 @@ last (see Later).
      From his play (2026-11-28): all four eaten gives his last
      weapon back charged; the hero's trail is cut after a rush (it was left behind); a spent weapon is
      tossed back and sinks into the floor; a refused press draws nothing on the field (the click and
-     the dial's red flash only). **The v3 cast is in the game** (`render/doom/hellActors`): the
+     the dial's red flash only). **The v5 cast is in the game** (2026-12-04, `render/doom/hellActors`): the
      Horned Tooth across three phases, three Fanged Imps and the split's four Core Shards.
      The lava dash and spectral double use the owner's `HELL_BOSS_ATTACK_3.html` (2026-12-06).
      The pull, void trail and seal use the owner's `HELL_BOSS_ATTACK_4.html` (2026-12-06).

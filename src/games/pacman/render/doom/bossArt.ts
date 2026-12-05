@@ -3,8 +3,10 @@
 // hit's strength, the omen's cracks, the core (a heart in a cage of ribs), his forming on it, a
 // split shard breaking. (x, y) is a centre in px, S the tile.
 import { TAU, bloom, cel, linear, radial, shadow } from './fleshPaint';
-import type { Ctx, Tones } from './fleshPaint';
+import type { Ctx, Dir, Tones } from './fleshPaint';
 import { actorGlow, INK } from './hellActorPaint';
+import { drawGhost, SHARD_DRAIN } from './splitShard';
+import type { GhostState } from './splitShard';
 
 const BONE: Tones = { light: '#fff4dc', mid: '#e2cba2', shade: '#9a7c58' };
 const BLOOD: Tones = { light: '#ff8a70', mid: '#d0281e', shade: '#6a0810' };
@@ -242,50 +244,56 @@ export function formFlash(c: Ctx, x: number, y: number, S: number, f: number): v
 	c.restore();
 }
 
-/** A core shard breaks into bone and magenta crystal, with the score rising over it. */
+/** A drained shard swells and bursts into lilac drops. */
 export function ghostEaten(
 	c: Ctx,
 	x: number,
 	y: number,
 	S: number,
 	f: number,
-	points: number
+	points: number,
+	dir: Dir,
+	kind: GhostState['kind'] = 3
 ): void {
 	const a = 1 - f;
-	c.save();
-	const ease = f * f * (3 - 2 * f);
-	c.strokeStyle = `rgba(216,56,232,${a * 0.75})`;
-	c.lineWidth = Math.max(1.5, S * 0.05 * a);
-	c.beginPath();
-	c.arc(x, y, S * (0.18 + 0.42 * ease), 0, TAU);
-	c.stroke();
-	c.globalAlpha *= Math.min(1, a * 1.3);
-	const distance = S * (0.1 + 0.48 * Math.sqrt(f));
-	const size = S * (0.11 - 0.05 * f);
-	for (let i = 0; i < 8; i += 1) {
-		const angle = (i / 8) * TAU + 0.25;
+	if (f < 0.38) {
+		const swell = Math.max(0, (f - 0.18) / 0.2);
+		drawGhost(c, x, y, S, f, {
+			dir,
+			kind,
+			mode: 'fright',
+			k: 0,
+			dieScale: 1 + 0.22 * swell * swell * (3 - 2 * swell)
+		});
+	} else {
+		const p = (f - 0.38) / 0.62;
+		const fade = 1 - p;
 		c.save();
-		c.translate(
-			x + Math.cos(angle) * distance,
-			y + Math.sin(angle) * distance * 0.85 - S * 0.14 * Math.sin(f * Math.PI)
-		);
-		c.rotate(angle + f * 5);
+		c.strokeStyle = `rgba(220,194,250,${fade * 0.78})`;
+		c.lineWidth = Math.max(1.5, S * 0.048 * fade);
 		c.beginPath();
-		c.moveTo(0, -size);
-		c.lineTo(size * 0.65, 0);
-		c.lineTo(0, size);
-		c.lineTo(-size * 0.65, 0);
-		c.closePath();
-		c.fillStyle = i % 2 === 0 ? '#ff78f0' : '#fff6e4';
-		c.fill();
-		c.strokeStyle = INK;
-		c.lineWidth = Math.max(1.2, S * 0.03);
+		c.arc(x, y, S * (0.14 + 0.38 * p * p * (3 - 2 * p)), 0, TAU);
 		c.stroke();
+		c.globalAlpha *= Math.min(1, fade * 1.35);
+		c.strokeStyle = INK;
+		c.lineWidth = Math.max(1, S * 0.025);
+		const colors = [SHARD_DRAIN.light, SHARD_DRAIN.mid, SHARD_DRAIN.shade];
+		for (let i = 0; i < 9; i += 1) {
+			const angle = (i / 9) * TAU + 0.22;
+			const distance = S * (0.06 + (0.34 + 0.14 * (i % 2)) * Math.sqrt(p));
+			const px = x + Math.cos(angle) * distance;
+			const py = y + Math.sin(angle) * distance * 0.84 - S * 0.12 * Math.sin(p * Math.PI);
+			const radius = S * (0.085 - 0.045 * p) * (i % 3 === 0 ? 1.2 : 0.85);
+			c.beginPath();
+			c.arc(px, py, Math.max(1.2, radius), 0, TAU);
+			c.fillStyle = colors[i % 3];
+			c.fill();
+			c.stroke();
+		}
 		c.restore();
+		if (p < 0.42) actorGlow(c, 'lilac', x, y, S * 0.68, (1 - p / 0.42) * 0.78);
 	}
-	c.restore();
-	if (f < 0.45) actorGlow(c, 'magenta', x, y, S * 0.75, (1 - f / 0.45) * 0.88);
-	// the score
+
 	const ty = y - S * (0.3 + 0.6 * f);
 	c.save();
 	c.globalAlpha *= Math.min(1, a * 2);

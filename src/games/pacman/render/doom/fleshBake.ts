@@ -48,6 +48,14 @@ export const FRAME = { x0: -700, y0: -300, w: 3000, h: 1700 } as const;
 /** Margin round the maze in the maze-sized layers. */
 const MARGIN = 96;
 
+export const ABYSS_ROOM = { col: 10, row: 12, cols: 5, rows: 3 } as const;
+export const ABYSS_SURROUND = {
+	x: MX + (ABYSS_ROOM.col - 1.5) * SCENE_TILE,
+	y: MY + (ABYSS_ROOM.row - 1.5) * SCENE_TILE,
+	w: (ABYSS_ROOM.cols + 3) * SCENE_TILE,
+	h: (ABYSS_ROOM.rows + 3) * SCENE_TILE
+} as const;
+
 const PAL = {
 	pit: '#12030a',
 	bloodMid: '#6b0b10',
@@ -97,6 +105,7 @@ export interface FleshBake {
 	readonly ground: HTMLCanvasElement;
 	/** Corridors, blood, walls: maze-sized, origin (local.x, local.y). */
 	readonly maze: HTMLCanvasElement;
+	readonly detailScale: 1 | 2;
 	/** What glows in the walls (additive), and its blur. */
 	readonly emis: HTMLCanvasElement;
 	readonly glow: HTMLCanvasElement;
@@ -104,8 +113,7 @@ export interface FleshBake {
 	readonly cordGlow: HTMLCanvasElement;
 	readonly floorGlow: HTMLCanvasElement;
 	readonly nightRim: HTMLCanvasElement;
-	readonly wallsOverlay: HTMLCanvasElement;
-	readonly abyss: boolean;
+	readonly wallsOverlay: HTMLCanvasElement | null;
 	readonly local: { readonly x: number; readonly y: number };
 	readonly veins: readonly Vein[];
 	readonly pools: readonly Pool[];
@@ -133,6 +141,10 @@ function kindOf(S: GridMatrix, c: number, r: number): Kind {
 		return 'tele';
 	}
 	return LAIR_TOKENS.has(t) ? 'lair' : 'floor';
+}
+
+export function isHellGrate(grid: GridMatrix, col: number, row: number): boolean {
+	return kindOf(grid, col, row) === 'floor';
 }
 
 const tx = (c: number): number => MX + c * SCENE_TILE;
@@ -195,7 +207,11 @@ export interface CordLook {
 	readonly spread: number;
 }
 
-export function bakeFlesh(S: GridMatrix, look: Partial<CordLook> = {}): FleshBake {
+export function bakeFlesh(
+	S: GridMatrix,
+	look: Partial<CordLook> = {},
+	detailScale: 1 | 2 = 1
+): FleshBake {
 	const st = WALL;
 	const seam = look.seam ?? st.seam;
 	const glowBlur = look.glow ?? st.seamGlow;
@@ -459,31 +475,37 @@ export function bakeFlesh(S: GridMatrix, look: Partial<CordLook> = {}): FleshBak
 	}
 
 	// ---- the maze: layers the size of the maze and a margin, painted in scene coordinates ----
-	const layer = (): { cv: HTMLCanvasElement; x: CanvasRenderingContext2D } => {
-		const cv = makeCanvas(LW, LH);
+	const layer = (scale: 1 | 2 = 1): { cv: HTMLCanvasElement; x: CanvasRenderingContext2D } => {
+		const cv = makeCanvas(LW * scale, LH * scale);
 		const x = context(cv);
-		x.translate(-LX, -LY);
+		x.setTransform(scale, 0, 0, scale, -LX * scale, -LY * scale);
 		return { cv, x };
 	};
-	const maskOf = (pred: (c: number, rr: number) => boolean, grow: number): HTMLCanvasElement => {
-		const m = layer();
+	const maskOf = (
+		pred: (c: number, rr: number) => boolean,
+		scale: 1 | 2 = 1
+	): HTMLCanvasElement => {
+		const m = layer(scale);
 		m.x.fillStyle = '#fff';
 		for (let rr = 0; rr < rows; rr += 1) {
 			for (let c = 0; c < cols; c += 1) {
 				if (pred(c, rr)) {
-					m.x.fillRect(tx(c) - grow, ty(rr) - grow, T + 2 * grow, T + 2 * grow);
+					m.x.fillRect(tx(c), ty(rr), T, T);
 				}
 			}
 		}
-		return threshold(blur(m.cv, 3, true), 5);
+		// At double density, keep the same blur footprint in scene units.
+		return threshold(blur(m.cv, scale === 2 ? 4 : 3, true), 5);
 	};
-	const wallM = maskOf(isWall, 0);
-	const deckM = maskOf(isDeck, 0);
+	const wallM = maskOf(isWall);
+	const deckM = maskOf(isDeck);
+	const detailWall = detailScale === 2 ? maskOf(isWall, detailScale) : wallM;
+	const detailDeck = detailScale === 2 ? maskOf(isDeck, detailScale) : deckM;
 
 	// the deck: recessed grates in the corridors, flesh beneath the walls and the lair
 	const ra = rng(17);
 	const rg = rng(607);
-	const arena = layer();
+	const arena = layer(detailScale);
 	{
 		const a = arena.x;
 		a.drawImage(baseLocal, LX, LY);
@@ -515,7 +537,7 @@ export function bakeFlesh(S: GridMatrix, look: Partial<CordLook> = {}): FleshBak
 	{
 		// the lair's veins run across its whole floor in common coordinates (not tile by tile, so
 		// no line breaks at a tile's edge) and are cut to the lair's shape
-		const lairM = maskOf((c, rr) => kindOf(S, c, rr) === 'lair', 0);
+		const lairM = maskOf((c, rr) => kindOf(S, c, rr) === 'lair');
 		const veinsL = layer();
 		let n = 0;
 		let c0 = cols;
@@ -555,7 +577,7 @@ export function bakeFlesh(S: GridMatrix, look: Partial<CordLook> = {}): FleshBak
 		}
 		arena.x.drawImage(clipTo(veinsL.cv, lairM), LX, LY);
 	}
-	const arenaFlesh = clipTo(arena.cv, deckM);
+	const arenaFlesh = clipTo(arena.cv, detailDeck);
 
 	// no blood on the corridor floor: the corridors stay clean, the blood is on the walls (the owner, 2026-11-28)
 
@@ -588,9 +610,10 @@ export function bakeFlesh(S: GridMatrix, look: Partial<CordLook> = {}): FleshBak
 	}
 
 	// The foundry face and its emissive vents are separate from the floor and its seam.
-	const innerM = erode(wallM, 5.5);
-	const frameM = without(wallM, innerM);
-	const top = layer();
+	const ventMask = erode(wallM, 5.5);
+	const innerM = detailScale === 2 ? erode(detailWall, 5.5 * detailScale) : ventMask;
+	const frameM = without(detailWall, innerM);
+	const top = layer(detailScale);
 	const emis = layer();
 	paintFoundryWalls(top.x, emis.x, {
 		rows,
@@ -602,6 +625,8 @@ export function bakeFlesh(S: GridMatrix, look: Partial<CordLook> = {}): FleshBak
 		LH,
 		innerM,
 		frameM,
+		ventMask,
+		detailScale,
 		isWall,
 		tx,
 		ty,
@@ -609,23 +634,40 @@ export function bakeFlesh(S: GridMatrix, look: Partial<CordLook> = {}): FleshBak
 		paintRust
 	});
 	const glowCv = blur(emis.cv, glowBlur, true);
-	const walls = layer();
+	const walls = layer(detailScale);
 	const w = walls.x;
-	const ring = makeCanvas(LW, LH);
+	const ring = makeCanvas(LW * detailScale, LH * detailScale);
 	const ringCtx = context(ring);
+	const ringEdge = makeCanvas(ring.width, ring.height);
+	const ringEdgeCtx = context(ringEdge);
 	const pit = tint(wallM, PAL.pit);
+	const offset = 2.5 * detailScale;
 	for (let i = 0; i < 8; i++) {
 		const a = (i * Math.PI) / 4;
 		w.drawImage(pit, LX + Math.cos(a) * 2.2, LY + Math.sin(a) * 2.2);
-		ringCtx.drawImage(edgeOf(wallM, Math.cos(a) * 2.5, Math.sin(a) * 2.5), 0, 0);
+		ringEdgeCtx.globalCompositeOperation = 'copy';
+		ringEdgeCtx.drawImage(detailWall, 0, 0);
+		ringEdgeCtx.globalCompositeOperation = 'destination-out';
+		ringEdgeCtx.drawImage(detailWall, Math.cos(a) * offset, Math.sin(a) * offset);
+		ringCtx.drawImage(ringEdge, 0, 0);
 	}
-	w.drawImage(clipTo(top.cv, wallM), LX, LY);
-	w.drawImage(clipTo(tint(edgeOf(innerM, -1.7, -1.7), 'rgba(8,2,5,.72)'), innerM), LX, LY);
-	w.drawImage(clipTo(tint(edgeOf(innerM, 1.7, 1.7), 'rgba(225,228,236,.28)'), innerM), LX, LY);
-	w.drawImage(clipTo(tint(edgeOf(innerM, 0, -1.2), 'rgba(12,4,6,.6)'), wallM), LX, LY);
-	w.drawImage(clipTo(tint(edgeOf(wallM, st.lip, st.lip), 'rgba(235,232,238,.36)'), wallM), LX, LY);
-	w.drawImage(clipTo(tint(edgeOf(wallM, -2, -2), 'rgba(4,2,5,.78)'), wallM), LX, LY);
-	w.drawImage(clipTo(tint(ring, st.outline), wallM), LX, LY);
+	w.drawImage(clipTo(top.cv, detailWall), LX, LY, LW, LH);
+	const bevel = (
+		face: HTMLCanvasElement,
+		dx: number,
+		dy: number,
+		color: string,
+		mask: HTMLCanvasElement
+	): void => {
+		const edge = edgeOf(face, dx * detailScale, dy * detailScale);
+		w.drawImage(clipTo(tint(edge, color), mask), LX, LY, LW, LH);
+	};
+	bevel(innerM, -1.7, -1.7, 'rgba(8,2,5,.72)', innerM);
+	bevel(innerM, 1.7, 1.7, 'rgba(225,228,236,.28)', innerM);
+	bevel(innerM, 0, -1.2, 'rgba(12,4,6,.6)', detailWall);
+	bevel(detailWall, st.lip, st.lip, 'rgba(235,232,238,.36)', detailWall);
+	bevel(detailWall, -2, -2, 'rgba(4,2,5,.78)', detailWall);
+	w.drawImage(clipTo(tint(ring, st.outline), detailWall), LX, LY, LW, LH);
 	w.globalAlpha = 0.42;
 	w.drawImage(clipTo(bw.cv, wallM), LX, LY);
 	w.globalAlpha = 1;
@@ -649,13 +691,34 @@ export function bakeFlesh(S: GridMatrix, look: Partial<CordLook> = {}): FleshBak
 	);
 	const nightRim = clipTo(tint(edgeOf(wallM, 1.8, 1.8), 'rgba(215,198,205,.18)'), wallM);
 	const wallShadow = clipTo(blur(tint(wallM, '#000'), 2, true), deckM);
-	const wallsOverlay = layer();
-	wallsOverlay.x.globalAlpha = st.ao * 0.7;
-	wallsOverlay.x.drawImage(wallShadow, LX, LY);
-	wallsOverlay.x.globalAlpha = 1;
-	wallsOverlay.x.drawImage(walls.cv, LX, LY);
-	castOnFloor(wallsOverlay.x, wallM, st.cast.dx, st.cast.dy, 3, st.cast.alpha, LX, LY);
-	castOnFloor(wallsOverlay.x, wallM, 0, 0, 2, st.crease, LX, LY);
+	const cast = floorShadow(wallM, st.cast.dx, st.cast.dy, 3);
+	const crease = floorShadow(wallM, 0, 0, 2);
+	const paintWalls = (target: CanvasRenderingContext2D, ao: number): void => {
+		target.globalAlpha = ao;
+		target.drawImage(wallShadow, LX, LY);
+		target.globalAlpha = 1;
+		target.drawImage(walls.cv, LX, LY, LW, LH);
+		target.globalAlpha = st.cast.alpha;
+		target.drawImage(cast, LX, LY);
+		target.globalAlpha = st.crease;
+		target.drawImage(crease, LX, LY);
+		target.globalAlpha = 1;
+	};
+
+	const hasAbyss = Array.from({ length: ABYSS_ROOM.rows }, (_, r) => ABYSS_ROOM.row + r).every(
+		(r) =>
+			Array.from({ length: ABYSS_ROOM.cols }, (_, c) => ABYSS_ROOM.col + c).every(
+				(c) => kindOf(S, c, r) === 'lair'
+			)
+	);
+	let wallsOverlay: HTMLCanvasElement | null = null;
+	if (hasAbyss) {
+		const { x, y, w, h } = ABYSS_SURROUND;
+		wallsOverlay = makeCanvas(w * detailScale, h * detailScale);
+		const overlay = context(wallsOverlay);
+		overlay.setTransform(detailScale, 0, 0, detailScale, -x * detailScale, -y * detailScale);
+		paintWalls(overlay, st.ao * 0.7);
+	}
 
 	// ---- the tunnel pads (live gateways); the spawn and the fruit have no mark of their own ----
 	const tunnels: Tunnel[] = [];
@@ -668,16 +731,11 @@ export function bakeFlesh(S: GridMatrix, look: Partial<CordLook> = {}): FleshBak
 	}
 
 	// ---- compose the maze layer in the scene's order ----
-	const maze = layer();
+	const maze = layer(detailScale);
 	{
 		const m = maze.x;
-		m.drawImage(arenaFlesh, LX, LY);
-		m.globalAlpha = st.ao;
-		m.drawImage(wallShadow, LX, LY);
-		m.globalAlpha = 1;
-		m.drawImage(walls.cv, LX, LY);
-		castOnFloor(m, wallM, st.cast.dx, st.cast.dy, 3, st.cast.alpha, LX, LY);
-		castOnFloor(m, wallM, 0, 0, 2, st.crease, LX, LY);
+		m.drawImage(arenaFlesh, LX, LY, LW, LH);
+		paintWalls(m, st.ao);
 	}
 
 	// ---- cysts: swellings in the side pockets and the margins ----
@@ -712,14 +770,14 @@ export function bakeFlesh(S: GridMatrix, look: Partial<CordLook> = {}): FleshBak
 	return {
 		ground,
 		maze: maze.cv,
+		detailScale,
 		emis: emis.cv,
 		glow: glowCv,
 		cordEmis,
 		cordGlow,
 		floorGlow,
 		nightRim,
-		wallsOverlay: wallsOverlay.cv,
-		abyss: [12, 13, 14].every((r) => [10, 11, 12, 13, 14].every((c) => kindOf(S, c, r) === 'lair')),
+		wallsOverlay,
 		local: { x: LX, y: LY },
 		veins,
 		pools,
@@ -766,20 +824,14 @@ function lairMask(
 	return canvas;
 }
 
-/** A soft shadow of `mask` pushed by (dx, dy), kept off the mask itself, drawn at `alpha`. */
-function castOnFloor(
-	m: CanvasRenderingContext2D,
+/** A soft shadow offset from the wall, kept off the wall face. */
+function floorShadow(
 	mask: HTMLCanvasElement,
 	dx: number,
 	dy: number,
-	steps: number,
-	alpha: number,
-	LX: number,
-	LY: number
-): void {
-	m.globalAlpha = alpha;
-	m.drawImage(without(blur(moved(tint(mask, '#06010a'), dx, dy), steps, true), mask), LX, LY);
-	m.globalAlpha = 1;
+	steps: number
+): HTMLCanvasElement {
+	return without(blur(moved(tint(mask, '#06010a'), dx, dy), steps, true), mask);
 }
 
 /**

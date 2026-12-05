@@ -364,7 +364,7 @@ export class GhostService {
 		this.modeTimer = this.arcade ? (this.arcade.waves[0] ?? Infinity) : this.scatterTime;
 	}
 
-	update(dt: number): void {
+	update(dt: number, cooling?: (kind: GhostKind) => boolean): void {
 		if (!Number.isFinite(dt) || dt < 0) {
 			console.error('GhostService.update', 'invalid delta time', dt);
 			return;
@@ -375,7 +375,7 @@ export class GhostService {
 		const safeDt = Math.min(0.25, Math.max(0, dt));
 		this.updateMode(safeDt);
 		for (const ghost of this.ghosts) {
-			this.updateGhost(ghost, safeDt);
+			this.updateGhost(ghost, safeDt, cooling?.(ghost.kind) ?? false);
 		}
 	}
 
@@ -430,7 +430,7 @@ export class GhostService {
 		return this.effectiveSpeed(ghost);
 	}
 
-	private updateGhost(ghost: GhostModel, dt: number): void {
+	private updateGhost(ghost: GhostModel, dt: number, cooling: boolean): void {
 		const frozen = this.frozen.get(ghost.kind);
 		if (frozen !== undefined) {
 			const left = frozen - dt;
@@ -442,6 +442,7 @@ export class GhostService {
 			this.frozen.delete(ghost.kind);
 			dt = Math.max(0, -left);
 		}
+		if (cooling) return;
 		if (ghost.state === 'lair') {
 			ghost.decreaseExitTimer(dt);
 			if (ghost.exitTimer > 0) {

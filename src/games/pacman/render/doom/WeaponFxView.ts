@@ -39,6 +39,7 @@ interface Effect {
 	readonly duration: number;
 	/** The chips' strength (1..3) or the eaten ghost's points. */
 	readonly value: number;
+	readonly shard?: DoomFxEvent['shard'];
 	age: number;
 }
 
@@ -122,6 +123,7 @@ export class WeaponFxView {
 			item,
 			duration: DURATION[kind],
 			value: kind === 'eaten' ? Number(event.detail) || 0 : 0,
+			shard: event.shard,
 			age: 0
 		});
 	}
@@ -181,7 +183,7 @@ export class WeaponFxView {
 					hitChips(ctx, x, y, S, f, e.value);
 					break;
 				case 'eaten':
-					ghostEaten(ctx, x, y, S, f, e.value);
+					ghostEaten(ctx, x, y, S, f, e.value, e.dir, e.shard);
 					break;
 				case 'form':
 					formFlash(ctx, x, y, S, f);

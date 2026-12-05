@@ -1,22 +1,16 @@
-// The heroes' icons on the HUD's lives and the menu's coins: a simplified version of their real
-// art (`heroIcon`: the cinnabar and the jade vessels, her bow), not the in-game painters
-// themselves (their stream, flicks and aura shrink to noise at an icon's size). Browser only —
-// the pacman route is ssr=false, so a DOM canvas is always available when the screens render.
+// The selected hero skin's cached HUD and menu portraits. The Pac-Man route runs in the browser.
 import type { HeroSeason } from '../../../render/actors/hero/heroSeasons';
 import { heroIcon } from './heroIcon';
 
 const cache = new Map<string, string>();
 
-/**
- * The hero's icon baked crisp into a data URL. `season` stays in the signature (the callers
- * pass their world's season); the icon is the same in every world.
- */
-export function heroPortrait(ms: boolean, world: HeroSeason | 'station'): string {
-	void world;
-	const key = ms ? 'ms' : 'pac';
+/** The hero's icon baked into a data URL for the world's art. */
+export function heroPortrait(ms: boolean, world: HeroSeason | 'station' | 'arcade'): string {
+	const updatedArt = world !== 'station' && world !== 'arcade';
+	const key = `${ms}:${updatedArt}`;
 	const hit = cache.get(key);
 	if (hit) return hit;
-	const url = heroIcon(ms);
+	const url = heroIcon(ms, updatedArt);
 	cache.set(key, url);
 	return url;
 }

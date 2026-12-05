@@ -21,7 +21,7 @@ import type { BossSnapshot } from './HellBlinkyView';
 import { DoomWorld } from './DoomWorld';
 import type { DoomLight } from './DoomWorld';
 import { drawCrystalCore, drawCrystalSocket } from './crystalEnergizer';
-import { SPLIT_MERGE } from '../../logic/doom/DoomBalance';
+import { SPLIT_FEAR, SPLIT_MERGE } from '../../logic/doom/DoomBalance';
 import { drawStingBolt } from './fleshKit';
 import { fuelLight, fuelSprites } from './fuelArt';
 import { mawCharge, stingMuzzle } from './weaponArt';
@@ -29,6 +29,7 @@ import { drawBerserkRush, drawCounterWindow } from './berserkArt';
 import { dirAngle } from './hellGhost';
 import { WeaponFxView, hitStrength } from './WeaponFxView';
 import { core as drawCore } from './bossArt';
+import { BOSS_NIGHT_TINT } from './bossVisibility';
 import { drawBoss, drawGhost } from './hellActors';
 import { drawBossDeath, drawSplitOmen, drawStunFloor, drawStunOverlay } from './doomBossVfxArt';
 import type { DoomAbilityService } from '../../logic/doom/DoomAbilityService';
@@ -367,7 +368,14 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			}
 			if (doom) {
 				this.drawBolts(ctx, doom, layout);
-				this.fxView.draw(ctx, layout, doom.shots, doom.tracerList, corridorClip);
+				this.fxView.draw(
+					ctx,
+					layout,
+					doom.shots,
+					doom.tracerList,
+					this.shared.paintsHeroCharge,
+					corridorClip
+				);
 				this.weaponFx.draw(ctx, layout, corridorClip);
 			}
 		}
@@ -496,12 +504,15 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			}
 			return;
 		}
+		const drainProgress = Math.min(1, (SPLIT_FEAR - split.fear) / 0.18);
+		const drain = drainProgress * drainProgress * (3 - 2 * drainProgress);
 		for (const { drone, index } of split.ghosts) {
 			const fright = drone.state === 'fright' ? split.fear : 0;
 			drawGhost(ctx, X(drone.x), Y(drone.y), S, time, {
 				dir: headingOf(drone.dx, drone.dy),
 				kind: (index % 4) as 0 | 1 | 2 | 3,
 				mode: fright <= 0 ? 'walk' : fright < 2 ? 'blink' : 'fright',
+				drain: fright > 0 ? drain : 0,
 				k: 0
 			});
 		}
@@ -611,7 +622,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 		}
 
 		const facing = player.facing ?? 'RIGHT';
-		if (doom.bfgCharging) {
+		if (doom.bfgCharging && !this.shared.paintsHeroCharge) {
 			mawCharge(frame.ctx, x, y, S, facing, doom.bfgChargeProgress);
 		}
 		if (doom.stingFiring) {
@@ -776,7 +787,14 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			return lights;
 		}
 		if (blink) lights.push(...blinkLight(blink));
-		else lights.push({ x: boss.position.x, y: boss.position.y, r: 3.2, tint: 0xff3a2a, a: 0.85 });
+		else
+			lights.push({
+				x: boss.position.x,
+				y: boss.position.y,
+				r: 3.3,
+				tint: BOSS_NIGHT_TINT[boss.phase - 1],
+				a: 0.78
+			});
 		const echo = boss.echoPosition();
 		if (echo) {
 			lights.push({ x: echo.x, y: echo.y, r: 2.6, tint: 0x9a6aff, a: 0.7 });

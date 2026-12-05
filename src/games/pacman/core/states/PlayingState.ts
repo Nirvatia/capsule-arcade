@@ -7,7 +7,7 @@ export class PlayingState implements GameState {
 	readonly name: PacmanStateName = 'playing';
 	readonly pausable = true;
 	private lastHudKey = '';
-	/** Seconds the play stays frozen after a ghost is eaten (hit-stop). */
+	/** Seconds the play stays frozen after a ghost is eaten or marked. */
 	private hitStop = 0;
 
 	enter(ctx: GameStateContext): void {
@@ -61,14 +61,15 @@ export class PlayingState implements GameState {
 			}
 			return;
 		}
-		lairCode.update(dt);
+		const mazeDt = combat.mazeDelta(dt);
+		lairCode.update(mazeDt);
 		ctx.level.syncLairOpen();
-		player.update(dt);
-		fruit.update(dt, player);
+		player.update(combat.heroDelta(dt));
+		fruit.update(mazeDt, player);
 		const fireRequested = ctx.level.consumeFireRequest();
 		// the arcade is plain Pac-Man: no Easter egg, no abilities; the hell fires instead
 		if (!ctx.level.secretMode) {
-			egg.update(dt, player);
+			egg.update(mazeDt, player);
 		}
 		if (!ctx.level.secretMode && !session.doom) {
 			const world = {
@@ -77,7 +78,7 @@ export class PlayingState implements GameState {
 				fruit,
 				powered: combat.isPowerActive || hypnosis.overdriveActive
 			};
-			abilities.update(dt, world);
+			abilities.update(mazeDt, world);
 			if (fireRequested) {
 				abilities.use(world);
 			}
@@ -117,7 +118,7 @@ export class PlayingState implements GameState {
 				doom.fire(player);
 			}
 		} else {
-			ghosts.update(dt);
+			ghosts.update(mazeDt, (kind) => combat.isBlitzCooling(kind));
 		}
 		combat.update(dt);
 		this.hitStop = combat.consumeHitStop();

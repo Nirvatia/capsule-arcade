@@ -2,7 +2,7 @@ import type { PlayerService } from '../actors/PlayerService';
 import type { GhostService } from '../actors/GhostService';
 import type { LevelProgress } from '../level/LevelProgress';
 import type { ScoreModel } from '../level/ScoreModel';
-import type { GhostModel } from '../actors/GhostModel';
+import type { GhostKind, GhostModel } from '../actors/GhostModel';
 import type { PacmanGameResult, PacmanEventMap } from '../../core/Events';
 import type { EventBus } from '../../engine/EventBus';
 import type { GameProfile, HypnosisService } from './HypnosisService';
@@ -11,7 +11,7 @@ import { SCORE_TABLE } from '../../config/scoreConfig';
 import { NearMissTracker, classicContact, msContact, stationContact } from './ghostContact';
 import { debugLog } from '../debug/debugLog';
 import { ARCADE } from '../../config/arcadeConfig';
-import { rageSpeed } from '../../config/actorConfig';
+import { ACTOR_CONTACT_DISTANCE_SQ, BLITZ_TIME } from '../../config/actorConfig';
 
 const DEFAULT_POWER_DURATION = 6;
 /** Gameplay freezes this long when a ghost is eaten, so the bite lands. */
@@ -29,6 +29,9 @@ export class CombatService {
 	private deathsValue = 0;
 	private powerTimerValue = 0;
 	private powerDurationValue = DEFAULT_POWER_DURATION;
+	private readonly blitzMarks = new Set<GhostKind>();
+	private readonly blitzCooling = new Map<GhostKind, number>();
+	private blitzSnapLeft = 0;
 	private chainValue = 0;
 	private gameOverValue = false;
 	private completedValue = false;
@@ -117,6 +120,45 @@ export class CombatService {
 
 	get isPowerActive(): boolean {
 		return this.powerTimerValue > 0;
+	}
+
+	private get blitzRules(): boolean {
+		return (
+			this.profileValue === 'pacman' &&
+			!this.secretModeValue &&
+			!this.stationModeValue &&
+			!this.hellModeValue
+		);
+	}
+
+	get blitzActive(): boolean {
+		return this.blitzRules && this.isPowerActive;
+	}
+
+	get blitzSnapping(): boolean {
+		return this.blitzSnapLeft > 0;
+	}
+
+	get blitzSnapProgress(): number {
+		return 1 - this.blitzSnapLeft / BLITZ_TIME.snapSeconds;
+	}
+
+	heroDelta(dt: number): number {
+		return this.blitzActive ? Math.min(dt, this.powerTimerValue) : dt;
+	}
+
+	mazeDelta(dt: number): number {
+		return this.blitzActive
+			? dt - (1 - BLITZ_TIME.mazeRate) * Math.min(dt, this.powerTimerValue)
+			: dt;
+	}
+
+	isBlitzMarked(kind: GhostKind): boolean {
+		return this.blitzMarks.has(kind);
+	}
+
+	isBlitzCooling(kind: GhostKind): boolean {
+		return this.blitzCooling.has(kind);
 	}
 
 	get result(): PacmanGameResult {
@@ -230,6 +272,7 @@ export class CombatService {
 	}
 
 	reset(): void {
+		this.clearBlitz();
 		this.livesValue = 3;
 		this.deathsValue = 0;
 		this.powerTimerValue = 0;
@@ -269,6 +312,10 @@ export class CombatService {
 		if (this.hellModeValue) {
 			return;
 		}
+		for (const [kind, seconds] of this.blitzCooling) {
+			if (seconds <= dt + 1e-8) this.blitzCooling.delete(kind);
+			else this.blitzCooling.set(kind, seconds - dt);
+		}
 
 		// the station ends at its hatch, not with the last dot
 		if (this.progress.remainingDots <= 0 && !this.stationModeValue) {
@@ -276,7 +323,18 @@ export class CombatService {
 			return;
 		}
 
-		if (this.progress.consumePendingEnergizer() && !this.stationModeValue) {
+		if (this.blitzSnapping) {
+			this.blitzSnapLeft = Math.max(0, this.blitzSnapLeft - dt);
+			if (this.blitzSnapLeft <= 1e-8) {
+				this.blitzSnapLeft = 0;
+				this.detonateBlitzMarks();
+				this.player.setMovementLocked(false);
+			}
+			return;
+		}
+
+		const activated = this.progress.consumePendingEnergizer() && !this.stationModeValue;
+		if (activated) {
 			this.activatePower();
 		}
 
@@ -288,20 +346,23 @@ export class CombatService {
 				this.events.emit('audio:cue', { cue: 'power-end' });
 				debugLog(this.events, 'state', 'power ends');
 			}
-		} else if (this.powerTimerValue > 0) {
+		} else if (this.powerTimerValue > 0 && !(activated && this.blitzRules)) {
+			// Include contacts from the last powered movement before the snap begins.
+			if (this.blitzActive && dt >= this.powerTimerValue) this.markBlitzContacts();
 			this.powerTimerValue = Math.max(0, this.powerTimerValue - dt);
 
 			if (this.powerTimerValue <= 0) {
-				this.ghosts.endFrightened();
+				if (this.blitzRules) this.startBlitzSnap();
+				else this.ghosts.endFrightened();
 				this.events.emit('audio:cue', { cue: 'power-end' });
 				debugLog(this.events, 'state', 'power ends');
 			}
 		}
 
-		this.ghosts.setPowerActive(this.powerTimerValue > 0);
-		this.player.setRageSpeed(this.rageFactor());
+		this.ghosts.setPowerActive(!this.blitzRules && this.powerTimerValue > 0);
+		this.player.setRageSpeed(this.blitzActive ? BLITZ_TIME.playerRate : 1);
 		this.nearMiss.tick(dt);
-		this.checkCollisions();
+		if (!this.blitzSnapping) this.checkCollisions();
 	}
 
 	debugComplete(): void {
@@ -376,6 +437,7 @@ export class CombatService {
 	}
 
 	nextLevel(): void {
+		this.clearBlitz();
 		this.deathsValue = 0;
 		this.powerTimerValue = 0;
 		this.chainValue = 0;
@@ -424,20 +486,6 @@ export class CombatService {
 		debugLog(this.events, 'spawn', 'extra life', this.livesValue);
 	}
 
-	/**
-	 * Pac-Man's speed under the energizer: a dash, then a smaller lead. Not Ms. Pac-Man's
-	 * overdrive (the balance bot: a faster heroine rams more ghosts into hypnosis and dies far
-	 * more), not the arcade (its own speeds).
-	 */
-	private rageFactor(): number {
-		if (this.secretModeValue || this.rulesProfile === 'ms-pacman') {
-			return 1;
-		}
-		return this.powerTimerValue > 0 && this.powerDurationValue > 0
-			? rageSpeed(this.powerDurationValue - this.powerTimerValue)
-			: 1;
-	}
-
 	private activatePower(): void {
 		if (this.rulesProfile === 'ms-pacman') {
 			this.hypnosis.startOverdrive(this.ghosts);
@@ -446,10 +494,17 @@ export class CombatService {
 			return;
 		}
 
+		const alreadyBlitz = this.blitzActive;
 		this.powerTimerValue = this.powerDurationValue;
 		this.chainValue = 0;
-		this.ghosts.frightenActive();
-		this.ghosts.setPowerActive(true);
+		if (this.blitzRules) {
+			this.player.setRageSpeed(BLITZ_TIME.playerRate);
+			this.nearMiss.clear();
+		} else {
+			this.ghosts.frightenActive();
+			this.ghosts.setPowerActive(true);
+		}
+		if (alreadyBlitz) return;
 		this.events.emit('audio:cue', { cue: 'power-start' });
 		debugLog(this.events, 'state', 'power starts', this.powerDurationValue);
 	}
@@ -468,10 +523,18 @@ export class CombatService {
 			return;
 		}
 		const untouchable = this.player.isInvulnerable || Boolean(this.shield?.shieldsHero);
+		if (this.blitzActive) {
+			this.markBlitzContacts();
+			return;
+		}
+		const dangerous =
+			this.blitzCooling.size === 0
+				? this.ghosts.list
+				: this.ghosts.list.filter((ghost) => !this.isBlitzCooling(ghost.kind));
 		const contact =
 			this.rulesProfile === 'ms-pacman'
 				? msContact(position, untouchable, this.hypnosis.overdriveActive, this.ghosts.list)
-				: classicContact(position, untouchable, this.ghosts.list, (ghost, d2) =>
+				: classicContact(position, untouchable, dangerous, (ghost, d2) =>
 						this.nearMiss.observe(ghost, d2, position)
 					);
 		if (!contact) {
@@ -480,10 +543,45 @@ export class CombatService {
 		if (contact.kind === 'eat') {
 			this.eatGhost(contact.ghost);
 		} else if (contact.kind === 'overdrive') {
+			const previous = this.hypnosis.hypnotizedKind;
 			this.hypnosis.handleContact(contact.ghost.kind, this.ghosts);
+			if (previous !== this.hypnosis.hypnotizedKind) {
+				this.events.emit('fx:event', { kind: 'kira-charm', ...contact.ghost.position });
+			}
 		} else {
 			this.handleDeath(`ghost:${contact.ghost.kind}${contact.enraged ? ':enraged' : ''}`);
 		}
+	}
+
+	private markBlitzContacts(): void {
+		const position = this.player.position;
+		for (const ghost of this.ghosts.list) {
+			const at = ghost.position;
+			const contact =
+				(at.x - position.x) ** 2 + (at.y - position.y) ** 2 <= ACTOR_CONTACT_DISTANCE_SQ;
+			if (ghost.state !== 'active' || this.blitzMarks.has(ghost.kind) || !contact) continue;
+			this.blitzMarks.add(ghost.kind);
+			this.hitStopValue = BLITZ_TIME.tagHitStop;
+			this.events.emit('fx:event', { kind: 'blitz-tag', ...at });
+			this.lairCode?.register(ghost.kind);
+		}
+	}
+
+	private startBlitzSnap(): void {
+		this.blitzSnapLeft = BLITZ_TIME.snapSeconds;
+		this.player.setMovementLocked(true);
+		this.events.emit('fx:event', { kind: 'blitz-snap', ...this.player.position });
+	}
+
+	private detonateBlitzMarks(): void {
+		const targets = [];
+		for (const ghost of this.ghosts.list) {
+			if (!this.blitzMarks.has(ghost.kind) || ghost.state !== 'active') continue;
+			this.blitzCooling.set(ghost.kind, BLITZ_TIME.coolingSeconds);
+			targets.push({ ...ghost.position });
+		}
+		this.blitzMarks.clear();
+		this.events.emit('fx:event', { kind: 'blitz-detonate', ...this.player.position, targets });
 	}
 
 	private eatGhost(ghost: GhostModel): void {
@@ -593,6 +691,16 @@ export class CombatService {
 		this.chainValue = 0;
 		this.ghosts.endFrightened();
 		this.ghosts.setPowerActive(false);
+		this.clearBlitz();
+	}
+
+	private clearBlitz(): void {
+		if (this.blitzSnapping) this.player.setMovementLocked(false);
+		this.blitzSnapLeft = 0;
+		this.hitStopValue = 0;
+		this.blitzMarks.clear();
+		this.blitzCooling.clear();
+		this.player.setRageSpeed(1);
 	}
 
 	private clearMsMode(): void {

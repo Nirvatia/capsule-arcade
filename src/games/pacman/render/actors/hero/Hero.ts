@@ -52,6 +52,7 @@ export interface HeroState {
 	/** Heading, radians (0 = right). */
 	readonly angle: number;
 	readonly moving: boolean;
+	readonly snapping?: boolean;
 	readonly power: boolean;
 	/** The power is running out. */
 	readonly ending: boolean;

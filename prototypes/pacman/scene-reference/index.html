@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru" data-view="/*VIEW*/">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Pac-Man · Макеты</title>
+		<style>
+			:root {
+				color-scheme: dark;
+				font-family: system-ui, sans-serif;
+				background: #080b10;
+				color: #eee;
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+				overflow: hidden;
+			}
+			canvas {
+				width: 100vw;
+				height: 100dvh;
+				display: block;
+			}
+			#hud {
+				position: fixed;
+				inset: 0;
+				pointer-events: none;
+			}
+			#hud * {
+				pointer-events: none !important;
+			}
+			#hud * {
+				animation-play-state: paused !important;
+			}
+			.dock {
+				position: fixed;
+				z-index: 40;
+				left: 12px;
+				bottom: 12px;
+				max-width: calc(100vw - 24px);
+				display: grid;
+				gap: 7px;
+				padding: 9px;
+				background: #14171df5;
+				border: 1px solid #49515d;
+				border-radius: 8px;
+				box-shadow: 0 4px 24px #0008;
+			}
+			.dock header {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: baseline;
+				gap: 6px 12px;
+			}
+			h1 {
+				margin: 0;
+				font-size: 15px;
+			}
+			#status {
+				color: #bbc0ca;
+				font-size: 12px;
+			}
+			nav,
+			#states {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 5px;
+			}
+			nav {
+				padding-top: 6px;
+			}
+			.dock button,
+			.dock a,
+			summary {
+				padding: 5px 8px;
+				border: 1px solid #535c69;
+				border-radius: 4px;
+				background: #232a35;
+				color: inherit;
+				text-decoration: none;
+				font:
+					13px system-ui,
+					sans-serif;
+				cursor: pointer;
+			}
+			.dock button:hover,
+			.dock a:hover,
+			summary:hover {
+				background: #394659;
+			}
+			.dock [aria-pressed='true'],
+			.dock [aria-current='page'] {
+				color: #121b25;
+				background: #cde2ee;
+				border-color: #cde2ee;
+			}
+			summary {
+				width: max-content;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<canvas id="scene"></canvas>
+			<div id="hud" inert></div>
+			<section class="dock" aria-label="Управление макетом">
+				<header>
+					<h1></h1>
+					<span id="status"></span>
+				</header>
+				<div id="states"></div>
+				<details>
+					<summary>Все макеты</summary>
+					<nav aria-label="Макеты Pac-Man"></nav>
+				</details>
+			</section>
+		</main>
+		<script>
+			/*SCRIPT*/
+		</script>
+	</body>
+</html>

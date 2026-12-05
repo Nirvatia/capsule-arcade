@@ -11,20 +11,11 @@ export const EAT_REACH = 0.3;
  */
 export const CORNER_WINDOW = 0.4;
 
-/**
- * The rage. Pac-Man's speed under the energizer, a factor on his own: `dash` for its first
- * `dashTime` seconds, then `lead` to its end, a step with no blend (the season levels only;
- * the arcade keeps its own speeds, Ms. Pac-Man's overdrive none: the balance bot found her
- * dying far more). Taking an energizer never stops play; only eating a ghost has its own
- * separate hit-stop.
- */
-export const RAGE = {
-	dash: 1.2,
-	dashTime: 1,
-	lead: 1.1
+/** The seasonal Pac-Man energizer, in ordinary game seconds. */
+export const BLITZ_TIME = {
+	playerRate: 1.25,
+	mazeRate: 0.6,
+	tagHitStop: 0.045,
+	snapSeconds: 0.22,
+	coolingSeconds: 1
 } as const;
-
-/** The rage's speed factor `elapsed` seconds after the energizer was eaten. */
-export function rageSpeed(elapsed: number): number {
-	return elapsed < RAGE.dashTime ? RAGE.dash : RAGE.lead;
-}
