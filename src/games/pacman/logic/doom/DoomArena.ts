@@ -5,14 +5,18 @@ import { isCorridorTile } from './DoomGraph';
 import { DoomEchoActor } from './DoomEchoActor';
 import type { DoomEcho } from './DoomEchoActor';
 import { tileDistance } from './DoomAttackCore';
-import type { DoomHazard } from './DoomHazards';
+import type { DoomHazard, DoomSegment } from './DoomHazards';
 import { DoomHazardField } from './DoomHazards';
 import {
 	CORRUPTION_BAND,
 	CORRUPTION_MAX,
 	CORRUPTION_RATE,
 	CORRUPTION_SLOW,
+	ERUPTION_ACTIVE,
+	ERUPTION_TELEGRAPH,
+	ERUPTION_WAVE_GAP,
 	PULL_SLOW,
+	RIFT_ACTIVE,
 	SEAL_DURATION,
 	SEAL_TELEGRAPH,
 	SHAKE_HAZARD,
@@ -191,6 +195,27 @@ export class DoomArena {
 		for (const seal of seals) {
 			this.pendingSeals.push({ x: seal.x, y: seal.y, warn, total: warn });
 		}
+	}
+
+	queueRift(segment: DoomSegment, origin: GridPoint, warn: number): void {
+		this.hazards.add('rift', segment.tiles, warn, RIFT_ACTIVE, segment.axis, undefined, { origin });
+	}
+
+	queueEruption(disc: GridPoint[], ring: GridPoint[]): void {
+		// The outer wave keeps the disc's epicentre after the disc has cooled.
+		const origin = disc[0];
+		this.hazards.add('eruption', disc, ERUPTION_TELEGRAPH, ERUPTION_ACTIVE, null, undefined, {
+			origin
+		});
+		this.hazards.add(
+			'eruption',
+			ring,
+			ERUPTION_TELEGRAPH + ERUPTION_WAVE_GAP,
+			ERUPTION_ACTIVE,
+			null,
+			undefined,
+			{ origin, outerWave: true }
+		);
 	}
 
 	startPull(duration: number): void {

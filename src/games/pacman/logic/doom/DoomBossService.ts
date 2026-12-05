@@ -28,7 +28,6 @@ import {
 	PHASE_THRESHOLDS,
 	CONTACT_DISTANCE,
 	RIFT_TELEGRAPH,
-	RIFT_ACTIVE,
 	RIFT_RECOVER,
 	SEAL_TELEGRAPH,
 	PULL_TELEGRAPH,
@@ -36,8 +35,6 @@ import {
 	SPLIT_TELEGRAPH,
 	SPLIT_RECOVER,
 	ERUPTION_TELEGRAPH,
-	ERUPTION_WAVE_GAP,
-	ERUPTION_ACTIVE,
 	SHAKE_TRANSITION,
 	SHAKE_SPLIT
 } from './DoomBalance';
@@ -590,15 +587,7 @@ export class DoomBossService {
 		}
 		this.debug('boss', `attack: ${chosen}`);
 		if (chosen === 'rift' && plan.rift) {
-			this.arena.hazards.add(
-				'rift',
-				plan.rift.tiles,
-				RIFT_TELEGRAPH[pi],
-				RIFT_ACTIVE,
-				plan.rift.axis,
-				undefined,
-				{ origin: this.model.tile }
-			);
+			this.arena.queueRift(plan.rift, this.model.tile, RIFT_TELEGRAPH[pi]);
 			this.model.beginTelegraph('rift', RIFT_TELEGRAPH[pi]);
 			return true;
 		}
@@ -617,26 +606,7 @@ export class DoomBossService {
 		}
 		if (chosen === 'eruption' && plan.eruption) {
 			const { disc, ring } = plan.eruption;
-			// The outer wave keeps the disc's epicentre after the disc has cooled.
-			const origin = disc[0];
-			this.arena.hazards.add(
-				'eruption',
-				disc,
-				ERUPTION_TELEGRAPH,
-				ERUPTION_ACTIVE,
-				null,
-				undefined,
-				{ origin }
-			);
-			this.arena.hazards.add(
-				'eruption',
-				ring,
-				ERUPTION_TELEGRAPH + ERUPTION_WAVE_GAP,
-				ERUPTION_ACTIVE,
-				null,
-				undefined,
-				{ origin, outerWave: true }
-			);
+			this.arena.queueEruption(disc, ring);
 			this.model.beginTelegraph('eruption', ERUPTION_TELEGRAPH);
 			return true;
 		}
