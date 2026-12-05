@@ -879,13 +879,14 @@ The four seasons alternate two short FM-synth tones with a rising pitch when the
   out along the corridor arms. The eruption lights connected volcanic zones around its target:
   an amber inner wave and a crimson outer wave. The solid effects stop at the corridor edges,
   with soft reflected light on nearby walls during a burst. Scorch marks cool and fade.
-  _The seal_ keeps its ring and pentagram, outlined in ink and lit pale: while it burns the ring
-  closes and the star is drawn stroke by stroke on a darkened tile; once locked it is a dark plate
-  with the whole glyph, a temporary wall that does no harm. _A void cell_ left by the boss is an
-  iron shutter with braces, rivets and a dim red sigil, also a temporary wall. _Slowing_ (the
+  _The seal_ first carves a ring and star, then raises a runic plinth with four pylons and
+  fiery rails while the tile is blocked. _A void cell_ closes two armoured jaws over a hot seam,
+  then retracts as it expires. Both solid obstacles fit inside their tiles. _Slowing_ (the
   corrupted corridors of phase 3): connected pools of dark blood ripple and bubble quietly. As the
   hero nears, the veins brighten and crimson hands and sticky strands reach toward the hero. All
-  of the effect is clipped to corrupted corridor tiles. _The pull_ uses cords with ember beads.
+  of the effect is clipped to corrupted corridor tiles. _The pull_ casts forged chains toward the
+  hero, closes a fiery collar, sends heat along the links toward the boss and scatters broken
+  links when the pull ends.
 - **The hell's heroes (final, as they are)**: the season heroes (the owner's decision: they stay as they are, no hell mark, no armor) plus one thing the hell adds, the BFG charge: the body swells and the mouth gapes, a green ring closes in on it, a glow lights the throat, white-hot at the end; the release is a recoil and a flash. The berserk is the rage look (his flare). The rolling ball at the rifts is the heroes' own.
 - **The hell's night and storm.** A dark maroon wash is cut by a light map that follows the
   corridors from the player, the boss, pickups and bursts. The lair seam, furnace vents and

@@ -327,8 +327,11 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 					this.combatView.drawPull(ctx, boss, player.position, layout, time);
 				}
 				this.drawHero(frame, layout, doom, time);
-				if (player && boss && boss.corruption > 0 && fighting && !split) {
-					this.corruptionView.drawCling(ctx, player.position, layout, time);
+				if (player && boss && fighting && !split) {
+					if (boss.corruption > 0) {
+						this.corruptionView.drawCling(ctx, player.position, layout, time);
+					}
+					this.combatView.drawPullCollar(ctx, boss, player.position, layout);
 				}
 			}
 			if (doom) {

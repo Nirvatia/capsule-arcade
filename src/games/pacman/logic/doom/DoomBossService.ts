@@ -154,6 +154,13 @@ export class DoomBossService {
 		return this.personalCooldowns;
 	}
 
+	/** The chains wind up before the arena applies the pull. */
+	get pullTelegraph(): number | null {
+		return this.model.state === 'TELEGRAPH' && this.model.attackKind === 'pull'
+			? this.model.telegraphProgress
+			: null;
+	}
+
 	get pullRemaining(): number {
 		return this.arena.pullRemaining;
 	}

@@ -5,7 +5,7 @@ import type { DoomAbilityService } from '../../logic/doom/DoomAbilityService';
 import type { DoomPickupModel } from '../../logic/doom/DoomPickupModel';
 import type { DoomMinion } from '../../logic/doom/DoomMinions';
 import { minionPosition } from '../../logic/doom/DoomMinions';
-import { BROOD_MINION_LIFETIME, VOID_FLICKER } from '../../logic/doom/DoomBalance';
+import { BROOD_MINION_LIFETIME } from '../../logic/doom/DoomBalance';
 import type { DoomLight } from './DoomWorld';
 import { pickupArt } from './pickupArt';
 import {
@@ -16,6 +16,7 @@ import {
 } from './pickupSpawnArt';
 import { drawImp } from './HellImpView';
 import { DoomAttackView } from './DoomAttackView';
+import { DoomPullView } from './DoomPullView';
 import { block, sealLocked, sealWarn } from './attackArt';
 
 const IMP_SPAWN_TIME = 0.32;
@@ -26,6 +27,7 @@ export class DoomCombatView {
 	hero: { x: number; y: number } | null = null;
 
 	private readonly attacks = new DoomAttackView();
+	private readonly pull = new DoomPullView();
 	private readonly arrivals = new Map<
 		DoomPickupModel,
 		{ kind: NonNullable<DoomPickupModel['kind']>; since: number }
@@ -119,7 +121,6 @@ export class DoomCombatView {
 		this.drawMinions(ctx, boss, layout, time, heroArmed);
 	}
 
-	/** Pull: chains of void dragging the player toward the boss. */
 	drawPull(
 		ctx: CanvasRenderingContext2D,
 		boss: DoomBossService,
@@ -127,57 +128,16 @@ export class DoomCombatView {
 		layout: GridLayout,
 		time: number
 	): void {
-		const left = boss.pullRemaining;
-		if (left <= 0) {
-			return;
-		}
-		const s = layout.tileSize;
-		const b = boss.position;
-		const x0 = layout.offsetX + b.x * s;
-		const y0 = layout.offsetY + b.y * s;
-		const x1 = layout.offsetX + player.x * s;
-		const y1 = layout.offsetY + player.y * s;
-		const fade = Math.min(1, left / 0.5);
-		const len = Math.hypot(x1 - x0, y1 - y0);
-		const nx = len > 0 ? -(y1 - y0) / len : 0;
-		const ny = len > 0 ? (x1 - x0) / len : 0;
-		ctx.save();
-		for (let strand = 0; strand < 3; strand += 1) {
-			const cord = () => {
-				ctx.beginPath();
-				for (let i = 0; i <= 24; i += 1) {
-					const u = i / 24;
-					const wave =
-						Math.sin(u * 10 - time * 9 + strand * 2.1) * s * 0.18 * Math.sin(u * Math.PI);
-					const x = x0 + (x1 - x0) * u + nx * wave;
-					const y = y0 + (y1 - y0) * u + ny * wave;
-					if (i === 0) {
-						ctx.moveTo(x, y);
-					} else {
-						ctx.lineTo(x, y);
-					}
-				}
-				ctx.stroke();
-			};
-			// a dark body, then the hot line: the same cord as the maze's outline
-			ctx.globalCompositeOperation = 'source-over';
-			ctx.strokeStyle = `rgba(30,4,8,${0.7 * fade})`;
-			ctx.lineWidth = Math.max(1.4, s * 0.1);
-			cord();
-			ctx.globalCompositeOperation = 'lighter';
-			ctx.strokeStyle = `rgba(255,96,64,${0.55 * fade})`;
-			ctx.lineWidth = Math.max(1, s * 0.04);
-			cord();
-		}
-		// beads crawling toward the boss
-		for (let i = 0; i < 6; i += 1) {
-			const u = 1 - ((time * 0.9 + i / 6) % 1);
-			ctx.fillStyle = `rgba(255,190,120,${0.8 * fade})`;
-			ctx.beginPath();
-			ctx.arc(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, Math.max(1, s * 0.07), 0, Math.PI * 2);
-			ctx.fill();
-		}
-		ctx.restore();
+		this.pull.draw(ctx, boss, player, layout, time);
+	}
+
+	drawPullCollar(
+		ctx: CanvasRenderingContext2D,
+		boss: DoomBossService,
+		player: { x: number; y: number },
+		layout: GridLayout
+	): void {
+		this.pull.drawCollar(ctx, boss, player, layout);
 	}
 
 	private drawPendingSeals(
@@ -203,14 +163,11 @@ export class DoomCombatView {
 		for (const cell of boss.voidCellList) {
 			const px = layout.offsetX + cell.x * s;
 			const py = layout.offsetY + cell.y * s;
-			let alpha = 1.0;
-			if (cell.timer < VOID_FLICKER) {
-				alpha = 0.4 + 0.6 * Math.abs(Math.sin(time * 10));
-			}
+			const age = Math.max(0, cell.duration - cell.timer);
 			if (cell.kind === 'seal') {
-				sealLocked(ctx, px, py, s, time, alpha);
+				sealLocked(ctx, px, py, s, time, 1, age, cell.timer);
 			} else {
-				block(ctx, px, py, s, time, alpha);
+				block(ctx, px, py, s, time, 1, age, cell.timer);
 			}
 		}
 	}

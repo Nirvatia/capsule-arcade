@@ -29,6 +29,7 @@ export interface VoidCell {
 	x: number;
 	y: number;
 	timer: number;
+	readonly duration: number;
 	/** trail: left behind while moving; seal: an intersection locked on purpose. */
 	kind: 'trail' | 'seal';
 }
@@ -265,7 +266,13 @@ export class DoomArena {
 				keepsPlayerGraphConnected(this.grid, seal, playerTile)
 			) {
 				this.grid.setVoidBlocked(seal.x, seal.y, true);
-				this.voidCells.push({ x: seal.x, y: seal.y, timer: SEAL_DURATION[pi], kind: 'seal' });
+				this.voidCells.push({
+					x: seal.x,
+					y: seal.y,
+					timer: SEAL_DURATION[pi],
+					duration: SEAL_DURATION[pi],
+					kind: 'seal'
+				});
 			}
 		}
 		this.pullTimer = Math.max(0, this.pullTimer - dt);
@@ -292,7 +299,13 @@ export class DoomArena {
 			return;
 		}
 		this.grid.setVoidBlocked(tile.x, tile.y, true);
-		this.voidCells.push({ x: tile.x, y: tile.y, timer: VOID_CELL_LIFETIME[pi], kind: 'trail' });
+		this.voidCells.push({
+			x: tile.x,
+			y: tile.y,
+			timer: VOID_CELL_LIFETIME[pi],
+			duration: VOID_CELL_LIFETIME[pi],
+			kind: 'trail'
+		});
 	}
 
 	/** Stops the timed effects; the echo fades out. Void cells stay. */

@@ -86,6 +86,8 @@ render/
                    painters (toothBoss, fangImp, splitShard) to the boss, imp and split views.
                    doomAttackEffects draws the rift, cross and two eruption waves from live tiles
                    and timers; DoomAttackView retains their short cooling effects.
+                   attackArt animates void hatches and seal pylons from arena timers;
+                   DoomPullView draws the chain and the two halves of its collar around the hero.
                    DoomCorruptionView draws connected pools under the food and clips the reactive
                    hands, strands and foreground cling to corrupted corridor tiles.
                    DoomCombatView plays the imp poses from live brood data and retains removed
