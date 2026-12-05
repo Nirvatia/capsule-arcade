@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { GridMatrix } from '../../config/gridConfig';
+import { buildDoomGrid } from '../../config/mazes/doom';
 import { validateMaze } from '../../config/mazes/validateMaze';
 import { GridModel } from '../maze/GridModel';
 import { GridService } from '../maze/GridService';
 import { assertDoomMap } from '../doom/DoomMapValidation';
 import { HELL_MAP_CANDIDATES } from './hellMaps';
-import { hellGrid } from './hellBot';
 
 const LAIR = new Set(['LT', 'LE', 'BY', 'IY', 'PY', 'CE', 'DB']);
 
@@ -82,7 +82,7 @@ describe('the hell maze candidates', () => {
 		(_id, map) => {
 			expect(styleProblems(map.drawn)).toEqual([]);
 			expect(validateMaze(map.drawn)).toEqual([]);
-			const grid = new GridService(new GridModel(hellGrid(map.drawn, map.pickups)));
+			const grid = new GridService(new GridModel(buildDoomGrid(map.drawn)));
 			expect(() => assertDoomMap(grid, map.pickups)).not.toThrow();
 		}
 	);

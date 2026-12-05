@@ -9,10 +9,30 @@ import { GridService } from '../maze/GridService';
 import { MEDKIT_WAIT_MAX, PLAYER_MAX_HP, WEAPON_WAIT_MAX } from './DoomBalance';
 import { DoomPickupService } from './DoomPickupService';
 import type { DoomPickupNeeds } from './DoomPickupService';
-import { STEP, makeWorld, pathTo, walk } from './doomTestWorld';
+import { STEP, fight, makeWorld, pathTo, walk } from './doomTestWorld';
 import { describe, expect, it } from 'vitest';
 
 describe('doom pickups', () => {
+	it('keeps the dot under a weapon available to charge it', () => {
+		const { doom, progress, player } = fight();
+		const pickup = doom.pickupList.find((item) => item.visible);
+		expect.assert(pickup);
+		const { x, y } = pickup.tile;
+		player.placeAt(pickup.tile);
+
+		progress.collectAt(x, y);
+		expect(progress.isCollected(x, y)).toBe(false);
+		doom.update(STEP, player);
+		expect(doom.armed).not.toBe('');
+		expect(pickup.visible).toBe(false);
+		expect(progress.isCollected(x, y)).toBe(false);
+
+		progress.collectAt(x, y);
+		doom.update(STEP, player);
+		expect(progress.isCollected(x, y)).toBe(true);
+		expect(doom.food).toBeGreaterThan(0);
+	});
+
 	it('every pickup spot can be collected from every side', () => {
 		const { grid } = makeWorld();
 		const needs = { hp: 2, held: null, handFree: true, phase: 1 };

@@ -1,6 +1,7 @@
 import { EventBus } from '../../engine/EventBus';
 import type { PacmanEventMap } from '../../core/Events';
-import type { GridMatrix, TileType } from '../../config/gridConfig';
+import type { GridMatrix } from '../../config/gridConfig';
+import { buildDoomGrid } from '../../config/mazes/doom';
 import { PlayerService } from '../actors/PlayerService';
 import type { PlayerDirection } from '../actors/PlayerModel';
 import { LevelProgress } from '../level/LevelProgress';
@@ -118,18 +119,6 @@ function seeded(seed: number): () => number {
 	};
 }
 
-/** The hell's maze as `doom.ts` makes it: pickup spots bare, the boss born on the lair's centre. */
-export function hellGrid(drawn: GridMatrix, pickups: HellBotRun['pickups']): GridMatrix {
-	return drawn.map((row, r) =>
-		row.map((token, c): TileType => {
-			if (pickups.some((p) => p.x === c && p.y === r)) {
-				return 'FL';
-			}
-			return token === 'LT' && row[c - 1] === 'IY' && row[c + 1] === 'PY' ? 'DB' : token;
-		})
-	);
-}
-
 export function playHell(run: HellBotRun): HellBotResult {
 	// the game's own dice (attacks, pickups) follow the run's seed too
 	const realRandom = Math.random;
@@ -144,7 +133,7 @@ export function playHell(run: HellBotRun): HellBotResult {
 function fight(run: HellBotRun): HellBotResult {
 	const rng = seeded(run.seed);
 	const profile = run.profile;
-	const grid = new GridService(new GridModel(hellGrid(run.drawn, run.pickups)));
+	const grid = new GridService(new GridModel(buildDoomGrid(run.drawn)));
 	grid.setLairOpen(true);
 	const events = new EventBus<PacmanEventMap>();
 	const score = new ScoreModel();

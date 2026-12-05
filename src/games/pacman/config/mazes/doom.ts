@@ -12,17 +12,13 @@ export const DOOM_PICKUP_TILES: ReadonlyArray<{ readonly x: number; readonly y: 
 	{ x: 5, y: 12 }
 ];
 
-/**
- * The hell's maze (level 5): the owner's `grid_doom`, with two changes the fight needs. Its food
- * stays (it charges the BFG; the energizers light only during the split) but the pickup spots are
- * bare floor; and the boss is born on the lair's centre tile, `DB`, the one between Inky's and
- * Pinky's (`IY` · centre · `PY`).
- */
-export const GRID_DOOM: GridMatrix = GRID_DOOM_DRAWN.map((row, r) =>
-	row.map((token, c): TileType => {
-		if (DOOM_PICKUP_TILES.some((p) => p.x === c && p.y === r)) {
-			return 'FL';
-		}
-		return token === 'LT' && row[c - 1] === 'IY' && row[c + 1] === 'PY' ? 'DB' : token;
-	})
-);
+/** Marks the lair's centre as Blinky's spawn. Pickups are placed over the authored maze. */
+export function buildDoomGrid(drawn: GridMatrix): GridMatrix {
+	return drawn.map((row) =>
+		row.map((token, c): TileType =>
+			token === 'LT' && row[c - 1] === 'IY' && row[c + 1] === 'PY' ? 'DB' : token
+		)
+	);
+}
+
+export const GRID_DOOM = buildDoomGrid(GRID_DOOM_DRAWN);

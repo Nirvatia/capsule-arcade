@@ -188,10 +188,7 @@ export function findDoomCorners(grid: GridService): GridPoint[] {
 	return corners;
 }
 
-/**
- * The hell's map rules. `pickups` are the pickup spots: walkable arena tiles with no food on them
- * (the rest of the arena keeps its food).
- */
+/** Checks the arena geometry and pickup locations. An ordinary dot can share a pickup tile. */
 export function assertDoomMap(grid: GridService, pickups: ReadonlyArray<GridPoint>): void {
 	const excluded = buildExcludedTiles(grid);
 	assertNoWideBlocks(grid, excluded);
@@ -343,8 +340,10 @@ function assertPickupSpots(
 		if (!isArenaTile(grid, excluded, p.x, p.y)) {
 			throw new Error(`[${MODULE_NAME}] assertPickupSpots: (${p.x}, ${p.y}) is not an arena tile`);
 		}
-		if (grid.isDot(p.x, p.y) || grid.isEnergizer(p.x, p.y)) {
-			throw new Error(`[${MODULE_NAME}] assertPickupSpots: food at (${p.x}, ${p.y})`);
+		if (grid.isEnergizer(p.x, p.y) || grid.isTeleport(p.x, p.y)) {
+			throw new Error(
+				`[${MODULE_NAME}] assertPickupSpots: energizer or tunnel at (${p.x}, ${p.y})`
+			);
 		}
 	}
 }

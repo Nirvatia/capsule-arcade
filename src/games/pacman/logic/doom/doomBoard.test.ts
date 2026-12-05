@@ -1,4 +1,5 @@
 import { DOOM_PICKUP_TILES, GRID_DOOM } from '../../config/mazes/doom';
+import { GRID_DOOM as DRAWN_DOOM } from '../../config/mazes/grid_doom';
 import type { PlayerDirection } from '../actors/PlayerModel';
 import { GridModel } from '../maze/GridModel';
 import { GridService } from '../maze/GridService';
@@ -107,21 +108,25 @@ describe('Hell board and navigation', () => {
 		expect(out).not.toBeNull();
 	});
 
-	it('keeps its food and leaves the pickup spots bare', () => {
+	it('preserves the authored maze, including dots under pickups', () => {
 		const grid = new GridService(new GridModel(GRID_DOOM));
-		expect(grid.dotCount).toBeGreaterThan(200);
-		expect(grid.energizerCount).toBe(4);
+		const spawn = grid.bossSpawn()!;
+		expect(DRAWN_DOOM[spawn.y][spawn.x]).toBe('LT');
+		const restored = GRID_DOOM.map((row, y) =>
+			row.map((token, x) => (x === spawn.x && y === spawn.y ? 'LT' : token))
+		);
+		expect(restored).toEqual(DRAWN_DOOM);
 		for (const p of DOOM_PICKUP_TILES) {
-			expect(grid.isDot(p.x, p.y) || grid.isEnergizer(p.x, p.y)).toBe(false);
+			expect(grid.isDot(p.x, p.y)).toBe(true);
 		}
 		expect(() => assertDoomMap(grid, DOOM_PICKUP_TILES)).not.toThrow();
 	});
 
-	it('refuses food on a pickup spot', () => {
+	it('rejects pickup locations on a wall, an energizer or a tunnel', () => {
 		const grid = new GridService(new GridModel(GRID_DOOM));
-		const onFood = { x: 2, y: 5 };
-		expect(grid.isDot(onFood.x, onFood.y)).toBe(true);
-		expect(() => assertDoomMap(grid, [onFood])).toThrow(/food/);
+		expect(() => assertDoomMap(grid, [{ x: 4, y: 12 }])).toThrow(/not an arena tile/);
+		expect(() => assertDoomMap(grid, [{ x: 2, y: 2 }])).toThrow(/energizer or tunnel/);
+		expect(() => assertDoomMap(grid, [{ x: 1, y: 13 }])).toThrow(/energizer or tunnel/);
 	});
 });
 
