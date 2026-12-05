@@ -267,7 +267,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 				if (boss.isStunned) {
 					stunOverlay(ctx, bx, by, S, time, splitWindow ? 0 : boss.stunLeft);
 				}
-				this.combatView.drawAir(ctx, boss, layout, time, doom.armed !== '');
+				this.combatView.drawAir(ctx, boss, grid, layout, time, doom.armed !== '');
 			}
 			if (boss && doom && boss.defeated) {
 				this.drawDeath(ctx, level, boss, layout, time);

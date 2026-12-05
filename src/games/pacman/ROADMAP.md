@@ -156,7 +156,8 @@ last (see Later).
      heart in a white bone frame) and exit (an iron hatch open on gold light) in place of the shared
      ones. The phase-3 slow uses the owner's `HELL_BOSS_ATTACK_1.html` (2026-12-06):
      connected dark blood with bubbles, hands and sticky strands that react to the approaching hero.
-     **The art pass is complete.** Then from his play (2026-11-28): all four eaten gives his last
+     The rift, cross and eruption use the owner's `HELL_BOSS_ATTACK_2.html` (2026-12-06).
+     From his play (2026-11-28): all four eaten gives his last
      weapon back charged; the hero's trail is cut after a rush (it was left behind); a spent weapon is
      tossed back and sinks into the floor; a refused press draws nothing on the field (the click and
      the dial's red flash only). **The v3 cast is in the game** (`render/doom/hellActors`): the

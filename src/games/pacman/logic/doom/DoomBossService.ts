@@ -733,7 +733,9 @@ export class DoomBossService {
 				plan.rift.tiles,
 				RIFT_TELEGRAPH[pi],
 				RIFT_ACTIVE,
-				plan.rift.axis
+				plan.rift.axis,
+				undefined,
+				{ origin: this.model.tile }
 			);
 			this.model.beginTelegraph('rift', RIFT_TELEGRAPH[pi]);
 			return true;
@@ -753,12 +755,25 @@ export class DoomBossService {
 		}
 		if (chosen === 'eruption' && plan.eruption) {
 			const { disc, ring } = plan.eruption;
-			this.arena.hazards.add('eruption', disc, ERUPTION_TELEGRAPH, ERUPTION_ACTIVE);
+			// The outer wave keeps the disc's epicentre after the disc has cooled.
+			const origin = disc[0];
+			this.arena.hazards.add(
+				'eruption',
+				disc,
+				ERUPTION_TELEGRAPH,
+				ERUPTION_ACTIVE,
+				null,
+				undefined,
+				{ origin }
+			);
 			this.arena.hazards.add(
 				'eruption',
 				ring,
 				ERUPTION_TELEGRAPH + ERUPTION_WAVE_GAP,
-				ERUPTION_ACTIVE
+				ERUPTION_ACTIVE,
+				null,
+				undefined,
+				{ origin, outerWave: true }
 			);
 			this.model.beginTelegraph('eruption', ERUPTION_TELEGRAPH);
 			return true;

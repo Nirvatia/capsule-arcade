@@ -6,6 +6,11 @@ import { adjacentTile, doomTileKey, isCorridorTile } from './DoomGraph';
 export type DoomHazardKind = 'rift' | 'eruption';
 
 /** A set of tiles that is first marked (warn) and then deadly for a short window (active). */
+export interface DoomHazardVisual {
+	readonly origin: GridPoint;
+	readonly outerWave?: boolean;
+}
+
 export interface DoomHazard {
 	readonly kind: DoomHazardKind;
 	readonly tiles: readonly GridPoint[];
@@ -16,6 +21,7 @@ export interface DoomHazard {
 	readonly warnVisible: number;
 	readonly warnTotal: number;
 	readonly activeTotal: number;
+	readonly visual?: DoomHazardVisual;
 	warn: number;
 	active: number;
 	hit: boolean;
@@ -42,7 +48,8 @@ export class DoomHazardField {
 		warn: number,
 		active: number,
 		axis: 'x' | 'y' | null = null,
-		warnVisible = warn
+		warnVisible = warn,
+		visual?: DoomHazardVisual
 	): void {
 		if (tiles.length === 0) {
 			return;
@@ -55,6 +62,7 @@ export class DoomHazardField {
 			warnVisible: Math.min(warn, warnVisible),
 			warnTotal: warn,
 			activeTotal: active,
+			visual,
 			warn,
 			active,
 			hit: false

@@ -15,16 +15,8 @@ import {
 	type PickupVisual
 } from './pickupSpawnArt';
 import { drawImp } from './HellImpView';
-import {
-	drawLaneBeam,
-	drawLaneWarning,
-	drawRiftBeam,
-	drawRiftWarning,
-	RiftScars
-} from './doomRift';
-import type { Lane } from './doomRift';
-import { CROSS_ACTIVE } from '../../logic/doom/DoomBalance';
-import { block, liveTile, sealLocked, sealWarn, warnTile } from './attackArt';
+import { DoomAttackView } from './DoomAttackView';
+import { block, sealLocked, sealWarn } from './attackArt';
 
 const IMP_SPAWN_TIME = 0.32;
 const IMP_DEATH_TIME = 0.36;
@@ -33,9 +25,7 @@ export class DoomCombatView {
 	/** The hero (tile coordinates), used to aim the imps' reaction. */
 	hero: { x: number; y: number } | null = null;
 
-	private readonly scars = new RiftScars();
-	/** When the cross's burst was first seen, for its short fade. */
-	private crossT0 = -1;
+	private readonly attacks = new DoomAttackView();
 	private readonly arrivals = new Map<
 		DoomPickupModel,
 		{ kind: NonNullable<DoomPickupModel['kind']>; since: number }
@@ -112,10 +102,7 @@ export class DoomCombatView {
 	): void {
 		this.drawVoidCells(ctx, boss, layout, time);
 		this.drawPendingSeals(ctx, boss, layout, time);
-		this.scars.track(boss.hazardList, time);
-		this.scars.draw(ctx, layout, time);
-		this.drawHazardWarnings(ctx, boss, layout, time);
-		this.drawCrossTelegraph(ctx, boss, grid, layout, time);
+		this.attacks.drawGround(ctx, boss, grid, layout, time);
 		for (const pickup of this.pickups) drawPickupVisual(ctx, pickup);
 	}
 
@@ -123,11 +110,12 @@ export class DoomCombatView {
 	drawAir(
 		ctx: CanvasRenderingContext2D,
 		boss: DoomBossService,
+		grid: GridService,
 		layout: GridLayout,
 		time: number,
 		heroArmed = false
 	): void {
-		this.drawHazardBlasts(ctx, boss, layout, time);
+		this.attacks.drawBlasts(ctx, boss, grid, layout, time);
 		this.drawMinions(ctx, boss, layout, time, heroArmed);
 	}
 
@@ -205,90 +193,6 @@ export class DoomCombatView {
 		}
 	}
 
-	private drawHazardWarnings(
-		ctx: CanvasRenderingContext2D,
-		boss: DoomBossService,
-		layout: GridLayout,
-		time: number
-	): void {
-		const s = layout.tileSize;
-		ctx.save();
-		for (const hazard of boss.hazardList) {
-			if (hazard.warn <= 0 || hazard.warn > hazard.warnVisible) {
-				continue;
-			}
-			const p = 1 - hazard.warn / hazard.warnVisible;
-			// a later wave (the eruption's outer ring) stays dim until its turn comes
-			const soon = Math.min(1, Math.max(0.3, 1.3 - hazard.warn));
-			const flicker = (p > 0.75 && hazard.warn < 0.4 ? 0.5 + 0.5 * Math.sin(time * 50) : 1) * soon;
-			const rift = hazard.kind === 'rift';
-			if (rift) {
-				drawRiftWarning(ctx, hazard, layout, p, flicker, time);
-				continue;
-			}
-			ctx.globalAlpha = soon;
-			for (const tile of hazard.tiles) {
-				warnTile(ctx, layout.offsetX + tile.x * s, layout.offsetY + tile.y * s, s, p, time);
-			}
-			// a ring that closes on the middle of the blast
-			const mid = centre(hazard.tiles);
-			ctx.globalAlpha = flicker;
-			ctx.strokeStyle = 'rgba(255,214,110,.95)';
-			ctx.lineWidth = Math.max(1.4, s * 0.07);
-			ctx.setLineDash([s * 0.2, s * 0.14]);
-			ctx.lineDashOffset = -time * s;
-			ctx.beginPath();
-			ctx.arc(
-				layout.offsetX + (mid.x + 0.5) * s,
-				layout.offsetY + (mid.y + 0.5) * s,
-				s * (2.6 - 1.4 * p),
-				0,
-				Math.PI * 2
-			);
-			ctx.stroke();
-			ctx.setLineDash([]);
-			ctx.globalAlpha = 1;
-		}
-		ctx.restore();
-	}
-
-	private drawHazardBlasts(
-		ctx: CanvasRenderingContext2D,
-		boss: DoomBossService,
-		layout: GridLayout,
-		time: number
-	): void {
-		const s = layout.tileSize;
-		ctx.save();
-		for (const hazard of boss.hazardList) {
-			if (hazard.warn > 0) {
-				continue;
-			}
-			const k = Math.max(0, hazard.active / hazard.activeTotal);
-			if (hazard.kind === 'rift' && hazard.tiles.length > 0) {
-				drawRiftBeam(ctx, hazard, layout, k, time);
-				continue;
-			}
-			for (const tile of hazard.tiles) {
-				liveTile(ctx, layout.offsetX + tile.x * s, layout.offsetY + tile.y * s, s, k);
-			}
-			// the shock wave runs out from the middle
-			const mid = centre(hazard.tiles);
-			ctx.strokeStyle = `rgba(255,236,200,${0.85 * k})`;
-			ctx.lineWidth = Math.max(2, s * 0.12);
-			ctx.beginPath();
-			ctx.arc(
-				layout.offsetX + (mid.x + 0.5) * s,
-				layout.offsetY + (mid.y + 0.5) * s,
-				s * (1 + 1.6 * (1 - k)),
-				0,
-				Math.PI * 2
-			);
-			ctx.stroke();
-		}
-		ctx.restore();
-	}
-
 	private drawVoidCells(
 		ctx: CanvasRenderingContext2D,
 		boss: DoomBossService,
@@ -309,64 +213,6 @@ export class DoomCombatView {
 				block(ctx, px, py, s, time, alpha);
 			}
 		}
-	}
-
-	/** The cross's four arms: marked like the rift while he winds up, burst when he lets go. */
-	private drawCrossTelegraph(
-		ctx: CanvasRenderingContext2D,
-		boss: DoomBossService,
-		grid: GridService,
-		layout: GridLayout,
-		time: number
-	): void {
-		const rs = boss.renderState;
-		const telegraph = boss.state === 'TELEGRAPH' && rs.shape === 'cross';
-		const active = boss.state === 'ACTIVE' && rs.shape === 'cross';
-		if (!active) {
-			this.crossT0 = -1;
-		}
-		if (!telegraph && !active) {
-			return;
-		}
-		const tile = boss.tile;
-		const lanes: Lane[] = [];
-		for (const dir of [
-			{ dx: 1, dy: 0 },
-			{ dx: -1, dy: 0 },
-			{ dx: 0, dy: 1 },
-			{ dx: 0, dy: -1 }
-		]) {
-			let cx = tile.x + dir.dx;
-			let cy = tile.y + dir.dy;
-			let steps = 0;
-			let last: { x: number; y: number } | null = null;
-			while (steps < 32 && grid.isInside(cx, cy) && grid.isWalkable(cx, cy)) {
-				last = { x: cx, y: cy };
-				cx += dir.dx;
-				cy += dir.dy;
-				steps += 1;
-			}
-			if (last) {
-				lanes.push({ a: { x: tile.x + dir.dx, y: tile.y + dir.dy }, b: last });
-			}
-		}
-		ctx.save();
-		if (telegraph) {
-			const p = rs.progress;
-			const soon = p > 0.85 ? 0.55 + 0.45 * Math.sin(p * 120) : 1;
-			for (const lane of lanes) {
-				drawLaneWarning(ctx, lane, layout, p, soon, time);
-			}
-		} else {
-			if (this.crossT0 < 0) {
-				this.crossT0 = time;
-			}
-			const k = Math.max(0, 1 - (time - this.crossT0) / CROSS_ACTIVE);
-			for (const lane of lanes) {
-				drawLaneBeam(ctx, lane, layout, k, time);
-			}
-		}
-		ctx.restore();
 	}
 
 	/** Track the last pose long enough to finish the death animation after removal. */
@@ -409,16 +255,4 @@ export class DoomCombatView {
 			);
 		}
 	}
-}
-
-/** The middle of a set of tiles, in tile coordinates. */
-function centre(tiles: readonly { readonly x: number; readonly y: number }[]): {
-	x: number;
-	y: number;
-} {
-	const n = Math.max(1, tiles.length);
-	return {
-		x: tiles.reduce((m, t) => m + t.x, 0) / n,
-		y: tiles.reduce((m, t) => m + t.y, 0) / n
-	};
 }

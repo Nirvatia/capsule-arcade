@@ -1,14 +1,4 @@
-// The boss's attacks in one visual language (the owner's picks from a comparison page): danger must
-// read at a glance against the plates and the dark floor, a warning must differ from a blow, and a
-// slowing tile must not look like burning damage.
-//  - damage: the warning is amber hazard hatching and a marching dashed edge (no glow, no fill),
-//    the blow a white-hot core with an orange edge and a dark outline (`warnTile`, `liveTile`;
-//    the rift and the cross use the same colours along a whole lane, `doomRift`).
-//  - the seal: its ring and pentagram, outlined in ink and lit pale so it parts from the red floor
-//    (`sealWarn` while it burns, `sealLocked` once it is a wall).
-//  - block (a void cell left by the boss): an iron shutter, a temporary wall that does no harm.
-//  - slow (the corrupted tiles of phase 3): hands of the damned out of a crack (`finaleArt`).
-// Everything is drawn in screen pixels, `s` the tile size, `x, y` a tile's top-left corner.
+// Seals and void cells are temporary floor obstacles, drawn in screen pixels.
 type Ctx = CanvasRenderingContext2D;
 
 /** A tile by its column and row. */
@@ -18,64 +8,6 @@ export interface Tile {
 }
 
 const INK = '#14080a';
-
-/** One warning tile: amber hatching that marches, a dashed edge, a faint dark floor under it. */
-export function warnTile(ctx: Ctx, x: number, y: number, s: number, p: number, t: number): void {
-	const soon = p > 0.8 ? 0.55 + 0.45 * Math.sin(t * 40) : 1;
-	ctx.save();
-	ctx.beginPath();
-	ctx.rect(x + 1, y + 1, s - 2, s - 2);
-	ctx.clip();
-	ctx.fillStyle = `rgba(24,8,2,${0.3 + 0.25 * p})`;
-	ctx.fillRect(x, y, s, s);
-	ctx.strokeStyle = `rgba(255,200,70,${(0.4 + 0.5 * p) * soon})`;
-	ctx.lineWidth = s * 0.11;
-	const step = s * 0.3;
-	const off = (t * s * 0.5) % step;
-	ctx.beginPath();
-	for (let k = -s; k < s * 2; k += step) {
-		ctx.moveTo(x + k + off, y + s);
-		ctx.lineTo(x + k + off + s, y);
-	}
-	ctx.stroke();
-	ctx.restore();
-	ctx.save();
-	ctx.strokeStyle = `rgba(255,214,110,${0.9 * soon})`;
-	ctx.lineWidth = Math.max(1.2, s * 0.06);
-	ctx.setLineDash([s * 0.18, s * 0.12]);
-	ctx.lineDashOffset = -t * s * 0.5;
-	ctx.strokeRect(x + 1.5, y + 1.5, s - 3, s - 3);
-	ctx.restore();
-}
-
-/** One live tile: a white-hot core, an orange edge, a dark outline round the tile. */
-export function liveTile(ctx: Ctx, x: number, y: number, s: number, k: number): void {
-	const cx = x + s / 2;
-	const cy = y + s / 2;
-	ctx.save();
-	ctx.beginPath();
-	ctx.rect(x, y, s, s);
-	ctx.clip();
-	ctx.fillStyle = `rgba(40,6,0,${0.7 * k})`;
-	ctx.fillRect(x, y, s, s);
-	ctx.globalCompositeOperation = 'lighter';
-	const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, s * 0.75);
-	g.addColorStop(0, `rgba(255,252,236,${k})`);
-	g.addColorStop(0.35, `rgba(255,190,80,${0.95 * k})`);
-	g.addColorStop(0.75, `rgba(255,90,20,${0.7 * k})`);
-	g.addColorStop(1, 'rgba(255,60,10,0)');
-	ctx.fillStyle = g;
-	ctx.fillRect(x, y, s, s);
-	ctx.restore();
-	ctx.save();
-	ctx.strokeStyle = `rgba(20,6,2,${0.95 * k})`;
-	ctx.lineWidth = Math.max(1.6, s * 0.09);
-	ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
-	ctx.strokeStyle = `rgba(255,240,200,${0.9 * k})`;
-	ctx.lineWidth = Math.max(1, s * 0.04);
-	ctx.strokeRect(x + s * 0.09, y + s * 0.09, s * 0.82, s * 0.82);
-	ctx.restore();
-}
 
 /** A temporary wall: an iron shutter with braces, rivets and a dim sigil. */
 export function block(ctx: Ctx, x: number, y: number, s: number, t: number, fade = 1): void {

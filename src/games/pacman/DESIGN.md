@@ -877,12 +877,11 @@ The four seasons alternate two short FM-synth tones with a rising pitch when the
   is gone; the track tapers to nothing at both ends and goes on fading after the stop. At the stop
   he turns back into the body over 0.28 s and pants steam that spreads flat over the floor. The
   echo is the same in violet. Everything stays within the corridor's width; nothing flashes.
-- **The boss's attacks (in the game)**: one visual language, so danger reads at a glance on the grey
-  plates and the dark floor, and a warning never looks like a blow or a slow like damage.
-  _Damage_ (the rift, the cross's arms, the eruption's disc, the seals' junctions): the warning is
-  amber hazard hatching that marches over the tiles and a dashed edge, no glow and no fill; the blow
-  is a white-hot core with an orange edge and a dark outline, one continuous beam along a rift or an
-  arm, a disc of hot tiles with a shock ring for the eruption. What a rift leaves is only soot.
+- **The boss's attacks (in the game)**: the rift opens a jagged fault along the targeted corridor
+  and sends magma down it. The cross draws heat into a fire node under the boss, then sends it
+  out along the corridor arms. The eruption lights connected volcanic zones around its target:
+  an amber inner wave and a crimson outer wave. The solid effects stop at the corridor edges,
+  with soft reflected light on nearby walls during a burst. Scorch marks cool and fade.
   _The seal_ keeps its ring and pentagram, outlined in ink and lit pale: while it burns the ring
   closes and the star is drawn stroke by stroke on a darkened tile; once locked it is a dark plate
   with the whole glyph, a temporary wall that does no harm. _A void cell_ left by the boss is an

@@ -84,6 +84,8 @@ render/
                    fleshTeleport draws the tunnel airlocks, and abyssLair draws the shaft in floor
                    and foreground passes, resampling INTRO progress. hellActors exports the v3
                    painters (toothBoss, fangImp, splitShard) to the boss, imp and split views.
+                   doomAttackEffects draws the rift, cross and two eruption waves from live tiles
+                   and timers; DoomAttackView retains their short cooling effects.
                    DoomCorruptionView draws connected pools under the food and clips the reactive
                    hands, strands and foreground cling to corrupted corridor tiles.
                    DoomCombatView plays the imp poses from live brood data and retains removed
