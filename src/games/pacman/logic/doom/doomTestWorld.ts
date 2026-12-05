@@ -10,6 +10,7 @@ import { GridService } from '../maze/GridService';
 import { DoomAbilityService } from './DoomAbilityService';
 import { BOSS_HP, INTRO_DURATION, PHASE_THRESHOLDS, SPLIT_PACMAN } from './DoomBalance';
 import { DoomBossService } from './DoomBossService';
+import { DOOM_DIRECTION_STEP, isCorridorTile } from './DoomGraph';
 import type { DoomSplitService } from './DoomSplitService';
 import { expect } from 'vitest';
 
@@ -160,15 +161,70 @@ export function fight() {
 
 export type Fight = ReturnType<typeof fight>;
 
+/** Puts the hero in a clear lane three tiles from the boss and turns him toward it. */
+export function aimAtBoss(f: Fight): void {
+	const b = f.boss.tile;
+	const headings: PlayerDirection[] = ['RIGHT', 'LEFT', 'DOWN', 'UP'];
+	const facing = headings.find((heading) => {
+		const [dx, dy] = DOOM_DIRECTION_STEP[heading];
+		return [1, 2, 3].every((distance) =>
+			f.grid.isPlayerWalkable(b.x - dx * distance, b.y - dy * distance)
+		);
+	});
+	expect.assert(facing, 'a firing lane approaches the boss');
+	const [dx, dy] = DOOM_DIRECTION_STEP[facing];
+	f.player.placeAt({ x: b.x - dx * 3, y: b.y - dy * 3 });
+	f.player.setDesiredDirection(facing);
+	f.player.update(STEP);
+}
+
 /** Brings the boss to his first threshold and runs until the split's Pac-Man part has begun. */
 export function toSplit(f: Fight): DoomSplitService {
 	f.run(INTRO_DURATION + 0.1);
+	const inCorridor = () =>
+		f.boss.state === 'CHASE' &&
+		!f.boss.isMoving &&
+		isCorridorTile(f.grid, f.boss.tile.x, f.boss.tile.y);
+	for (let i = 0; i < 60 * 10 && !inCorridor(); i += 1) f.tick();
+	expect(inCorridor()).toBe(true);
 	f.boss.takeDamage(BOSS_HP - PHASE_THRESHOLDS[0]);
 	for (let i = 0; i < 60 * 6 && f.doom.split.stage !== 'pacman'; i += 1) {
 		f.tick();
 	}
 	expect(f.doom.split.stage).toBe('pacman');
 	return f.doom.split;
+}
+
+/** Lets the four emerge, activates a corner energizer and brings the hero into contact. */
+export function eatGhosts(f: Fight, count: number): void {
+	f.player.placeAt({ x: 2, y: 24 });
+	f.run(2);
+	f.progress.collectAt(2, 2);
+	f.doom.update(0, f.player);
+	expect(f.doom.split.fear).toBeGreaterThan(0);
+
+	for (let i = 0; i < count; i += 1) {
+		const isolatedTile = () => {
+			const ghosts = f.doom.split.ghosts.filter(({ drone }) => drone.state === 'fright');
+			return ghosts
+				.map(({ drone }) => ({ x: Math.floor(drone.x), y: Math.floor(drone.y) }))
+				.find(
+					({ x, y }) =>
+						f.grid.isPlayerWalkable(x, y) &&
+						ghosts.filter(({ drone }) => Math.hypot(drone.x - x - 0.5, drone.y - y - 0.5) < 0.6)
+							.length === 1
+				);
+		};
+		let tile = isolatedTile();
+		for (let j = 0; j < 60 && !tile; j += 1) {
+			f.tick();
+			tile = isolatedTile();
+		}
+		expect.assert(tile, 'a frightened ghost moves within reach on its own');
+		f.player.placeAt(tile);
+		f.doom.update(0, f.player);
+		expect(f.doom.split.eaten).toBe(i + 1);
+	}
 }
 
 /** Runs until the split is over (the boss has formed on the core). */

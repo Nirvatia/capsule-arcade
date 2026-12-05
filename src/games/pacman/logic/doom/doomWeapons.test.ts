@@ -1,12 +1,8 @@
-import type { PlayerDirection } from '../actors/PlayerModel';
-import { ScoreModel } from '../level/ScoreModel';
-import { DoomAbilityService } from './DoomAbilityService';
 import {
 	BERSERK_HASTE,
 	BERSERK_SPEED_MUL,
 	BFG_ORB_DAMAGE,
 	BFG_ORB_GLANCE_DAMAGE,
-	BOSS_HP,
 	FOOD_PER_SEGMENT,
 	INTRO_DURATION,
 	MAW_COST,
@@ -17,30 +13,52 @@ import {
 	SPLIT_WINDOW_MUL,
 	STING_DAMAGE
 } from './DoomBalance';
-import { STEP, eat, fight, makeWorld } from './doomTestWorld';
+import {
+	STEP,
+	aimAtBoss,
+	eat,
+	eatGhosts,
+	fight,
+	finishSplit,
+	makeWorld,
+	toSplit
+} from './doomTestWorld';
 import type { Fight } from './doomTestWorld';
 import { describe, expect, it } from 'vitest';
 
+/** The hero three tiles left of the boss on one row, facing him; the boss held still. */
+function lineUp(f: Fight, stun = true): void {
+	// wait for the boss to stand with three of the hero's tiles free on his left
+	const freeLeft = (): boolean => {
+		const b = f.boss.tile;
+		return [1, 2, 3].every((k) => f.grid.isPlayerWalkable(b.x - k, b.y));
+	};
+	f.run(INTRO_DURATION + 0.1);
+	for (let i = 0; i < 60 * 20 && !(freeLeft() && !f.boss.isMoving); i += 1) {
+		f.tick();
+	}
+	expect(freeLeft()).toBe(true);
+	if (stun) f.boss.applyStun(10);
+	const b = f.boss.tile;
+	f.player.placeAt({ x: b.x - 3, y: b.y });
+	f.player.setDesiredDirection('RIGHT');
+	if (stun) f.run(0.05);
+	else f.player.update(STEP);
+}
+
 describe('Hell weapon charge and damage', () => {
-	it('a BFG orb fired along the boss row hits the boss', () => {
-		const { grid, player, boss, progress, events } = makeWorld();
-		const ability = new DoomAbilityService(grid, boss, progress, new ScoreModel(), events);
-		// same tile-center convention as the player, whose position is where shots start
-		expect(boss.position).toEqual({ x: boss.tile.x + 0.5, y: boss.tile.y + 0.5 });
-		expect(player.position).toEqual({ x: player.tile.x + 0.5, y: player.tile.y + 0.5 });
-		for (let t = 0; t < INTRO_DURATION + 0.1; t += STEP) {
-			boss.update(STEP, player);
-		}
-		const at = boss.position;
-		const shots = (ability as unknown as { weapons: { shots: Array<unknown> } }).weapons.shots;
-		// fired along the boss row from two cells to the left (positions are tile-center based)
-		shots.push({ x: at.x - 2, y: at.y, vx: 14, vy: 0, life: 2 });
-		for (let i = 0; i < 20; i += 1) {
-			ability.update(STEP, player);
-		}
-		// the orb itself must connect (tracers alone would only deal BFG_TRACER_DAMAGE)
-		// he was not stunned: the orb glances (the full hit is for a stunned boss)
-		expect(boss.hp).toBe(BOSS_HP - BFG_ORB_GLANCE_DAMAGE);
+	it('launches the Maw orb along the hero’s corridor', () => {
+		const f = fight();
+		lineUp(f);
+		f.doom.debugGiveWeapon('bfg');
+		f.doom.debugGiveWeapon('food');
+		expect(f.doom.fire(f.player)).toBe('bfg');
+		for (let i = 0; i < 60 && f.doom.shots.length === 0; i += 1) f.tick();
+		expect(f.doom.shots).toHaveLength(1);
+		expect(f.doom.shots[0].y).toBe(f.player.position.y);
+		expect(f.doom.shots[0].y).toBe(f.boss.position.y);
+		expect(f.doom.shots[0].vx).toBeGreaterThan(0);
+		expect(f.doom.shots[0].vy).toBe(0);
 	});
 
 	it('stunning weapons can finish the boss and do not skip phase transitions', () => {
@@ -99,25 +117,6 @@ describe('Hell weapon charge and damage', () => {
 });
 
 describe('the hand', () => {
-	/** The hero three tiles left of the boss on one row, facing him; the boss held still. */
-	function lineUp(f: Fight, dir: PlayerDirection = 'RIGHT'): void {
-		// wait for the boss to stand with three of the hero's tiles free on his left
-		const freeLeft = (): boolean => {
-			const b = f.boss.tile;
-			return [1, 2, 3].every((k) => f.grid.isPlayerWalkable(b.x - k, b.y));
-		};
-		f.run(INTRO_DURATION + 0.1);
-		for (let i = 0; i < 60 * 20 && !(freeLeft() && !f.boss.isMoving); i += 1) {
-			f.tick();
-		}
-		expect(freeLeft()).toBe(true);
-		f.boss.applyStun(10);
-		const b = f.boss.tile;
-		f.player.placeAt({ x: b.x - 3, y: b.y });
-		f.player.setDesiredDirection(dir);
-		f.run(0.05);
-	}
-
 	it('the berserk will not rush without a charged segment', () => {
 		const f = fight();
 		lineUp(f);
@@ -158,7 +157,13 @@ describe('the hand', () => {
 	it('the berserk is faster only for BERSERK_HASTE s after it is taken', () => {
 		const f = fight();
 		f.run(INTRO_DURATION + 0.1);
-		const speed = () => (f.player as unknown as { speedModifierValue: number }).speedModifierValue;
+		const speed = () => {
+			f.player.placeAt({ x: 5, y: 6 });
+			f.player.setDesiredDirection('RIGHT');
+			const start = f.player.position.x;
+			f.player.update(0.05);
+			return (f.player.position.x - start) / 0.05;
+		};
 		const base = speed();
 		f.doom.debugGiveWeapon('berserk');
 		f.tick();
@@ -170,15 +175,20 @@ describe('the hand', () => {
 
 	it("a rush in the boss's live attack is a counter: more damage, unhurt", () => {
 		const f = fight();
-		lineUp(f);
+		f.run(INTRO_DURATION + 0.1);
+		f.boss.debugForceAttack('rift');
+		for (let i = 0; i < 60 * 10 && !f.doom.counterWindow; i += 1) f.tick();
+		expect(f.doom.counterWindow).toBe(true);
+		aimAtBoss(f);
 		f.doom.debugGiveWeapon('berserk');
 		f.doom.debugGiveWeapon('food');
-		f.tick();
-		Object.defineProperty(f.doom, 'counterWindow', { get: () => true });
 		const hp = f.boss.hp;
 		expect(f.doom.fire(f.player)).toBe('rush');
 		expect(f.player.isInvulnerable).toBe(true);
-		f.run(0.6);
+		for (let t = 0; t < 0.6; t += STEP) {
+			f.player.update(STEP);
+			f.doom.update(STEP, f.player);
+		}
 		expect(f.boss.hp).toBe(hp - RUSH_DAMAGE * RUSH_COUNTER_MUL);
 	});
 
@@ -226,8 +236,10 @@ describe('the hand', () => {
 
 	it("the Sting's bolts hit SPLIT_WINDOW_MUL times harder in the split's window", () => {
 		const f = fight();
-		lineUp(f);
-		(f.doom as unknown as { splitWindowValue: boolean }).splitWindowValue = true;
+		toSplit(f);
+		eatGhosts(f, 4);
+		finishSplit(f);
+		aimAtBoss(f);
 		f.doom.debugGiveWeapon('plasma');
 		f.doom.debugGiveWeapon('food');
 		const hp = f.boss.hp;
@@ -271,11 +283,8 @@ describe('the hand', () => {
 
 	it('the Maw orb only glances off a boss who is not stunned', () => {
 		const f = fight();
-		lineUp(f);
-		// wake him but keep him where he stands: the boss is not updated below
-		const model = (f.boss as unknown as { model: { state: string; stunTimer: number } }).model;
-		model.state = 'CHASE';
-		model.stunTimer = 0;
+		// Keep the boss stationary while the weapon charges and travels.
+		lineUp(f, false);
 		f.doom.debugGiveWeapon('bfg');
 		f.doom.debugGiveWeapon('food');
 		const step = (): void => {

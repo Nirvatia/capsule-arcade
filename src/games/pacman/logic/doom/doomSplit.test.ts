@@ -1,52 +1,17 @@
 import { GRID_DOOM } from '../../config/mazes/doom';
-import type { PlayerDirection } from '../actors/PlayerModel';
 import { GridModel } from '../maze/GridModel';
 import { GridService } from '../maze/GridService';
 import { DronePack } from '../net/DronePack';
 import { zoneRng } from '../zone/zoneRng';
 import {
-	BOSS_HP,
 	INTRO_DURATION,
-	PHASE_THRESHOLDS,
 	RUSH_DAMAGE,
 	SPLIT_FORM_STUN,
 	SPLIT_GHOST_DAMAGE,
 	SPLIT_WINDOW_MUL
 } from './DoomBalance';
-import { STEP, eat, fight, finishSplit, toSplit } from './doomTestWorld';
-import type { Fight } from './doomTestWorld';
+import { STEP, aimAtBoss, eat, eatGhosts, fight, finishSplit, toSplit } from './doomTestWorld';
 import { describe, expect, it } from 'vitest';
-
-/** Frightens the four and eats `count` of them, each led apart to a corner first. */
-function eatGhosts(f: Fight, count: number): void {
-	const pack = (f.doom.split as unknown as { pack: DronePack }).pack;
-	f.run(2);
-	pack.hack(30);
-	f.tick();
-	const corners = [
-		{ x: 2, y: 5 },
-		{ x: 22, y: 5 },
-		{ x: 2, y: 21 },
-		{ x: 22, y: 21 }
-	];
-	for (let i = 0; i < count; i += 1) {
-		const d = pack.list[i];
-		expect(d.state).toBe('fright');
-		const at = corners[i];
-		Object.assign(d, {
-			fx: at.x,
-			fy: at.y,
-			tx: at.x,
-			ty: at.y,
-			p: 0,
-			x: at.x + 0.5,
-			y: at.y + 0.5
-		});
-		f.player.placeAt(at);
-		f.doom.update(STEP, f.player);
-	}
-	expect(f.doom.split.eaten).toBe(count);
-}
 
 describe('Hell split', () => {
 	it('lights the energizers only during the split', () => {
@@ -75,7 +40,6 @@ describe('Hell split', () => {
 		}
 		const before = f.grid.dotCount - f.progress.remainingDots;
 		expect(before).toBeGreaterThan(0);
-		f.boss.takeDamage(BOSS_HP - PHASE_THRESHOLDS[0]);
 		const split = toSplit(f);
 		expect(f.doom.bossFrozen).toBe(true);
 		expect(f.progress.remainingDots).toBe(f.grid.dotCount);
@@ -180,26 +144,13 @@ describe('Hell split', () => {
 		expect(f.boss.stunLeft).toBeLessThan(left);
 	});
 
-	it('all four eaten: in his stun the rush and the Sting hit SPLIT_WINDOW_MUL times harder', () => {
+	it('all four eaten: the rush hits SPLIT_WINDOW_MUL times harder until the stun wears off', () => {
 		const f = fight();
 		toSplit(f);
 		eatGhosts(f, 4);
 		finishSplit(f);
 		expect(f.doom.splitWindow).toBe(true);
-		const b = f.boss.tile;
-		const ways: Array<[PlayerDirection, number, number]> = [
-			['RIGHT', -1, 0],
-			['LEFT', 1, 0],
-			['DOWN', 0, -1],
-			['UP', 0, 1]
-		];
-		const way = ways.find(([, dx, dy]) =>
-			[1, 2, 3].every((k) => f.grid.isPlayerWalkable(b.x + dx * k, b.y + dy * k))
-		);
-		expect(way).toBeDefined();
-		const [dir, dx, dy] = way!;
-		f.player.placeAt({ x: b.x + dx * 3, y: b.y + dy * 3 });
-		f.player.setDesiredDirection(dir);
+		aimAtBoss(f);
 		f.doom.debugGiveWeapon('berserk');
 		f.doom.debugGiveWeapon('food');
 		f.run(0.05);
@@ -223,40 +174,39 @@ describe('Hell split', () => {
 
 describe("the split's ghosts", () => {
 	it('a frightened one turns at random at a junction, not always away from the hero', () => {
-		const f = fight();
-		const pack = (f.doom.split as unknown as { pack: DronePack }).pack;
-		pack.update(STEP, {
-			hero: { x: 12, y: 21 },
-			ahead2: { x: 12, y: 21 },
-			ahead4: { x: 12, y: 21 },
-			speedMul: 1,
-			shut: () => false
-		});
-		pack.hack(30);
-		const d = pack.list[0];
-		const aim = (pack as unknown as { aim: (d: unknown, w: unknown) => void }).aim.bind(pack);
+		const grid = new GridService(new GridModel(GRID_DOOM));
+		const junction = { x: 5, y: 6 };
+		const hero = { x: 5, y: 10 };
+		const world = { hero, ahead2: hero, ahead4: hero, speedMul: 1, shut: () => false };
 		const ways = new Set<string>();
-		for (let k = 0; k < 24; k += 1) {
-			Object.assign(d, { state: 'fright', fx: 5, fy: 5, dx: 0, dy: 0 });
-			aim(d, { shut: () => false });
-			ways.add(`${d.dx},${d.dy}`);
+
+		for (let seed = 1; seed <= 24; seed += 1) {
+			const pack = new DronePack(grid, [junction], zoneRng(seed), 1);
+			pack.classic = true;
+			pack.hack(1);
+			pack.update(STEP, world);
+			const ghost = pack.list[0];
+			ways.add(ghost.dx + ',' + ghost.dy);
 		}
 		expect(ways.size).toBeGreaterThan(1);
 	});
 
-	it('the shy one does not retreat to its corner near the hero', () => {
-		const pack = new DronePack(
-			new GridService(new GridModel(GRID_DOOM)),
-			[{ x: 2, y: 2 }],
-			zoneRng(5),
-			4
-		);
-		pack.classic = true;
-		const mapFor = (pack as unknown as { mapFor: (d: unknown, h: unknown) => unknown }).mapFor.bind(
-			pack
-		);
-		const shy = pack.list[3];
-		const heroMap = (pack as unknown as { heroMap: unknown }).heroMap;
-		expect(mapFor(shy, { x: 5, y: 5 })).toBe(heroMap);
+	it('the shy one chases a nearby hero in classic mode', () => {
+		const grid = new GridService(new GridModel(GRID_DOOM));
+		const home = { x: 2, y: 6 };
+		const hero = { x: 8, y: 6 };
+		const world = { hero, ahead2: hero, ahead4: hero, speedMul: 1, shut: () => false };
+
+		const nextTile = (classic: boolean) => {
+			const pack = new DronePack(grid, [home], zoneRng(5), 4, 0);
+			pack.classic = classic;
+			for (let i = 0; i < 4; i += 1) pack.callExtra();
+			pack.update(STEP, world);
+			pack.update(STEP, world);
+			const shy = pack.list[3];
+			return { x: shy.tx, y: shy.ty };
+		};
+		expect(nextTile(true)).toEqual({ x: 3, y: 6 });
+		expect(nextTile(false)).not.toEqual(nextTile(true));
 	});
 });
