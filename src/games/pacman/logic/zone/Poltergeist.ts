@@ -1,8 +1,8 @@
 import { ZONE } from '../../config/zoneConfig';
 import type { GridPoint } from '../maze/GridModel';
 import type { GridService } from '../maze/GridService';
-import type { ZoneRng } from './zoneRng';
-import { spread } from './zoneRng';
+import type { RandomSource } from '../../engine/seededRandom';
+import { spread } from '../../engine/seededRandom';
 
 export type PoltergeistState = 'away' | 'appear' | 'aim' | 'throw' | 'stunned';
 
@@ -30,7 +30,7 @@ export class Poltergeist {
 
 	constructor(
 		private readonly grid: GridService,
-		private readonly rng: ZoneRng,
+		private readonly rng: RandomSource,
 		/** A wish's price may make it throw more often (a smaller number). */
 		private readonly pause = 1
 	) {}

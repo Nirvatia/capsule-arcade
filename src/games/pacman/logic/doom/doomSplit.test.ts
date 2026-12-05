@@ -2,7 +2,7 @@ import { GRID_DOOM } from '../../config/mazes/doom';
 import { GridModel } from '../maze/GridModel';
 import { GridService } from '../maze/GridService';
 import { DronePack } from '../net/DronePack';
-import { zoneRng } from '../zone/zoneRng';
+import { seededRandom } from '../../engine/seededRandom';
 import {
 	INTRO_DURATION,
 	RUSH_DAMAGE,
@@ -181,7 +181,7 @@ describe("the split's ghosts", () => {
 		const ways = new Set<string>();
 
 		for (let seed = 1; seed <= 24; seed += 1) {
-			const pack = new DronePack(grid, [junction], zoneRng(seed), 1);
+			const pack = new DronePack(grid, [junction], seededRandom(seed), 1);
 			pack.classic = true;
 			pack.hack(1);
 			pack.update(STEP, world);
@@ -198,7 +198,7 @@ describe("the split's ghosts", () => {
 		const world = { hero, ahead2: hero, ahead4: hero, speedMul: 1, shut: () => false };
 
 		const nextTile = (classic: boolean) => {
-			const pack = new DronePack(grid, [home], zoneRng(5), 4, 0);
+			const pack = new DronePack(grid, [home], seededRandom(5), 4, 0);
 			pack.classic = classic;
 			for (let i = 0; i < 4; i += 1) pack.callExtra();
 			pack.update(STEP, world);

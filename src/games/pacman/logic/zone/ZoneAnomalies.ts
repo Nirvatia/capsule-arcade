@@ -2,8 +2,8 @@ import { ZONE } from '../../config/zoneConfig';
 import type { GridPoint } from '../maze/GridModel';
 import type { GridService } from '../maze/GridService';
 import type { ZoneMap } from './ZoneMap';
-import type { ZoneRng } from './zoneRng';
-import { spread } from './zoneRng';
+import type { RandomSource } from '../../engine/seededRandom';
+import { spread } from '../../engine/seededRandom';
 
 export type AnomalyKind = 'heat' | 'electra';
 /** idle: harmless now; warn: about to fire (shows it); active: hurts; inert: spent by a bolt or a Medusa. */
@@ -33,7 +33,7 @@ export class ZoneAnomalies {
 	constructor(
 		private readonly grid: GridService,
 		private readonly map: ZoneMap,
-		private readonly rng: ZoneRng,
+		private readonly rng: RandomSource,
 		scale = 1
 	) {
 		const n = ZONE.anomalies;

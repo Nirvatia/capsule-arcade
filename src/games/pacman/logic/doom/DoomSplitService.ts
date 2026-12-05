@@ -9,7 +9,7 @@ import type { GhostKind } from '../maze/GridModel';
 import type { GridService } from '../maze/GridService';
 import type { Drone } from '../net/DronePack';
 import { DronePack } from '../net/DronePack';
-import { zoneRng } from '../zone/zoneRng';
+import { seededRandom } from '../../engine/seededRandom';
 import type { DoomBossService } from './DoomBossService';
 import {
 	PHASE_THRESHOLDS,
@@ -79,7 +79,7 @@ export class DoomSplitService {
 		private readonly score: ScoreModel,
 		private readonly events: EventBus<PacmanEventMap>
 	) {
-		this.pack = new DronePack(grid, HOMES, zoneRng(5), GHOSTS.length, 0);
+		this.pack = new DronePack(grid, HOMES, seededRandom(5), GHOSTS.length, 0);
 		this.pack.classic = true;
 		this.sleepAll();
 	}

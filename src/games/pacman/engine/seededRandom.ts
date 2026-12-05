@@ -1,7 +1,7 @@
-/** A small seeded generator (mulberry32): the Zone's shuffles and picks replay from a seed. */
-export type ZoneRng = () => number;
+/** A seeded Mulberry32 generator for repeatable gameplay choices. */
+export type RandomSource = () => number;
 
-export function zoneRng(seed: number): ZoneRng {
+export function seededRandom(seed: number): RandomSource {
 	let a = seed >>> 0;
 	return () => {
 		a = (a + 0x6d2b79f5) | 0;
@@ -12,11 +12,11 @@ export function zoneRng(seed: number): ZoneRng {
 }
 
 /** An integer in [lo, hi]. */
-export function between(rng: ZoneRng, lo: number, hi: number): number {
+export function between(rng: RandomSource, lo: number, hi: number): number {
 	return lo + Math.floor(rng() * (hi - lo + 1));
 }
 
 /** A float in [lo, hi). */
-export function spread(rng: ZoneRng, lo: number, hi: number): number {
+export function spread(rng: RandomSource, lo: number, hi: number): number {
 	return lo + rng() * (hi - lo);
 }

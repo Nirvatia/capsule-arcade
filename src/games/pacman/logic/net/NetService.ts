@@ -11,7 +11,7 @@ import type { GridPoint } from '../maze/GridModel';
 import { GridService } from '../maze/GridService';
 import { readZoneMap } from '../zone/ZoneMap';
 import type { ZoneMap } from '../zone/ZoneMap';
-import { zoneRng } from '../zone/zoneRng';
+import { seededRandom } from '../../engine/seededRandom';
 import { DronePack } from './DronePack';
 import { NetDoors } from './NetDoors';
 
@@ -50,7 +50,7 @@ export class NetService {
 	private readonly totalDots: number;
 
 	constructor(seed = 1) {
-		const rng = zoneRng(seed);
+		const rng = seededRandom(seed);
 		this.progress = new LevelProgress(this.grid, new ScoreModel(), this.events);
 		this.player = new PlayerService(this.grid, this.progress, this.events);
 		this.player.reset();

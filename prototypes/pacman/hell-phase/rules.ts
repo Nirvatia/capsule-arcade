@@ -19,7 +19,7 @@ import { GridModel } from '../../../src/games/pacman/logic/maze/GridModel';
 import { GridService } from '../../../src/games/pacman/logic/maze/GridService';
 import type { Drone } from '../../../src/games/pacman/logic/net/DronePack';
 import { DronePack } from '../../../src/games/pacman/logic/net/DronePack';
-import { zoneRng } from '../../../src/games/pacman/logic/zone/zoneRng';
+import { seededRandom } from '../../../src/games/pacman/engine/seededRandom';
 
 /** Every number of the new rules, in one place for tuning. */
 export const TUNE = {
@@ -141,7 +141,7 @@ export class HellRules {
 		if (!spawn) throw new Error('HellRules: no boss spawn');
 		this.boss = new DoomBossService(this.grid, spawn);
 		this.boss.setProtectedTiles(PICKUP_TILES.flatMap((t) => [t, ...this.grid.walkableNeighbors(t.x, t.y)]));
-		this.pack = new DronePack(this.grid, GHOST_HOMES, zoneRng(3), 4, 0);
+		this.pack = new DronePack(this.grid, GHOST_HOMES, seededRandom(3), 4, 0);
 		for (const d of this.pack.list) this.sleep(d);
 		this.progress.clearEnergizers();
 		this.pickups = PICKUP_TILES.map((tile) => ({ tile, kind: null, timer: 0 }));

@@ -17,7 +17,7 @@ import { applyWish, NO_MODIFIERS, offerWishes } from './ZoneWishes';
 import type { Modifiers, Wish } from './ZoneWishes';
 import { readZoneMap } from './ZoneMap';
 import type { ZoneMap } from './ZoneMap';
-import { zoneRng } from './zoneRng';
+import { seededRandom } from '../../engine/seededRandom';
 
 export type ZoneState = 'play' | 'wish' | 'cleared' | 'dead';
 export type ZoneSource = 'tushkan' | 'anomaly' | 'barrel' | 'wave';
@@ -80,7 +80,7 @@ export class ZoneService {
 		seed = 1,
 		readonly mods: Modifiers = NO_MODIFIERS
 	) {
-		this.rng = zoneRng(seed);
+		this.rng = seededRandom(seed);
 		this.progress = new LevelProgress(this.grid, new ScoreModel(), this.events);
 		this.player = new PlayerService(this.grid, this.progress, this.events);
 		this.player.reset();

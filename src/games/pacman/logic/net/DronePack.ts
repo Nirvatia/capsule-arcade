@@ -1,7 +1,7 @@
 import { NET } from '../../config/netConfig';
 import type { GridPoint } from '../maze/GridModel';
 import type { GridService } from '../maze/GridService';
-import type { ZoneRng } from '../zone/zoneRng';
+import type { RandomSource } from '../../engine/seededRandom';
 
 export type DroneState = 'wait' | 'hunt' | 'fright' | 'dead';
 
@@ -60,7 +60,7 @@ export class DronePack {
 	constructor(
 		private readonly grid: GridService,
 		homes: readonly GridPoint[],
-		private readonly rng: ZoneRng,
+		private readonly rng: RandomSource,
 		count: number = NET.drone.count,
 		/** How many are on the field at the start; the rest sleep at home until `callExtra`. */
 		active: number = count

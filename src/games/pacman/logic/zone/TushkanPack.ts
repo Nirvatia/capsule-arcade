@@ -1,8 +1,8 @@
 import { ZONE } from '../../config/zoneConfig';
 import type { GridPoint } from '../maze/GridModel';
 import type { GridService } from '../maze/GridService';
-import type { ZoneRng } from './zoneRng';
-import { between, spread } from './zoneRng';
+import type { RandomSource } from '../../engine/seededRandom';
+import { between, spread } from '../../engine/seededRandom';
 
 export type TushkanState = 'sniff' | 'hop' | 'rush' | 'tired' | 'dead';
 
@@ -54,7 +54,7 @@ export class TushkanPack {
 	constructor(
 		private readonly grid: GridService,
 		private readonly burrows: readonly GridPoint[],
-		private readonly rng: ZoneRng,
+		private readonly rng: RandomSource,
 		private readonly speedMul = 1,
 		count: number = ZONE.tushkan.count
 	) {
