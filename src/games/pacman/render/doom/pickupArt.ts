@@ -150,9 +150,15 @@ function paintBfgArt(ctx: Ctx, time: number, bob: number, animated: boolean): vo
 	ctx.restore();
 }
 
-function paintPlasmaArt(ctx: Ctx, time: number, bob: number, animated: boolean): void {
+function paintPlasmaArt(
+	ctx: Ctx,
+	time: number,
+	bob: number,
+	animated: boolean,
+	spent = false
+): void {
 	const pulse = animated ? 0.8 + 0.2 * Math.sin(time * 6.4 + 1.2) : 1;
-	iconShadow(ctx, 41, 31 - bob * 0.8, 6.2, 0.74);
+	if (!spent) iconShadow(ctx, 41, 31 - bob * 0.8, 6.2, 0.74);
 
 	ctx.save();
 	ctx.translate(0, 2 + bob);
@@ -171,7 +177,14 @@ function paintPlasmaArt(ctx: Ctx, time: number, bob: number, animated: boolean):
 			ctx.lineTo(-45, 9);
 			ctx.closePath();
 		},
-		linear(ctx, -45, -12, -26, 16, ['#ffffff', '#f0e2c6', '#9f8764']),
+		linear(
+			ctx,
+			-45,
+			-12,
+			-26,
+			16,
+			spent ? ['#726a68', '#363034'] : ['#ffffff', '#f0e2c6', '#9f8764']
+		),
 		5.2
 	);
 
@@ -186,7 +199,7 @@ function paintPlasmaArt(ctx: Ctx, time: number, bob: number, animated: boolean):
 			ctx.lineTo(-23, 31);
 			ctx.closePath();
 		},
-		linear(ctx, 0, 9, 0, 31, ['#8896a6', '#3b4450']),
+		linear(ctx, 0, 9, 0, 31, spent ? ['#535960', '#30343c'] : ['#8896a6', '#3b4450']),
 		4.8
 	);
 
@@ -197,12 +210,12 @@ function paintPlasmaArt(ctx: Ctx, time: number, bob: number, animated: boolean):
 			ctx.beginPath();
 			ctx.roundRect(-29, -11, 44, 23, 5.5);
 		},
-		linear(ctx, 0, -11, 0, 12, ['#ffffff', '#d0dce8', '#627080']),
+		linear(ctx, 0, -11, 0, 12, spent ? ['#6a727c', '#2b3038'] : ['#ffffff', '#d0dce8', '#627080']),
 		5.4
 	);
 
 	// Razor white top armor plate bevel on receiver
-	ctx.fillStyle = '#ffffff';
+	ctx.fillStyle = spent ? '#6d6c6d' : '#ffffff';
 	ctx.fillRect(-25, -8.5, 36, 4);
 
 	// Recessed dark side vent slot with tiny cyan power stripe on receiver
@@ -210,18 +223,25 @@ function paintPlasmaArt(ctx: Ctx, time: number, bob: number, animated: boolean):
 	ctx.beginPath();
 	ctx.roundRect(-19, -1, 24, 6.5, 2.5);
 	ctx.fill();
-	ctx.fillStyle = '#52ebff';
+	ctx.fillStyle = spent ? '#48383e' : '#52ebff';
 	ctx.fillRect(-16, 1, 18, 2.5);
 
 	// Prominent, oversized glowing electric-cyan dorsal plasma canister
-	bloom(ctx, -8, -19, 24, '56,232,255', 0.64 * pulse);
+	if (!spent) bloom(ctx, -8, -19, 24, '56,232,255', 0.64 * pulse);
 	inkPart(
 		ctx,
 		() => {
 			ctx.beginPath();
 			ctx.roundRect(-25, -27, 34, 16.5, 7);
 		},
-		linear(ctx, 0, -27, 0, -10.5, ['#ffffff', '#66eeff', '#0c8ec8']),
+		linear(
+			ctx,
+			0,
+			-27,
+			0,
+			-10.5,
+			spent ? ['#46525c', '#1d242c'] : ['#ffffff', '#66eeff', '#0c8ec8']
+		),
 		4.8
 	);
 
@@ -234,7 +254,7 @@ function paintPlasmaArt(ctx: Ctx, time: number, bob: number, animated: boolean):
 		ctx.strokeRect(bx, -26.5, 5, 15.5);
 	}
 	// Pure white glossy glass highlight down the middle of the plasma cell
-	ctx.fillStyle = '#ffffff';
+	ctx.fillStyle = spent ? '#6d6c6d' : '#ffffff';
 	ctx.beginPath();
 	ctx.roundRect(-15, -24, 14, 3.8, 1.8);
 	ctx.fill();
@@ -246,7 +266,7 @@ function paintPlasmaArt(ctx: Ctx, time: number, bob: number, animated: boolean):
 			ctx.beginPath();
 			ctx.roundRect(12, -8, 29, 16, 3);
 		},
-		linear(ctx, 0, -8, 0, 8, ['#f4f8fc', '#8d9cab', '#39424e']),
+		linear(ctx, 0, -8, 0, 8, spent ? ['#656c77', '#404650'] : ['#f4f8fc', '#8d9cab', '#39424e']),
 		5.0
 	);
 
@@ -258,7 +278,14 @@ function paintPlasmaArt(ctx: Ctx, time: number, bob: number, animated: boolean):
 				ctx.beginPath();
 				ctx.roundRect(cxCoil, -12, 5.8, 24, 2.4);
 			},
-			linear(ctx, 0, -12, 0, 12, ['#ffffff', '#74f0ff', '#0e90c8']),
+			linear(
+				ctx,
+				0,
+				-12,
+				0,
+				12,
+				spent ? ['#586874', '#37454f'] : ['#ffffff', '#74f0ff', '#0e90c8']
+			),
 			3.4
 		);
 	}
@@ -276,18 +303,31 @@ function paintPlasmaArt(ctx: Ctx, time: number, bob: number, animated: boolean):
 			ctx.lineTo(35, 13);
 			ctx.closePath();
 		},
-		linear(ctx, 35, -13, 46, 13, ['#ffffff', '#ece0c6', '#8c7656']),
+		linear(
+			ctx,
+			35,
+			-13,
+			46,
+			13,
+			spent ? ['#756864', '#453c3c'] : ['#ffffff', '#ece0c6', '#8c7656']
+		),
 		4.6
 	);
 
 	// Blazing white-cyan plasma bead humming between the muzzle prongs
-	bloom(ctx, 44.5, 0, 14, '120,250,255', 0.92 * pulse);
-	ctx.fillStyle = '#ffffff';
-	ctx.beginPath();
-	ctx.arc(44, 0, 3.2 + 0.9 * pulse, 0, TAU);
-	ctx.fill();
+	if (!spent) {
+		bloom(ctx, 44.5, 0, 14, '120,250,255', 0.92 * pulse);
+		ctx.fillStyle = '#ffffff';
+		ctx.beginPath();
+		ctx.arc(44, 0, 3.2 + 0.9 * pulse, 0, TAU);
+		ctx.fill();
+	}
 
 	ctx.restore();
+}
+
+export function paintSpentSting(ctx: Ctx): void {
+	paintPlasmaArt(ctx, 0, 0, false, true);
 }
 
 export function paintSpentGauntlet(ctx: Ctx): void {

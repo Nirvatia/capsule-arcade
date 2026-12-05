@@ -22,9 +22,9 @@ import { DoomWorld } from './DoomWorld';
 import type { DoomLight } from './DoomWorld';
 import { drawCrystalCore, drawCrystalSocket } from './crystalEnergizer';
 import { SPLIT_FEAR, SPLIT_MERGE } from '../../logic/doom/DoomBalance';
-import { drawStingBolt } from './fleshKit';
+import { drawStingNeedle } from './stingArt';
 import { fuelLight, fuelSprites } from './fuelArt';
-import { mawCharge, stingMuzzle } from './weaponArt';
+import { mawCharge } from './weaponArt';
 import { drawBerserkRush, drawCounterWindow } from './berserkArt';
 import { dirAngle } from './hellGhost';
 import { WeaponFxView, hitStrength } from './WeaponFxView';
@@ -83,7 +83,13 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	private recoil: { x: number; y: number; amount: number; t: number } | null = null;
 	private gloatUntil = -1;
 	private now = 0;
-	private biteKick: { until: number; x: number; y: number } | null = null;
+	private heroKick: {
+		until: number;
+		duration: number;
+		strength: number;
+		x: number;
+		y: number;
+	} | null = null;
 	private abyssAfter = 0;
 	/** When and where the boss died: his death plays, then his pool stays with his horns. */
 	private death: { start: number; x: number; y: number } | null = null;
@@ -96,6 +102,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	private readonly combatView = new DoomCombatView();
 	private readonly corruptionView = new DoomCorruptionView();
 	private bossHitFlash = 0;
+	private stingFlash = 0;
 	private world: DoomWorld | null = null;
 	private worldGrid: GridService | null = null;
 	/** The hell world shown by the season turn before the hell level exists. */
@@ -123,7 +130,8 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			this.echoBossView.reset();
 			this.echoBeforeMeeting = null;
 			this.dashMeeting = null;
-			this.biteKick = null;
+			this.heroKick = null;
+			this.stingFlash = 0;
 			this.rushStart = null;
 		}
 		const doom = level.doom;
@@ -167,7 +175,13 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 						const x = event.dx ?? 0;
 						const y = event.dy ?? 0;
 						const length = Math.hypot(x, y) || 1;
-						this.biteKick = { until: time + 0.38, x: -x / length, y: -y / length };
+						this.heroKick = {
+							until: time + 0.38,
+							duration: 0.38,
+							strength: 0.16,
+							x: -x / length,
+							y: -y / length
+						};
 					}
 				}
 				const strength = hitStrength(event);
@@ -178,6 +192,19 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 					const d = Math.hypot(b.x - p.x, b.y - p.y) || 1;
 					this.recoil = { x: (b.x - p.x) / d, y: (b.y - p.y) / d, amount: 0.06 * strength, t: 0 };
 				}
+				if (
+					event.kind === 'sting-fire' &&
+					(!this.heroKick || time >= this.heroKick.until || this.heroKick.duration < 0.2)
+				) {
+					this.heroKick = {
+						until: time + 0.14,
+						duration: 0.14,
+						strength: 0.1,
+						x: -(event.dx ?? 0),
+						y: -(event.dy ?? 0)
+					};
+				}
+				if (event.kind === 'sting-hit' && event.detail === 'boss') this.stingFlash = 1;
 				if (event.kind === 'boss-hit' || event.kind === 'rush-hit') {
 					this.bossHitFlash = 1;
 				}
@@ -194,6 +221,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 				}
 			}
 			this.bossHitFlash = Math.max(0, this.bossHitFlash - dt / 0.32);
+			this.stingFlash = Math.max(0, this.stingFlash - dt / 0.28);
 		}
 
 		// camera shake moves the world and the actors, never the screen-space overlay
@@ -367,7 +395,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 				}
 			}
 			if (doom) {
-				this.drawBolts(ctx, doom, layout);
+				this.drawBolts(ctx, doom, layout, time, corridorClip);
 				this.fxView.draw(
 					ctx,
 					layout,
@@ -522,19 +550,24 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	private drawBolts(
 		ctx: CanvasRenderingContext2D,
 		doom: DoomAbilityService,
-		layout: GridLayout
+		layout: GridLayout,
+		time: number,
+		clip: Path2D
 	): void {
-		if (doom.bolts.length === 0) {
-			return;
-		}
-		const S = layout.tileSize;
+		const tile = layout.tileSize;
 		for (const bolt of doom.bolts) {
-			drawStingBolt(
+			const distance = Math.hypot(bolt.x - bolt.startX, bolt.y - bolt.startY);
+			if (distance < 0.46) continue;
+			drawStingNeedle(
 				ctx,
-				layout.offsetX + bolt.x * S,
-				layout.offsetY + bolt.y * S,
-				S,
-				headingOf(bolt.vx, bolt.vy)
+				layout.offsetX + bolt.x * tile,
+				layout.offsetY + bolt.y * tile,
+				tile,
+				time,
+				bolt.seed,
+				Math.atan2(bolt.vy, bolt.vx),
+				distance * tile,
+				clip
 			);
 		}
 	}
@@ -572,16 +605,17 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 					clip
 				);
 			}
-			const kick = this.biteKick;
+			const kick = this.heroKick;
 			if (kick && player && time < kick.until) {
 				const tile = layout.tileSize;
 				const x = layout.offsetX + player.position.x * tile;
 				const y = layout.offsetY + player.position.y * tile;
-				const age = 1 - (kick.until - time) / 0.38;
-				const bump = Math.sin(age * Math.PI) * tile * 0.16;
+				const age = 1 - (kick.until - time) / kick.duration;
+				const bump = Math.sin(age * Math.PI) * tile * kick.strength;
 				frame.ctx.save();
 				frame.ctx.translate(x + kick.x * bump, y + kick.y * bump);
-				frame.ctx.scale(1 + 0.08 * (1 - age), 1 - 0.13 * (1 - age));
+				const wince = (1 - age) * kick.strength;
+				frame.ctx.scale(1 + 0.5 * wince, 1 - 0.8 * wince);
 				frame.ctx.translate(-x, -y);
 				this.shared.drawPlayer(frame, layout);
 				frame.ctx.restore();
@@ -624,9 +658,6 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 		const facing = player.facing ?? 'RIGHT';
 		if (doom.bfgCharging && !this.shared.paintsHeroCharge) {
 			mawCharge(frame.ctx, x, y, S, facing, doom.bfgChargeProgress);
-		}
-		if (doom.stingFiring) {
-			stingMuzzle(frame.ctx, x, y, S, facing, (time * 10) % 1);
 		}
 	}
 
@@ -857,7 +888,8 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			alpha: echo ? Math.max(0, Math.min(1, presence)) : rs.alpha,
 			intro: boss.introProgress,
 			look: Math.atan2(target.y - at.y, target.x - at.x),
-			hit: echo ? 0 : this.bossHitFlash,
+			hit: echo ? 0 : Math.max(this.bossHitFlash, this.stingFlash * 0.55),
+			stingFlash: echo ? 0 : this.stingFlash,
 			echo,
 			gloat: !echo && this.now < this.gloatUntil
 		};

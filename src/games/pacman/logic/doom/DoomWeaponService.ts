@@ -18,6 +18,13 @@ export interface DoomBfgShot {
 	life: number;
 }
 
+/** The Sting keeps its launch point and visual seed through flight and impact. */
+export interface DoomStingBolt extends DoomBfgShot {
+	readonly startX: number;
+	readonly startY: number;
+	readonly seed: number;
+}
+
 /** Something the renderer should show an effect for (tile-center coordinates). */
 export interface DoomFxEvent {
 	readonly kind:
@@ -33,6 +40,7 @@ export interface DoomFxEvent {
 		| 'spent'
 		/** A Sting bolt landed (`detail`: 'boss', 'wall' or 'imp'). */
 		| 'sting-hit'
+		| 'sting-fire'
 		/** The rush struck the boss (`detail`: 'counter' for the ×3). */
 		| 'rush-hit'
 		/** The Maw's orb struck the boss (`detail`: 'full' when he was stunned, else 'glance'). */
@@ -46,6 +54,7 @@ export interface DoomFxEvent {
 	readonly dx?: number;
 	readonly dy?: number;
 	readonly detail?: string;
+	readonly seed?: number;
 	readonly shard?: 0 | 1 | 2 | 3;
 }
 
@@ -70,7 +79,8 @@ export class DoomWeaponService {
 	private readonly model: DoomWeaponModel;
 	private readonly grid: GridService;
 	private readonly bfgShots: DoomBfgShot[] = [];
-	private readonly stingBolts: DoomBfgShot[] = [];
+	private readonly stingBolts: DoomStingBolt[] = [];
+	private stingSequence = 0;
 	private readonly tracers: DoomBfgTracer[] = [];
 	private readonly fxQueue: DoomFxEvent[] = [];
 	private stingClock = 0;
@@ -120,7 +130,7 @@ export class DoomWeaponService {
 		return this.bfgShots;
 	}
 
-	get bolts(): readonly DoomBfgShot[] {
+	get bolts(): readonly DoomStingBolt[] {
 		return this.stingBolts;
 	}
 
@@ -189,7 +199,7 @@ export class DoomWeaponService {
 	}
 
 	fireBfg(player: PlayerService): void {
-		this.launch(player, this.bfgShots, BFG_BALL_SPEED, BFG_SHOT_LIFETIME, true);
+		this.launch(player, BFG_BALL_SPEED, BFG_SHOT_LIFETIME, true);
 	}
 
 	/** The Sting, held down: burns the meter and lets a bolt go every `STING_RATE`. */
@@ -200,7 +210,7 @@ export class DoomWeaponService {
 		this.stingClock -= dt;
 		if (this.stingClock <= 0) {
 			this.stingClock += STING_RATE;
-			this.launch(player, this.stingBolts, STING_SPEED, BOLT_LIFETIME, false);
+			this.launch(player, STING_SPEED, BOLT_LIFETIME, false);
 		}
 	}
 
@@ -239,12 +249,16 @@ export class DoomWeaponService {
 			const bolt = this.stingBolts[i];
 			if (!this.advance(bolt, dt)) {
 				if (bolt.life > 0) {
-					// it met a wall: the splat sits on the wall's face
-					const sp = Math.hypot(bolt.vx, bolt.vy) || 1;
+					// The attempted step identifies the face that caught the bolt.
+					const dx = Math.sign(bolt.vx);
+					const dy = Math.sign(bolt.vy);
 					this.pushFx({
 						kind: 'sting-hit',
-						x: bolt.x + (bolt.vx / sp) * 0.3,
-						y: bolt.y + (bolt.vy / sp) * 0.3,
+						x: dx === 0 ? bolt.x : Math.floor(bolt.x + bolt.vx * dt) + (dx < 0 ? 1 : 0),
+						y: dy === 0 ? bolt.y : Math.floor(bolt.y + bolt.vy * dt) + (dy < 0 ? 1 : 0),
+						dx,
+						dy,
+						seed: bolt.seed,
 						detail: 'wall'
 					});
 				}
@@ -274,15 +288,10 @@ export class DoomWeaponService {
 		this.tracers.length = 0;
 		this.fxQueue.length = 0;
 		this.stingClock = 0;
+		this.stingSequence = 0;
 	}
 
-	private launch(
-		player: PlayerService,
-		into: DoomBfgShot[],
-		speed: number,
-		life: number,
-		orb: boolean
-	): void {
+	private launch(player: PlayerService, speed: number, life: number, orb: boolean): void {
 		const facing = player.facing;
 		if (!facing) {
 			console.error('DoomWeaponService.launch', 'player has no facing direction');
@@ -290,9 +299,15 @@ export class DoomWeaponService {
 		}
 		const [dx, dy] = STEP[facing];
 		const pos = player.position;
-		into.push({ x: pos.x, y: pos.y, vx: dx * speed, vy: dy * speed, life });
+		const shot = { x: pos.x, y: pos.y, vx: dx * speed, vy: dy * speed, life };
+		const origin = { x: pos.x, y: pos.y, dx, dy };
 		if (orb) {
-			this.pushFx({ kind: 'bfg-fire', x: pos.x, y: pos.y, dx, dy });
+			this.bfgShots.push(shot);
+			this.pushFx({ kind: 'bfg-fire', ...origin });
+		} else {
+			const seed = this.stingSequence++;
+			this.stingBolts.push({ ...shot, startX: pos.x, startY: pos.y, seed });
+			this.pushFx({ kind: 'sting-fire', ...origin, seed });
 		}
 	}
 

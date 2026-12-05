@@ -77,9 +77,7 @@ const ORB_CORE = 0xa8ffb0;
 
 const PICKUP_TINT: Record<string, number> = {
 	bfg: 0x40ff50,
-	plasma: 0x50b4ff,
-	medkit: 0xff3a2a,
-	berserk: 0xff7a1a
+	medkit: 0xff3a2a
 };
 
 /**
@@ -170,7 +168,7 @@ export class DoomFxView {
 				this.shakeValue = Math.max(this.shakeValue, 0.4);
 				break;
 			case 'pickup': {
-				if (event.detail === 'berserk') break;
+				if (event.detail === 'berserk' || event.detail === 'plasma') break;
 				const tint = PICKUP_TINT[event.detail ?? ''] ?? 0xffffff;
 				this.ring(x, y, 1.3, tint, 0.45, 0.1);
 				this.flash(x, y, 1.0, tint, 0.3);
@@ -191,16 +189,6 @@ export class DoomFxView {
 			}
 			case 'boss-hit':
 				this.bossBurst('boss-hit', x, y, BOSS_HIT_LIFE);
-				break;
-			case 'sting-hit':
-				if (
-					event.detail === 'boss' &&
-					!this.bossBursts.some(
-						(burst) => burst.kind === 'boss-hit' && burst.max - burst.life < 0.22
-					)
-				) {
-					this.bossBurst('boss-hit', x, y, BOSS_HIT_LIFE, 0.5);
-				}
 				break;
 			case 'player-hit':
 				this.ring(x, y, 1.2, 0xff2a1a, 0.35, 0.12);

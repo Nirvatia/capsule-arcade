@@ -374,6 +374,10 @@ from (unchanged); the **split** is the phase change, plain Pac-Man with a window
   - **Жало** (the Sting, middle): fires bolts along the corridor while the button is held, a segment
     of the meter a second (about 50 damage a segment if all hit, halved 2026-11-28: it outdid the
     other two per piece of food), no stun, kills imps; on the move.
+    A shot kicks back the hero and sends a cyan needle with spiral rings down the corridor.
+    Plasma crackles over the boss, welds a bright scar on walls with ricochet sparks and steam,
+    and bursts imps into electric arcs and bone fragments. The rifle arrives in a cyan implosion,
+    sparks on pickup, then bounces and vents steam when spent.
   - **Жерло** (the Maw, the old BFG renamed, heavy): needs the **whole meter**; the hero stands
     still for its charge (0.8 s), then the orb: **400 damage only on a stunned boss** (the split's
     window, or a rush's or an orb's stun), **150 otherwise** (a glance), and a 1 s stun; the tracers

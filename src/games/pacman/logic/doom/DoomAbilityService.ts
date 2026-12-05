@@ -10,7 +10,7 @@ import { DoomPickupService } from './DoomPickupService';
 import type { DoomPickupNeeds } from './DoomPickupService';
 import type { DoomPickupKind, DoomPickupModel } from './DoomPickupModel';
 import { DoomWeaponService } from './DoomWeaponService';
-import type { DoomBfgShot, DoomBfgTracer, DoomFxEvent } from './DoomWeaponService';
+import type { DoomBfgShot, DoomBfgTracer, DoomFxEvent, DoomStingBolt } from './DoomWeaponService';
 import type { DoomSlotItem } from './DoomWeaponModel';
 import type { DoomBossService } from './DoomBossService';
 import { DoomSplitService } from './DoomSplitService';
@@ -223,7 +223,7 @@ export class DoomAbilityService {
 		return this.weapons.shots;
 	}
 
-	get bolts(): readonly DoomBfgShot[] {
+	get bolts(): readonly DoomStingBolt[] {
 		return this.weapons.bolts;
 	}
 
@@ -668,7 +668,15 @@ export class DoomAbilityService {
 			) {
 				const mul = this.splitWindowValue ? SPLIT_WINDOW_MUL : 1;
 				this.boss.takeDamage(STING_DAMAGE * mul, mul > 1 ? 'Sting, split window' : 'Sting');
-				this.weapons.pushFx({ kind: 'sting-hit', x: bolt.x, y: bolt.y, detail: 'boss' });
+				this.weapons.pushFx({
+					kind: 'sting-hit',
+					x: bolt.x,
+					y: bolt.y,
+					dx: bolt.vx,
+					dy: bolt.vy,
+					seed: bolt.seed,
+					detail: 'boss'
+				});
 				this.weapons.removeBolt(i);
 				continue;
 			}
@@ -676,10 +684,17 @@ export class DoomAbilityService {
 				const pos = minionPosition(minion);
 				const mdx = bolt.x - pos.x;
 				const mdy = bolt.y - pos.y;
-				return mdx * mdx + mdy * mdy < BOLT_HIT_RADIUS_SQ;
+				if (mdx * mdx + mdy * mdy >= BOLT_HIT_RADIUS_SQ) return false;
+				this.weapons.pushFx({
+					kind: 'sting-hit',
+					x: pos.x,
+					y: pos.y,
+					seed: bolt.seed,
+					detail: 'imp'
+				});
+				return true;
 			});
 			if (killed > 0) {
-				this.weapons.pushFx({ kind: 'sting-hit', x: bolt.x, y: bolt.y, detail: 'imp' });
 				this.weapons.removeBolt(i);
 			}
 		}

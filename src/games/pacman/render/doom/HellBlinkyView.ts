@@ -2,7 +2,7 @@ import type { GridService } from '../../logic/maze/GridService';
 import type { DoomDirection } from '../../logic/doom/DoomGraph';
 import type { DoomShape, DoomStateName } from '../../logic/doom/DoomBossModel';
 import type { GridLayout } from '../maze/GridView';
-import { dirAngle } from './hellGhost';
+import { dirAngle, lightGlow } from './hellGhost';
 import { LavaDash } from './doomDashFx';
 import { drawPhantomRift, drawPhantomShatter, PhantomBody } from './doomPhantomFx';
 import { drawBoss } from './hellActors';
@@ -27,6 +27,7 @@ export interface BossSnapshot {
 	readonly look: number;
 	/** 0..1 after taking a hit (he squeezes his eyes and recoils). */
 	readonly hit: number;
+	readonly stingFlash?: number;
 	/** The phase-3 decoy: same body, cold violet and translucent. */
 	readonly echo: boolean;
 	readonly echoMotion?: 'appearing' | 'running' | 'shattering';
@@ -193,6 +194,9 @@ export class HellBlinkyView {
 			ctx.restore();
 		}
 		if (morph > 0.005) lava.drawBall(ctx, x, y, S, heading, phase, time, snap.echo, snap.hit, clip);
+		if (snap.stingFlash && !snap.echo) {
+			lightGlow(ctx, x, y, S * 0.46, '102,244,255', 0.48 * snap.stingFlash);
+		}
 		if (clip) ctx.clip(clip);
 		lava.drawAir(ctx, S, time, snap.echo, this.dashHeading);
 		if (!snap.echo) lava.drawSteam(ctx, S, time, 0.7);

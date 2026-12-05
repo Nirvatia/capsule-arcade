@@ -3,7 +3,7 @@ import { clamp01, easeIn, easeOut } from '../actors/hero/Hero';
 import { bloom, linear, TAU, type Ctx } from './fleshPaint';
 import { rng } from './fleshNoise';
 import { pickupArt } from './pickupArt';
-import { drawBerserkArrival } from './berserkArt';
+import { drawWeaponArrival } from './weaponPickupFx';
 
 export const PICKUP_ARRIVAL = 0.88;
 
@@ -203,7 +203,7 @@ export function drawPickupVisual(c: Ctx, visual: PickupVisual): void {
 	c.globalAlpha *= ready ? 1 : 0.45;
 	beacon(c, visual, rgb, u);
 	if (u < 1) {
-		if (kind === 'berserk') drawBerserkArrival(c, tile, u);
+		if (kind === 'berserk' || kind === 'plasma') drawWeaponArrival(c, tile, u, kind);
 		else implodeAndBurst(c, tile, rgb, u);
 	}
 	if (u >= 0.28) {
