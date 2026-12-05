@@ -1,13 +1,13 @@
 import type { GridService } from '../maze/GridService';
 import type { GridPoint } from '../maze/GridModel';
 import type { PlayerService } from '../actors/PlayerService';
-import type { DoomDirection } from './DoomGraph';
-import { adjacentTile, isCorridorTile } from './DoomGraph';
+import { isCorridorTile } from './DoomGraph';
+import { DoomEchoActor } from './DoomEchoActor';
+import type { DoomEcho } from './DoomEchoActor';
 import { tileDistance } from './DoomAttackCore';
 import type { DoomHazard } from './DoomHazards';
 import { DoomHazardField } from './DoomHazards';
 import {
-	CONTACT_DISTANCE,
 	CORRUPTION_BAND,
 	CORRUPTION_MAX,
 	CORRUPTION_RATE,
@@ -25,6 +25,8 @@ import { keepsPlayerGraphConnected, playerTileOf } from './DoomTargeting';
 import type { DebugSink } from '../debug/debugLog';
 import { NO_DEBUG } from '../debug/debugLog';
 
+export type { DoomEcho } from './DoomEchoActor';
+
 export interface VoidCell {
 	x: number;
 	y: number;
@@ -39,19 +41,6 @@ export interface PendingSeal {
 	y: number;
 	warn: number;
 	readonly total: number;
-}
-
-/** The phase-3 decoy that closes in from the far end of the player's corridor. */
-export interface DoomEcho {
-	tile: GridPoint;
-	target: GridPoint | null;
-	progress: number;
-	readonly dir: DoomDirection;
-	remaining: number;
-	/** 0..1, fades in during the telegraph and out after the run. */
-	presence: number;
-	running: boolean;
-	done: boolean;
 }
 
 /** What the arena needs to know about the boss each frame. */
@@ -81,13 +70,14 @@ export class DoomArena {
 	private readonly protectedTileKeys = new Set<string>();
 	private pullTimer = 0;
 	private corruptionValue = 0;
-	private echoValue: DoomEcho | null = null;
+	private readonly echoActor: DoomEchoActor;
 	private shakeValue = 0;
 	private hitValue = false;
 	private debug: DebugSink = NO_DEBUG;
 
 	constructor(grid: GridService) {
 		this.grid = grid;
+		this.echoActor = new DoomEchoActor(grid);
 	}
 
 	get hazardList(): readonly DoomHazard[] {
@@ -112,7 +102,7 @@ export class DoomArena {
 	}
 
 	get echo(): Readonly<DoomEcho> | null {
-		return this.echoValue;
+		return this.echoActor.snapshot;
 	}
 
 	/** Camera shake strength 0..1, decays by itself. */
@@ -155,14 +145,7 @@ export class DoomArena {
 	}
 
 	echoPosition(): { x: number; y: number } | null {
-		const echo = this.echoValue;
-		if (!echo) {
-			return null;
-		}
-		const t = echo.target ? echo.progress : 0;
-		const tx = echo.target ? echo.target.x - echo.tile.x : 0;
-		const ty = echo.target ? echo.target.y - echo.tile.y : 0;
-		return { x: echo.tile.x + 0.5 + tx * t, y: echo.tile.y + 0.5 + ty * t };
+		return this.echoActor.position;
 	}
 
 	/** Outer corridors decay in phase 3; protected (pickup) tiles and the teleports' mouths never do. */
@@ -215,13 +198,11 @@ export class DoomArena {
 	}
 
 	startEcho(echo: DoomEcho): void {
-		this.echoValue = echo;
+		this.echoActor.start(echo);
 	}
 
 	runEcho(): void {
-		if (this.echoValue) {
-			this.echoValue.running = true;
-		}
+		this.echoActor.run();
 	}
 
 	/** Ages the void cells and the shake (runs even after the boss is defeated). */
@@ -279,7 +260,7 @@ export class DoomArena {
 		if (boss.phase >= 3 && !boss.transitioning) {
 			this.corruptionValue = Math.min(CORRUPTION_MAX, this.corruptionValue + CORRUPTION_RATE * dt);
 		}
-		this.updateEcho(dt, player, boss.echoSpeed);
+		if (this.echoActor.update(dt, player, boss.echoSpeed)) this.hitValue = true;
 	}
 
 	/** Leaves a void cell on the boss's tile, unless it would trap or crowd the player. */
@@ -308,19 +289,17 @@ export class DoomArena {
 		});
 	}
 
-	/** Stops the timed effects; the echo fades out. Void cells stay. */
 	/** The decay of the outer corridors ends (the fight is over). */
 	clearCorruption(): void {
 		this.corruptionValue = 0;
 	}
 
+	/** Stops timed effects and fades the echo. Void cells stay. */
 	clearEffects(): void {
 		this.hazards.clear();
 		this.pendingSeals.length = 0;
 		this.pullTimer = 0;
-		if (this.echoValue) {
-			this.echoValue.done = true;
-		}
+		this.echoActor.dissolve();
 	}
 
 	/** `clearEffects` plus every void cell, open again. */
@@ -338,55 +317,5 @@ export class DoomArena {
 		this.hitValue = false;
 		this.corruptionValue = 0;
 		this.shakeValue = 0;
-	}
-
-	private updateEcho(dt: number, player: PlayerService, speed: number): void {
-		const echo = this.echoValue;
-		if (!echo) {
-			return;
-		}
-		if (echo.done) {
-			echo.presence -= dt / 0.3;
-			if (echo.presence <= 0) {
-				this.echoValue = null;
-			}
-			return;
-		}
-		if (!echo.running) {
-			echo.presence = Math.min(1, echo.presence + dt / 0.4);
-			return;
-		}
-		let remaining = dt;
-		while (remaining > 1e-6 && !echo.done) {
-			if (!echo.target) {
-				const next = adjacentTile(echo.tile, echo.dir);
-				if (echo.remaining <= 0 || !isCorridorTile(this.grid, next.x, next.y)) {
-					echo.done = true;
-					break;
-				}
-				echo.target = next;
-				echo.progress = 0;
-			}
-			const need = (1 - echo.progress) / speed;
-			if (need > remaining) {
-				echo.progress += remaining * speed;
-				remaining = 0;
-			} else {
-				remaining -= need;
-				echo.tile = echo.target;
-				echo.target = null;
-				echo.progress = 0;
-				echo.remaining -= 1;
-			}
-		}
-		const pos = this.echoPosition();
-		if (pos && !player.isInvulnerable) {
-			const p = player.position;
-			const dx = p.x - pos.x;
-			const dy = p.y - pos.y;
-			if (dx * dx + dy * dy < CONTACT_DISTANCE * CONTACT_DISTANCE) {
-				this.hitValue = true;
-			}
-		}
 	}
 }
