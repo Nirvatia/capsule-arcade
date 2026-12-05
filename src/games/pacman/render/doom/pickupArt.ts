@@ -290,6 +290,125 @@ function paintPlasmaArt(ctx: Ctx, time: number, bob: number, animated: boolean):
 	ctx.restore();
 }
 
+export function paintSpentGauntlet(ctx: Ctx): void {
+	paintGauntletMetal(ctx, true);
+}
+
+function paintGauntletMetal(ctx: Ctx, spent: boolean): void {
+	inkPart(
+		ctx,
+		() => {
+			ctx.beginPath();
+			ctx.roundRect(-20, 20, 40, 18, 5);
+		},
+		linear(
+			ctx,
+			-20,
+			20,
+			20,
+			38,
+			spent ? ['#63575b', '#353238', '#251b22'] : ['#8a94a0', '#424a54', '#1b1f26']
+		),
+		5
+	);
+
+	inkPart(
+		ctx,
+		() => {
+			ctx.beginPath();
+			ctx.moveTo(0, 22.5);
+			ctx.lineTo(7.5, 29);
+			ctx.lineTo(0, 35.5);
+			ctx.lineTo(-7.5, 29);
+			ctx.closePath();
+		},
+		spent ? '#52464a' : '#fff8b8',
+		2.8
+	);
+
+	const FIST_G = linear(
+		ctx,
+		-24,
+		-18,
+		24,
+		24,
+		spent ? ['#786c68', '#514649', '#3b3236'] : ['#ffffff', '#fff8e8', '#dfc8a0']
+	);
+	inkPart(
+		ctx,
+		() => {
+			ctx.beginPath();
+			ctx.roundRect(-25, -13, 50, 35, 9);
+		},
+		FIST_G,
+		5.4
+	);
+
+	for (const [kx, ky] of [
+		[-18, -13.5],
+		[-6, -15.5],
+		[6, -15.5],
+		[18, -13.5]
+	]) {
+		inkPart(
+			ctx,
+			() => {
+				ctx.beginPath();
+				ctx.arc(kx, ky, 7.8, 0, TAU);
+			},
+			linear(
+				ctx,
+				kx - 5,
+				ky - 6,
+				kx + 5,
+				ky + 6,
+				spent ? ['#85766f', '#625654', '#3e3337'] : ['#ffffff', '#fff5de', '#ccb086']
+			),
+			4.0
+		);
+	}
+
+	ctx.fillStyle = FIST_G;
+	ctx.beginPath();
+	ctx.roundRect(-22.5, -11, 45, 30.5, 7.5);
+	ctx.fill();
+	ctx.fillStyle = spent ? '#8a7b72' : '#ffffff';
+	ctx.beginPath();
+	ctx.roundRect(-20, -10.5, 40, 6.5, 3);
+	ctx.fill();
+
+	ctx.strokeStyle = W_INK;
+	ctx.lineWidth = 3.5;
+	ctx.lineCap = 'round';
+	ctx.beginPath();
+	for (const fx of [-12, 0, 12]) {
+		ctx.moveTo(fx, -11);
+		ctx.lineTo(fx, 4);
+	}
+	ctx.stroke();
+
+	inkPart(
+		ctx,
+		() => {
+			ctx.beginPath();
+			ctx.moveTo(-25, 5);
+			ctx.quadraticCurveTo(-8, 0, 10, 7.5);
+			ctx.quadraticCurveTo(16, 13, 8.5, 19);
+			ctx.quadraticCurveTo(-9, 23, -25, 18);
+			ctx.closePath();
+		},
+		linear(
+			ctx,
+			-22,
+			3,
+			12,
+			21,
+			spent ? ['#786d69', '#584e4e', '#3b3236'] : ['#ffffff', '#f5e4c2', '#b89668']
+		),
+		4.4
+	);
+}
+
 function paintBerserkArt(ctx: Ctx, time: number, bob: number, animated: boolean): void {
 	const flick = animated ? Math.sin(time * 10.5) * 1.9 : 0;
 	const pulse = animated ? 0.84 + 0.16 * Math.sin(time * 6.2 + 2.1) : 1;
@@ -331,90 +450,7 @@ function paintBerserkArt(ctx: Ctx, time: number, bob: number, animated: boolean)
 	ctx.fillStyle = linear(ctx, 0, -36, 0, 19, ['#ffffff', '#fff9b4', '#ffd43b']);
 	ctx.fill();
 
-	inkPart(
-		ctx,
-		() => {
-			ctx.beginPath();
-			ctx.roundRect(-20, 20, 40, 18, 5);
-		},
-		linear(ctx, -20, 20, 20, 38, ['#8a94a0', '#424a54', '#1b1f26']),
-		5
-	);
-
-	inkPart(
-		ctx,
-		() => {
-			ctx.beginPath();
-			ctx.moveTo(0, 22.5);
-			ctx.lineTo(7.5, 29);
-			ctx.lineTo(0, 35.5);
-			ctx.lineTo(-7.5, 29);
-			ctx.closePath();
-		},
-		'#fff8b8',
-		2.8
-	);
-
-	const FIST_G = linear(ctx, -24, -18, 24, 24, ['#ffffff', '#fff8e8', '#dfc8a0']);
-	inkPart(
-		ctx,
-		() => {
-			ctx.beginPath();
-			ctx.roundRect(-25, -13, 50, 35, 9);
-		},
-		FIST_G,
-		5.4
-	);
-
-	for (const [kx, ky] of [
-		[-18, -13.5],
-		[-6, -15.5],
-		[6, -15.5],
-		[18, -13.5]
-	]) {
-		inkPart(
-			ctx,
-			() => {
-				ctx.beginPath();
-				ctx.arc(kx, ky, 7.8, 0, TAU);
-			},
-			linear(ctx, kx - 5, ky - 6, kx + 5, ky + 6, ['#ffffff', '#fff5de', '#ccb086']),
-			4.0
-		);
-	}
-
-	ctx.fillStyle = FIST_G;
-	ctx.beginPath();
-	ctx.roundRect(-22.5, -11, 45, 30.5, 7.5);
-	ctx.fill();
-	ctx.fillStyle = '#ffffff';
-	ctx.beginPath();
-	ctx.roundRect(-20, -10.5, 40, 6.5, 3);
-	ctx.fill();
-
-	ctx.strokeStyle = W_INK;
-	ctx.lineWidth = 3.5;
-	ctx.lineCap = 'round';
-	ctx.beginPath();
-	for (const fx of [-12, 0, 12]) {
-		ctx.moveTo(fx, -11);
-		ctx.lineTo(fx, 4);
-	}
-	ctx.stroke();
-
-	inkPart(
-		ctx,
-		() => {
-			ctx.beginPath();
-			ctx.moveTo(-25, 5);
-			ctx.quadraticCurveTo(-8, 0, 10, 7.5);
-			ctx.quadraticCurveTo(16, 13, 8.5, 19);
-			ctx.quadraticCurveTo(-9, 23, -25, 18);
-			ctx.closePath();
-		},
-		linear(ctx, -22, 3, 12, 21, ['#ffffff', '#f5e4c2', '#b89668']),
-		4.4
-	);
+	paintGauntletMetal(ctx, false);
 
 	if (animated) {
 		const arcA = 0.55 + 0.45 * Math.sin(time * 13);

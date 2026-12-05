@@ -211,6 +211,10 @@ export class DoomAbilityService {
 		return this.weapons.bfgChargeProgress;
 	}
 
+	get rushReady(): boolean {
+		return this.weapons.rushReady;
+	}
+
 	get rushCooldown(): number {
 		return this.weapons.rushCooldown;
 	}
@@ -384,10 +388,13 @@ export class DoomAbilityService {
 			this.rushCounter = this.counterWindow;
 			player.startDash(RUSH_TILES, this.rushCounter ? RUSH_COVER : 0);
 			const p = player.position;
+			const [dx, dy] = headingVector(player.facing);
 			this.weapons.pushFx({
 				kind: 'rush',
 				x: p.x,
 				y: p.y,
+				dx,
+				dy,
 				detail: this.rushCounter ? 'counter' : ''
 			});
 			this.rushStrike(player);
@@ -585,13 +592,15 @@ export class DoomAbilityService {
 			if (!player.isInvulnerable) {
 				player.grantInvulnerability(RUSH_HIT_GRACE);
 			}
+			const [headingX, headingY] = headingVector(player.facing);
 			this.weapons.pushFx({
 				kind: 'rush-hit',
 				x: b.x,
 				y: b.y,
+				dx: headingX,
+				dy: headingY,
 				detail: this.rushCounter ? 'counter' : ''
 			});
-			this.weapons.pushFx({ kind: 'boss-hit', x: b.x, y: b.y });
 		}
 		this.boss.killMinionsWhere((minion) => {
 			const pos = minionPosition(minion);

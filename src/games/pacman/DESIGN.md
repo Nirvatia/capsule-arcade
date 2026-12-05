@@ -359,8 +359,11 @@ from (unchanged); the **split** is the phase change, plain Pac-Man with a window
     charged segment: 50 damage and a short stun, the imps on the way die, then 2.5 s to rush again. A plain rush is not covered (touching the boss in its strike costs nothing more). A rush
     made **while the boss's attack is live** (the lava ball's run, a burning rift or seal, the
     eruption: his ACTIVE state or a hazard burning) is a **counter**: ×3 damage, unhurt for the rush.
-    Its look: the hero spins up into a whirlwind of blood, the same for both heroes; while a rush
-    would be a counter, a gold ring pulses round the hero.
+    Its look: a launch ring and a three-bladed vortex with a cyan core, a red wake on a regular
+    rush and a gold wake crossed by lightning on a counter. The counter window puts a gold crown
+    around the hero and sends chevrons toward the boss. The counter's impact adds a gold cross
+    slash and a long beam along the heading. The gauntlet rises from an imploding ring, bursts
+    gold when collected, and tumbles behind the hero with a bounce, sparks and smoke when spent.
   - **Жало** (the Sting, middle): fires bolts along the corridor while the button is held, a segment
     of the meter a second (about 50 damage a segment if all hit, halved 2026-11-28: it outdid the
     other two per piece of food), no stun, kills imps; on the move.

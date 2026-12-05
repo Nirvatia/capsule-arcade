@@ -108,8 +108,8 @@ render/
                    the pool into the floor before night shading, then draws its glow and splash
                    around the boss. The ground passes clip to corridor tiles with a wall inset;
                    weaponArt (the weapons pass, `hell-weapons`): the Sting's icon, the medkit, the
-                   Sting's muzzle and hits, the rush as the fang saw with its trail, hit and the
-                   counter's gold ready ring, the Maw's charge and its two hits, a weapon arriving
+                   Sting's muzzle and hits. berserkArt draws the vortex, trail, counter cue and
+                   impact, and the gauntlet effects. weaponArt draws the Maw's charge and hits, a weapon arriving
                    and spent (tossed away); WeaponFxView plays the weapons' fx events
                    (`sting-hit`, `rush-hit`, `maw-hit`, `spent`, `ghost-eaten`,
                    `split-form`) with them. bossArt draws hit chips by strength, the ribbed

@@ -3,6 +3,7 @@ import { clamp01, easeIn, easeOut } from '../actors/hero/Hero';
 import { bloom, linear, TAU, type Ctx } from './fleshPaint';
 import { rng } from './fleshNoise';
 import { pickupArt } from './pickupArt';
+import { drawBerserkArrival } from './berserkArt';
 
 export const PICKUP_ARRIVAL = 0.88;
 
@@ -201,7 +202,10 @@ export function drawPickupVisual(c: Ctx, visual: PickupVisual): void {
 	c.translate(x, y);
 	c.globalAlpha *= ready ? 1 : 0.45;
 	beacon(c, visual, rgb, u);
-	if (u < 1) implodeAndBurst(c, tile, rgb, u);
+	if (u < 1) {
+		if (kind === 'berserk') drawBerserkArrival(c, tile, u);
+		else implodeAndBurst(c, tile, rgb, u);
+	}
 	if (u >= 0.28) {
 		const jump = u < 0.5;
 		const lift = jump ? Math.sin(clamp01((u - 0.28) / 0.22) * Math.PI) : 0;

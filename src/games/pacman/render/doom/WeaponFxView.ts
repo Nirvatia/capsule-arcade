@@ -4,14 +4,16 @@ import { pickupSprite } from './DoomSprites';
 import { formFlash, ghostEaten, hitChips } from './bossArt';
 import type { Ctx, Dir } from './fleshPaint';
 import {
-	mawFull,
-	mawGlance,
-	rushHit,
-	spent,
-	stingHitBoss,
-	stingHitWall,
-	stingKillImp
-} from './weaponArt';
+	BERSERK_COLLECT_TIME,
+	BERSERK_SPENT_TIME,
+	COUNTER_IMPACT_TIME,
+	RUSH_IMPACT_TIME,
+	drawBerserkCollect,
+	drawBerserkImpact,
+	drawSpentBerserk
+} from './berserkArt';
+import { dirAngle } from './hellGhost';
+import { mawFull, mawGlance, spent, stingHitBoss, stingHitWall, stingKillImp } from './weaponArt';
 
 type Kind =
 	| 'sting-boss'
@@ -22,6 +24,8 @@ type Kind =
 	| 'glance'
 	| 'full'
 	| 'spent'
+	| 'spent-berserk'
+	| 'berserk-pickup'
 	| 'chips'
 	| 'eaten'
 	| 'form';
@@ -56,11 +60,13 @@ const DURATION: Record<Kind, number> = {
 	'sting-boss': 0.35,
 	'sting-wall': 0.5,
 	'sting-imp': 0.45,
-	rush: 0.4,
-	counter: 0.5,
+	rush: RUSH_IMPACT_TIME,
+	counter: COUNTER_IMPACT_TIME,
 	glance: 0.45,
 	full: 0.6,
 	spent: 0.7,
+	'spent-berserk': BERSERK_SPENT_TIME,
+	'berserk-pickup': BERSERK_COLLECT_TIME,
 	chips: 0.5,
 	eaten: 0.9,
 	form: 0.45
@@ -92,7 +98,11 @@ export class WeaponFxView {
 		}
 		const item = event.detail === 'berserk' || event.detail === 'bfg' ? event.detail : 'plasma';
 		const strength = hitStrength(event);
-		if (strength > 0 && this.list.filter((e) => e.kind === 'chips').length < MAX_STING) {
+		if (
+			strength > 0 &&
+			event.kind !== 'rush-hit' &&
+			this.list.filter((e) => e.kind === 'chips').length < MAX_STING
+		) {
 			this.list.push({
 				kind: 'chips',
 				x: event.x,
@@ -130,7 +140,7 @@ export class WeaponFxView {
 		this.list.length = 0;
 	}
 
-	draw(ctx: Ctx, layout: GridLayout): void {
+	draw(ctx: Ctx, layout: GridLayout, clip?: Path2D): void {
 		const S = layout.tileSize;
 		for (const e of this.list) {
 			const f = e.age / e.duration;
@@ -148,13 +158,19 @@ export class WeaponFxView {
 					break;
 				case 'rush':
 				case 'counter':
-					rushHit(ctx, x, y, S, f, e.kind === 'counter');
+					drawBerserkImpact(ctx, x, y, S, e.age, dirAngle(e.dir), e.kind === 'counter', clip);
 					break;
 				case 'glance':
 					mawGlance(ctx, x, y, S, f);
 					break;
 				case 'full':
 					mawFull(ctx, x, y, S, f);
+					break;
+				case 'berserk-pickup':
+					drawBerserkCollect(ctx, x, y, S, f, clip);
+					break;
+				case 'spent-berserk':
+					drawSpentBerserk(ctx, x, y, S, dirAngle(e.dir), f, clip);
 					break;
 				case 'spent': {
 					const icon = pickupSprite(e.item).icon;
@@ -187,7 +203,9 @@ export class WeaponFxView {
 			case 'maw-hit':
 				return event.detail === 'full' ? 'full' : 'glance';
 			case 'spent':
-				return 'spent';
+				return event.detail === 'berserk' ? 'spent-berserk' : 'spent';
+			case 'pickup':
+				return event.detail === 'berserk' ? 'berserk-pickup' : null;
 			case 'ghost-eaten':
 				return 'eaten';
 			case 'split-form':

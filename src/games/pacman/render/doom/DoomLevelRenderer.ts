@@ -24,7 +24,9 @@ import { drawCrystalCore, drawCrystalSocket } from './crystalEnergizer';
 import { SPLIT_MERGE } from '../../logic/doom/DoomBalance';
 import { drawStingBolt } from './fleshKit';
 import { fuelLight, fuelSprites } from './fuelArt';
-import { counterReady, mawCharge, rushSaw, rushTrail, stingMuzzle } from './weaponArt';
+import { mawCharge, stingMuzzle } from './weaponArt';
+import { drawBerserkRush, drawCounterWindow } from './berserkArt';
+import { dirAngle } from './hellGhost';
 import { WeaponFxView, hitStrength } from './WeaponFxView';
 import { core as drawCore } from './bossArt';
 import { drawBoss, drawGhost } from './hellActors';
@@ -101,7 +103,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	/** How far the lair's gate is open (the boss, his echo and the imps open it). */
 	private gate = 0;
 	/** When the current rush started (render time), or -1. */
-	private rushStart = -1;
+	private rushStart: { x: number; y: number; time: number; heading: number } | null = null;
 	private gateOf: { grid: GridService; tiles: Point[]; side: 1 | -1 } | null = null;
 
 	constructor(shared: SharedLayers) {
@@ -121,6 +123,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			this.echoBeforeMeeting = null;
 			this.dashMeeting = null;
 			this.biteKick = null;
+			this.rushStart = null;
 		}
 		const doom = level.doom;
 		const phase = boss ? boss.phase : 1;
@@ -148,6 +151,14 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			for (const event of doom.consumeFx()) {
 				this.fxView.spawn(event);
 				this.weaponFx.spawn(event);
+				if (event.kind === 'rush') {
+					this.rushStart = {
+						x: event.x,
+						y: event.y,
+						time,
+						heading: Math.atan2(event.dy ?? 0, event.dx ?? 1)
+					};
+				}
 				if (event.kind === 'player-hit' || event.kind === 'bite') {
 					// he got the hero: he gloats for a moment
 					this.gloatUntil = time + GLOAT_TIME;
@@ -166,7 +177,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 					const d = Math.hypot(b.x - p.x, b.y - p.y) || 1;
 					this.recoil = { x: (b.x - p.x) / d, y: (b.y - p.y) / d, amount: 0.06 * strength, t: 0 };
 				}
-				if (event.kind === 'boss-hit') {
+				if (event.kind === 'boss-hit' || event.kind === 'rush-hit') {
 					this.bossHitFlash = 1;
 				}
 				if (event.kind === 'bfg-fire') {
@@ -346,7 +357,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 				if (player && boss && fighting && !split) {
 					this.combatView.drawPull(ctx, boss, player.position, layout, time);
 				}
-				this.drawHero(frame, layout, doom, time);
+				this.drawHero(frame, layout, doom, time, corridorClip);
 				if (player && boss && fighting && !split) {
 					if (boss.corruption > 0) {
 						this.corruptionView.drawCling(ctx, player.position, layout, time);
@@ -357,7 +368,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			if (doom) {
 				this.drawBolts(ctx, doom, layout);
 				this.fxView.draw(ctx, layout, doom.shots, doom.tracerList, corridorClip);
-				this.weaponFx.draw(ctx, layout);
+				this.weaponFx.draw(ctx, layout, corridorClip);
 			}
 		}
 		this.trackTeleport(frame, world);
@@ -518,23 +529,38 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	}
 
 	/**
-	 * The hero, or during the berserk's rush the whirlwind he spins up into (it grows in over the
+	 * The hero, or during the berserk's rush the three-blade vortex he spins into (it grows in over the
 	 * first moment); a gold ring round him while a rush would be a counter (the boss's attack is live).
 	 */
 	private drawHero(
 		frame: RenderFrame,
 		layout: GridLayout,
 		doom: DoomAbilityService | null,
-		time: number
+		time: number,
+		clip: Path2D
 	): void {
 		const player = frame.level.player;
 		const rushing = Boolean(doom?.rushActive && player);
 		if (!rushing) {
-			if (this.rushStart >= 0) {
+			if (this.rushStart) {
 				// the rush is over: he is back where the saw stopped, his old tail must not stay behind
 				this.shared.cutHeroTrail();
 			}
-			this.rushStart = -1;
+			this.rushStart = null;
+			const boss = frame.level.doomBoss;
+			if (doom?.rushReady && doom.counterWindow && player && boss) {
+				const tile = layout.tileSize;
+				drawCounterWindow(
+					frame.ctx,
+					layout.offsetX + player.position.x * tile,
+					layout.offsetY + player.position.y * tile,
+					layout.offsetX + boss.position.x * tile,
+					layout.offsetY + boss.position.y * tile,
+					tile,
+					time,
+					clip
+				);
+			}
 			const kick = this.biteKick;
 			if (kick && player && time < kick.until) {
 				const tile = layout.tileSize;
@@ -559,27 +585,31 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 		const x = layout.offsetX + player.position.x * S;
 		const y = layout.offsetY + player.position.y * S;
 		if (rushing) {
-			if (this.rushStart < 0) {
-				this.rushStart = time;
-			}
-			// he turns into the fang saw (it grows in over the first moment), its trail behind
-			const morph = Math.min(1, (time - this.rushStart) / 0.12);
-			const counter = doom.rushIsCounter;
-			const ctx = frame.ctx;
-			const facing = player.facing ?? 'RIGHT';
-			rushTrail(ctx, x, y, S, facing, morph, counter);
-			const k = 0.6 + 0.4 * morph;
-			ctx.save();
-			ctx.translate(x, y);
-			ctx.scale(k, k);
-			ctx.translate(-x, -y);
-			rushSaw(ctx, x, y, S, time, counter);
-			ctx.restore();
+			const position = player.position;
+			const start = (this.rushStart ??= {
+				x: position.x,
+				y: position.y,
+				time,
+				heading: dirAngle(player.facing ?? 'RIGHT')
+			});
+			const forward =
+				(position.x - start.x) * Math.cos(start.heading) +
+				(position.y - start.y) * Math.sin(start.heading);
+			drawBerserkRush(
+				frame.ctx,
+				x,
+				y,
+				S,
+				time,
+				time - start.time,
+				forward * S,
+				start.heading,
+				doom.rushIsCounter,
+				clip
+			);
 			return;
 		}
-		if (doom.berserkActive && doom.counterWindow && doom.rushCooldown <= 0) {
-			counterReady(frame.ctx, x, y, S, time);
-		}
+
 		const facing = player.facing ?? 'RIGHT';
 		if (doom.bfgCharging) {
 			mawCharge(frame.ctx, x, y, S, facing, doom.bfgChargeProgress);

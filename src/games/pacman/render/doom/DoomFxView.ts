@@ -163,16 +163,13 @@ export class DoomFxView {
 				this.bossBurst('split-burst', x, y, SPLIT_BURST_LIFE);
 				this.shakeValue = Math.max(this.shakeValue, 0.6);
 				break;
-			case 'rush':
-				// the berserk's rush starts: a ring, gold when it is a counter in the boss's attack
-				this.ring(x, y, 1.1, event.detail === 'counter' ? 0xffe08a : 0xff8228, 0.35, 0.1);
-				break;
 			case 'bite':
 				this.bossBurst('bite', x, y, BITE_LIFE, 1, Math.atan2(event.dy ?? 0, event.dx ?? 1));
 				this.hurtValue = 1;
 				this.shakeValue = Math.max(this.shakeValue, 0.4);
 				break;
 			case 'pickup': {
+				if (event.detail === 'berserk') break;
 				const tint = PICKUP_TINT[event.detail ?? ''] ?? 0xffffff;
 				this.ring(x, y, 1.3, tint, 0.45, 0.1);
 				this.flash(x, y, 1.0, tint, 0.3);
