@@ -359,9 +359,9 @@ describe('doom boss attacks', () => {
 		}
 	});
 
-	it('rift corridors can always be left in time', () => {
+	it('a rift can be escaped through an open junction during its warning', () => {
 		const { grid } = makeWorld();
-		const tile = { x: 6, y: 8 };
+		const tile = { x: 5, y: 6 };
 		const segment = straightSegment(grid, tile, 'x');
 		expect(segment.tiles.length).toBeGreaterThanOrEqual(4);
 		const keys = new Set(segment.tiles.map((t) => `${t.x},${t.y}`));
@@ -371,8 +371,8 @@ describe('doom boss attacks', () => {
 
 	it('eruption: running straight out of the disc dodges both waves', () => {
 		const { grid, player } = makeWorld();
-		walk(player, pathTo(grid, player.tile, { x: 6, y: 8 }));
-		expect(player.tile.y).toBe(8);
+		player.placeAt({ x: 5, y: 6 });
+		expect(player.tile).toEqual({ x: 5, y: 6 });
 		const waves = eruptionWaves(grid, player.tile, ERUPTION_INNER, ERUPTION_RADIUS);
 		const field = new DoomHazardField();
 		field.add('eruption', waves.disc, ERUPTION_TELEGRAPH, ERUPTION_ACTIVE);
@@ -530,11 +530,8 @@ describe('doom boss attacks', () => {
 			}
 		}
 		expect(seen.size).toBe(walkable);
-		for (let t = 0; t < 8; t += STEP) {
-			boss.update(STEP, player);
-			boss.consumeHazardHit();
-			boss.consumeBossContactHit();
-		}
+		// Expire this cast without running the attack picker, which can cast another seal.
+		arena.tick(8);
 		expect(boss.voidCellList.filter((c) => c.kind === 'seal').length).toBe(0);
 	});
 });
@@ -567,7 +564,7 @@ describe('the boss and the board', () => {
 
 	it('chooses a destination eight walkable tiles away when one is available', () => {
 		const { grid } = makeWorld();
-		const playerTile = { x: 12, y: 18 };
+		const playerTile = { x: 12, y: 20 };
 		const distances = bfsDistanceFrom(grid, playerTile);
 		for (const roll of [0, 0.25, 0.5, 0.75, 0.999]) {
 			vi.spyOn(Math, 'random').mockReturnValue(roll);
@@ -581,7 +578,8 @@ describe('the boss and the board', () => {
 		vi.spyOn(Math, 'random').mockReturnValue(0.5);
 		const { grid, player } = makeWorld();
 		const boss = new DoomBossService(grid, { x: 8, y: 10 });
-		let playerPos = { x: 12.5, y: 18.5 };
+		const start = { x: 12, y: 20 };
+		let playerPos = { x: start.x + 0.5, y: start.y + 0.5 };
 		vi.spyOn(player, 'position', 'get').mockImplementation(() => playerPos);
 		vi.spyOn(player, 'facing', 'get').mockReturnValue('RIGHT');
 		skipIntro(boss, player);
@@ -589,18 +587,18 @@ describe('the boss and the board', () => {
 		boss.debugForceAttack('blink');
 		for (let i = 0; i < 360 && !boss.blinkFrame?.exit; i++) boss.update(STEP, player);
 
-		const warned = boss.blinkFrame!;
-		expect(warned.exit).toBeTruthy();
-		const oldDistances = bfsDistanceFrom(grid, warned.exit!);
-		const reachable = bfsDistanceFrom(grid, { x: 12, y: 18 });
+		const warned = boss.blinkFrame;
+		expect.assert(warned?.exit, 'blink warns its first exit');
+		const oldDistances = bfsDistanceFrom(grid, warned.exit);
+		const reachable = bfsDistanceFrom(grid, start);
 		const movedTo = [...reachable]
 			.filter(([key, steps]) => steps <= 8 && (oldDistances.get(key) ?? 0) > 10)
 			.map(([key]) => {
 				const [x, y] = key.split(',').map(Number);
 				return { x, y };
 			})
-			.find((tile) => findBlinkTarget(grid, warned.entrance, tile, 'RIGHT'))!;
-		expect(movedTo).toBeTruthy();
+			.find((tile) => findBlinkTarget(grid, warned.entrance, tile, 'RIGHT'));
+		expect.assert(movedTo, 'the hero can move far enough to force a new warning');
 		playerPos = { x: movedTo.x + 0.5, y: movedTo.y + 0.5 };
 		for (let i = 0; i < 60 && boss.blinkFrame?.exitAt === warned.exitAt; i++) {
 			boss.update(STEP, player);
@@ -617,9 +615,10 @@ describe('the boss and the board', () => {
 	});
 
 	it('holds its warned exit, then returns through the entrance if the hero occupies it', () => {
+		vi.spyOn(Math, 'random').mockReturnValue(0.5);
 		const { grid, player } = makeWorld();
 		const boss = new DoomBossService(grid, { x: 8, y: 10 });
-		let playerPos = { x: 12.5, y: 18.5 };
+		let playerPos = { x: 12.5, y: 20.5 };
 		vi.spyOn(player, 'position', 'get').mockImplementation(() => playerPos);
 		vi.spyOn(player, 'facing', 'get').mockReturnValue('RIGHT');
 		skipIntro(boss, player);
