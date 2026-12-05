@@ -1,32 +1,23 @@
 import type { GridService } from '../../logic/maze/GridService';
 import type { LevelLoader } from '../../logic/level/LevelLoader';
 import type { DoomBossService } from '../../logic/doom/DoomBossService';
-import type { PacmanStateName } from '../../core/Events';
 import { DoomFxView } from './DoomFxView';
 import { DoomCombatView } from './DoomCombatView';
 import { DoomCorruptionView } from './DoomCorruptionView';
 import { ABYSS_AT_REST, abyssFrame } from './abyssLair';
-import {
-	bloodBlinkScene,
-	blinkLight,
-	drawBlinkBoss,
-	drawBlinkPools,
-	type BloodBlinkScene
-} from './BloodBlinkView';
+import { bloodBlinkScene, drawBlinkBoss, drawBlinkPools } from './BloodBlinkView';
 import { HellBlinkyView } from './HellBlinkyView';
 import { DashCorridor, drawDashMeeting } from './doomPhantomFx';
 import type { BossSnapshot } from './HellBlinkyView';
 import { DoomWorld } from './DoomWorld';
-import type { DoomLight } from './DoomWorld';
 import { drawCrystalCore, drawCrystalSocket } from './crystalEnergizer';
 import { collectSplitCrystals, drawDoomSplit, splitLightLane } from './doomSplitView';
 import { drawFuelField } from './doomFuelView';
 import { DoomHeroView } from './DoomHeroView';
 import { WeaponFxView, hitStrength } from './WeaponFxView';
-import { BOSS_NIGHT_TINT } from './bossVisibility';
+import { collectDoomLights } from './doomLights';
 import { drawBoss } from './hellActors';
 import { drawBossDeath, drawSplitOmen, drawStunFloor, drawStunOverlay } from './doomBossVfxArt';
-import { DOOM_DIRECTION_STEP } from '../../logic/doom/DoomGraph';
 import { easeGate, gateTiles, gateWanted, lairSide } from './doomGate';
 import type { Point } from './doomGate';
 import type { SharedLayers } from '../SharedLayers';
@@ -172,7 +163,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			for (const { x, y } of crystals) {
 				drawCrystalSocket(target, offsetX + x * tileSize, offsetY + y * tileSize, tileSize, time);
 			}
-			const lights = this.lights(level, state, grid, world.moodStyle.headlight, blink);
+			const lights = collectDoomLights(level, state, grid, world.moodStyle.headlight, blink);
 			this.combatView.addPickupLights(lights, layout);
 			lights.push(...crystals);
 			world.drawMood(target, lights);
@@ -460,72 +451,6 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			}
 		}
 		this.lastPlayerPos = { x: p.x, y: p.y };
-	}
-
-	/** Light-map sources carried by the actors (tile-center coordinates, radius in tiles). */
-	private lights(
-		level: LevelLoader,
-		state: PacmanStateName,
-		grid: GridService,
-		ahead: number,
-		blink: BloodBlinkScene | null
-	): DoomLight[] {
-		const lights: DoomLight[] = [];
-		const player = level.player;
-		if (player && state !== 'death') {
-			const p = player.position;
-			lights.push({ x: p.x, y: p.y, r: 6.5, tint: 0xffe2b0, a: 1 });
-			if (ahead > 0 && player.facing) {
-				// a second light thrown along his heading, as far as the corridor goes
-				const v = DOOM_DIRECTION_STEP[player.facing];
-				for (let d = ahead; d >= 0.5; d -= 0.25) {
-					const x = p.x + v[0] * d;
-					const y = p.y + v[1] * d;
-					if (
-						grid.isInside(Math.floor(x), Math.floor(y)) &&
-						grid.isWalkable(Math.floor(x), Math.floor(y))
-					) {
-						lights.push({ x, y, r: 4.5, tint: 0xffd8a0, a: 0.8 });
-						break;
-					}
-				}
-			}
-		}
-		const boss = level.doomBoss;
-		const doom = level.doom;
-		if (!boss || !doom || boss.defeated) {
-			return lights;
-		}
-		const core = doom.split.active ? doom.split.core : null;
-		if (core) {
-			lights.push({ x: core.x + 0.5, y: core.y + 0.5, r: 2.6, tint: 0xff3a2a, a: 0.8 });
-			return lights;
-		}
-		if (blink) lights.push(...blinkLight(blink));
-		else
-			lights.push({
-				x: boss.position.x,
-				y: boss.position.y,
-				r: 3.3,
-				tint: BOSS_NIGHT_TINT[boss.phase - 1],
-				a: 0.78
-			});
-		const echo = boss.echoPosition();
-		if (echo) {
-			lights.push({ x: echo.x, y: echo.y, r: 2.6, tint: 0x9a6aff, a: 0.7 });
-		}
-		for (const shot of doom.shots) {
-			lights.push({ x: shot.x, y: shot.y, r: 3.5, tint: 0x60ff70, a: 1 });
-		}
-		for (const hazard of boss.hazardList) {
-			if (hazard.warn <= 0 && hazard.tiles.length > 0) {
-				const mid = hazard.tiles[Math.floor(hazard.tiles.length / 2)];
-				// the light of a burst dies down with it instead of cutting out
-				const k = Math.max(0, Math.min(1, hazard.active / hazard.activeTotal));
-				lights.push({ x: mid.x + 0.5, y: mid.y + 0.5, r: 6, tint: 0xff6a3a, a: 0.25 + 0.75 * k });
-			}
-		}
-		return lights;
 	}
 
 	private trackDashMeeting(
