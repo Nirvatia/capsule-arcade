@@ -253,6 +253,10 @@ export class DoomBossService {
 		return Math.max(0, Math.min(1, this.model.stateTimer / this.model.stunTotal));
 	}
 
+	get stunElapsed(): number {
+		return this.isStunned ? Math.max(0, this.model.stunTotal - this.model.stateTimer) : 0;
+	}
+
 	get isStunImmune(): boolean {
 		return this.model.stunImmunityTimer > 0;
 	}

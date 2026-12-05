@@ -867,6 +867,12 @@ The four seasons alternate two short FM-synth tones with a rising pitch when the
 - **The split's Core Shards** are four hovering coral-and-bone spheres: Cyclops, Slit, Three-Eye
   and Maw. Magenta crystal seals their jaws while they are vulnerable. They stretch toward
   the core during the merge, and a caught shard bursts into bone and crystal.
+- **Boss combat effects**: a stunned boss has an orbit of skulls and a draining gold ring.
+  The split's damage window adds converging chevrons along the corridor. The split opens glowing
+  cracks, then bursts into two shock rings and leaves a scorched crater under the core. A hit on
+  the boss throws chips around a gold impact star. Boss contact snaps bone fangs over the hero
+  and makes them flinch. At death the boss overloads and breaks apart over a bubbling pool
+  where his horns and a shard of the mask come to rest.
 - **The boss's dash and double (in the game)**: the crouch cracks the floor and sends chevrons
   down the launch corridor. The ball's basalt plates roll over an incandescent core. It keeps
   the horns and the riveted band from phase 2, with a bright bow wave and a wake that cools into

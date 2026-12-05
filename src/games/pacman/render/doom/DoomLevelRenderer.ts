@@ -21,14 +21,14 @@ import type { BossSnapshot } from './HellBlinkyView';
 import { DoomWorld } from './DoomWorld';
 import type { DoomLight } from './DoomWorld';
 import { drawCrystalCore, drawCrystalSocket } from './crystalEnergizer';
-import { SPLIT_FORM_STUN, SPLIT_MERGE } from '../../logic/doom/DoomBalance';
+import { SPLIT_MERGE } from '../../logic/doom/DoomBalance';
 import { drawStingBolt } from './fleshKit';
 import { fuelLight, fuelSprites } from './fuelArt';
 import { counterReady, mawCharge, rushSaw, rushTrail, stingMuzzle } from './weaponArt';
 import { WeaponFxView, hitStrength } from './WeaponFxView';
-import { core as drawCore, omen, splitLight, stunOverlay } from './bossArt';
-import { drawGhost } from './hellActors';
-import { bossDeath } from './finaleArt';
+import { core as drawCore } from './bossArt';
+import { drawBoss, drawGhost } from './hellActors';
+import { drawBossDeath, drawSplitOmen, drawStunFloor, drawStunOverlay } from './doomBossVfxArt';
 import type { DoomAbilityService } from '../../logic/doom/DoomAbilityService';
 import type { DoomDirection } from '../../logic/doom/DoomGraph';
 import type { LevelProgress } from '../../logic/level/LevelProgress';
@@ -80,7 +80,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	private recoil: { x: number; y: number; amount: number; t: number } | null = null;
 	private gloatUntil = -1;
 	private now = 0;
-	private splitLightStart: number | null = null;
+	private biteKick: { until: number; x: number; y: number } | null = null;
 	private abyssAfter = 0;
 	/** When and where the boss died: his death plays, then his pool stays with his horns. */
 	private death: { start: number; x: number; y: number } | null = null;
@@ -120,6 +120,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			this.echoBossView.reset();
 			this.echoBeforeMeeting = null;
 			this.dashMeeting = null;
+			this.biteKick = null;
 		}
 		const doom = level.doom;
 		const phase = boss ? boss.phase : 1;
@@ -140,7 +141,6 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			state !== 'level-clear' && fighting && !doom?.split.active ? boss?.blinkFrame : null;
 		const blink = blinkFrame ? bloodBlinkScene(blinkFrame) : null;
 		const splitWindow = state !== 'level-clear' && fighting && doom?.splitWindow && boss?.isStunned;
-		this.splitLightStart = splitWindow ? (this.splitLightStart ?? time) : null;
 		this.updateGate(grid, fighting ? boss : null, dt);
 		world.setGateOpen(this.gate);
 
@@ -148,9 +148,15 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			for (const event of doom.consumeFx()) {
 				this.fxView.spawn(event);
 				this.weaponFx.spawn(event);
-				if (event.kind === 'player-hit') {
+				if (event.kind === 'player-hit' || event.kind === 'bite') {
 					// he got the hero: he gloats for a moment
 					this.gloatUntil = time + GLOAT_TIME;
+					if (event.kind === 'bite') {
+						const x = event.dx ?? 0;
+						const y = event.dy ?? 0;
+						const length = Math.hypot(x, y) || 1;
+						this.biteKick = { until: time + 0.38, x: -x / length, y: -y / length };
+					}
 				}
 				const strength = hitStrength(event);
 				if (strength > 0 && boss && level.player) {
@@ -160,7 +166,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 					const d = Math.hypot(b.x - p.x, b.y - p.y) || 1;
 					this.recoil = { x: (b.x - p.x) / d, y: (b.y - p.y) / d, amount: 0.06 * strength, t: 0 };
 				}
-				if (event.kind === 'boss-hit' || event.kind === 'bite') {
+				if (event.kind === 'boss-hit') {
 					this.bossHitFlash = 1;
 				}
 				if (event.kind === 'bfg-fire') {
@@ -175,7 +181,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 					this.recoil = null;
 				}
 			}
-			this.bossHitFlash = Math.max(0, this.bossHitFlash - dt * 5);
+			this.bossHitFlash = Math.max(0, this.bossHitFlash - dt / 0.32);
 		}
 
 		// camera shake moves the world and the actors, never the screen-space overlay
@@ -202,18 +208,35 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			abyss,
 			spawning && boss && state !== 'level-clear' ? { ...boss.position, phase } : null
 		);
-		if (boss && this.splitLightStart !== null) {
+		const corridorClip = this.dashCorridor.get(grid, layout);
+		if (boss && fighting && !split && state !== 'level-clear') {
 			const { x, y } = boss.position;
-			const lane = splitLightLane(grid, x, y);
-			splitLight(
-				ctx,
-				layout.offsetX + x * layout.tileSize,
-				layout.offsetY + y * layout.tileSize,
-				layout.tileSize,
-				time - this.splitLightStart,
-				boss.stunLeft * SPLIT_FORM_STUN,
-				lane
-			);
+			const px = offsetX + x * tileSize;
+			const py = offsetY + y * tileSize;
+			if (boss.isStunned) {
+				drawStunFloor(
+					ctx,
+					px,
+					py,
+					tileSize,
+					time,
+					boss.stunLeft,
+					boss.stunElapsed,
+					corridorClip,
+					splitWindow ? splitLightLane(grid, x, y) : undefined
+				);
+			}
+			if (doom?.split.stage === 'omen') {
+				drawSplitOmen(
+					ctx,
+					px,
+					py,
+					tileSize,
+					time,
+					Math.min(1, doom.split.stageElapsed / OMEN_LOOK),
+					corridorClip
+				);
+			}
 		}
 
 		// on level clear only the world: the season turn flips it over, actors stay out
@@ -221,7 +244,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			if (boss && fighting && !split) {
 				this.corruptionView.draw(ctx, boss, grid, layout, time, level.player?.position ?? null);
 			}
-			this.fxView.drawGround(ctx, layout);
+			this.fxView.drawGround(ctx, layout, corridorClip);
 			this.shared.drawCollectibles(frame, layout);
 			if (doom && level.progress) {
 				this.drawFood(
@@ -246,7 +269,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			if (boss && doom && fighting && !split) {
 				this.combatView.hero = level.player ? level.player.position : null;
 				this.combatView.drawGround(ctx, boss, grid, layout, time);
-				const clip = this.dashCorridor.get(grid, layout);
+				const clip = corridorClip;
 				const echo = boss.echo;
 				const echoPos = boss.echoPosition();
 				if (echo && echoPos) {
@@ -307,16 +330,13 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 				const S = layout.tileSize;
 				const bx = layout.offsetX + at.x * S;
 				const by = layout.offsetY + at.y * S;
-				if (doom.split.stage === 'omen') {
-					omen(ctx, bx, by, S, time, Math.min(1, doom.split.stageElapsed / OMEN_LOOK));
-				}
 				if (boss.isStunned) {
-					stunOverlay(ctx, bx, by, S, time, splitWindow ? 0 : boss.stunLeft);
+					drawStunOverlay(ctx, bx, by, S, time, boss.stunLeft, corridorClip);
 				}
 				this.combatView.drawAir(ctx, boss, grid, layout, time, doom.armed !== '');
 			}
 			if (boss && doom && boss.defeated) {
-				this.drawDeath(ctx, level, boss, layout, time);
+				this.drawDeath(ctx, level, boss, layout, time, corridorClip);
 			} else {
 				this.death = null;
 			}
@@ -336,7 +356,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			}
 			if (doom) {
 				this.drawBolts(ctx, doom, layout);
-				this.fxView.draw(ctx, layout, doom.shots, doom.tracerList);
+				this.fxView.draw(ctx, layout, doom.shots, doom.tracerList, corridorClip);
 				this.weaponFx.draw(ctx, layout);
 			}
 		}
@@ -515,7 +535,22 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 				this.shared.cutHeroTrail();
 			}
 			this.rushStart = -1;
-			this.shared.drawPlayer(frame, layout);
+			const kick = this.biteKick;
+			if (kick && player && time < kick.until) {
+				const tile = layout.tileSize;
+				const x = layout.offsetX + player.position.x * tile;
+				const y = layout.offsetY + player.position.y * tile;
+				const age = 1 - (kick.until - time) / 0.38;
+				const bump = Math.sin(age * Math.PI) * tile * 0.16;
+				frame.ctx.save();
+				frame.ctx.translate(x + kick.x * bump, y + kick.y * bump);
+				frame.ctx.scale(1 + 0.08 * (1 - age), 1 - 0.13 * (1 - age));
+				frame.ctx.translate(-x, -y);
+				this.shared.drawPlayer(frame, layout);
+				frame.ctx.restore();
+			} else {
+				this.shared.drawPlayer(frame, layout);
+			}
 		}
 		if (!doom || !player) {
 			return;
@@ -554,27 +589,39 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 		}
 	}
 
-	/** The boss's death where he fell (`finaleArt.bossDeath`), then the pool of blood he leaves. */
+	/** The boss's death plays where he fell; the pool stays on the floor. */
 	private drawDeath(
 		ctx: CanvasRenderingContext2D,
 		level: LevelLoader,
 		boss: DoomBossService,
 		layout: GridLayout,
-		time: number
+		time: number,
+		clip: Path2D
 	): void {
 		if (!this.death) {
 			this.death = { start: time, x: boss.position.x, y: boss.position.y };
 		}
 		const d = this.death;
-		const S = layout.tileSize;
-		const f = Math.min(1, (time - d.start) / DEATH_TIME);
-		bossDeath(ctx, layout.offsetX + d.x * S, layout.offsetY + d.y * S, S, f, time, (dx) =>
-			this.bossView.draw(
-				ctx,
-				this.bossSnapshot(level, boss, { x: d.x + dx, y: d.y }, false, 1),
-				layout,
-				time
-			)
+		const tile = layout.tileSize;
+		const progress = Math.min(1, (time - d.start) / DEATH_TIME);
+		const pose = this.bossSnapshot(level, boss, d, false, 1);
+		const phase = Math.min(3, Math.max(1, pose.phase)) as 1 | 2 | 3;
+		drawBossDeath(
+			ctx,
+			layout.offsetX + d.x * tile,
+			layout.offsetY + d.y * tile,
+			tile,
+			progress,
+			time,
+			clip,
+			(x, y, strength) =>
+				drawBoss(ctx, x, y, tile, time, {
+					dir: pose.dir,
+					phase,
+					mode: 'omen',
+					look: { x: Math.cos(pose.look), y: Math.sin(pose.look) },
+					k: strength
+				})
 		);
 	}
 

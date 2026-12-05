@@ -2,6 +2,14 @@ import type { DoomFxEvent, DoomBfgShot, DoomBfgTracer } from '../../logic/doom/D
 import type { GridLayout } from '../maze/GridView';
 import { glowTexture } from './DoomSprites';
 import { rgba } from '../common/color';
+import {
+	BITE_LIFE,
+	BOSS_HIT_LIFE,
+	SPLIT_BURST_LIFE,
+	drawBite,
+	drawBossHit,
+	drawSplitBurst
+} from './doomBossVfxArt';
 
 interface Particle {
 	x: number;
@@ -45,12 +53,16 @@ interface Decal {
 	seed: number;
 }
 
-interface Slash {
+type BossBurstKind = 'split-burst' | 'bite' | 'boss-hit';
+
+interface BossBurst {
+	kind: BossBurstKind;
 	x: number;
 	y: number;
 	life: number;
 	max: number;
-	angle: number;
+	heading: number;
+	strength: number;
 }
 
 const POOL = 420;
@@ -79,7 +91,7 @@ export class DoomFxView {
 	private readonly rings: Ring[] = [];
 	private readonly flashes: Flash[] = [];
 	private readonly decals: Decal[] = [];
-	private readonly slashes: Slash[] = [];
+	private readonly bossBursts: BossBurst[] = [];
 	private shakeValue = 0;
 	private hurtValue = 0;
 	private lastTime = -1;
@@ -120,7 +132,7 @@ export class DoomFxView {
 		this.rings.length = 0;
 		this.flashes.length = 0;
 		this.decals.length = 0;
-		this.slashes.length = 0;
+		this.bossBursts.length = 0;
 		this.shakeValue = 0;
 		this.hurtValue = 0;
 	}
@@ -148,13 +160,7 @@ export class DoomFxView {
 				this.shakeValue = Math.max(this.shakeValue, 0.45);
 				break;
 			case 'split-burst':
-				this.flash(x, y, 2.4, 0xffd27a, 0.3);
-				this.flash(x, y, 1.6, 0xff5a1a, 0.6);
-				this.ring(x, y, 2.9, 0xfff0d0, 0.4, 0.3);
-				this.radial(x, y, 26, 4, 10, 0x3a2418, 'debris', 0.5, 1.1);
-				this.radial(x, y, 30, 2, 8, 0xffa040, 'spark', 0.3, 0.8);
-				this.radial(x, y, 9, 0.4, 1.4, 0x2a2420, 'smoke', 1.2, 2.2);
-				this.decal(x, y, 1.1);
+				this.bossBurst('split-burst', x, y, SPLIT_BURST_LIFE);
 				this.shakeValue = Math.max(this.shakeValue, 0.6);
 				break;
 			case 'rush':
@@ -162,18 +168,9 @@ export class DoomFxView {
 				this.ring(x, y, 1.1, event.detail === 'counter' ? 0xffe08a : 0xff8228, 0.35, 0.1);
 				break;
 			case 'bite':
-				this.flash(x, y, 1.4, 0xffffff, 0.2);
-				for (let i = 0; i < 3; i += 1) {
-					this.slashes.push({
-						x,
-						y,
-						life: 0.32,
-						max: 0.32,
-						angle: -0.9 + i * 0.6 + (Math.random() - 0.5) * 0.3
-					});
-				}
-				this.radial(x, y, 20, 3, 9, 0xff8228, 'spark', 0.25, 0.6);
-				this.shakeValue = Math.max(this.shakeValue, 0.35);
+				this.bossBurst('bite', x, y, BITE_LIFE, 1, Math.atan2(event.dy ?? 0, event.dx ?? 1));
+				this.hurtValue = 1;
+				this.shakeValue = Math.max(this.shakeValue, 0.4);
 				break;
 			case 'pickup': {
 				const tint = PICKUP_TINT[event.detail ?? ''] ?? 0xffffff;
@@ -195,8 +192,17 @@ export class DoomFxView {
 				break;
 			}
 			case 'boss-hit':
-				this.flash(x, y, 1.6, 0xffffff, 0.18);
-				this.radial(x, y, 18, 2, 7, 0xffb070, 'spark', 0.3, 0.7);
+				this.bossBurst('boss-hit', x, y, BOSS_HIT_LIFE);
+				break;
+			case 'sting-hit':
+				if (
+					event.detail === 'boss' &&
+					!this.bossBursts.some(
+						(burst) => burst.kind === 'boss-hit' && burst.max - burst.life < 0.22
+					)
+				) {
+					this.bossBurst('boss-hit', x, y, BOSS_HIT_LIFE, 0.5);
+				}
 				break;
 			case 'player-hit':
 				this.ring(x, y, 1.2, 0xff2a1a, 0.35, 0.12);
@@ -224,7 +230,7 @@ export class DoomFxView {
 			p.vx *= drag;
 			p.vy *= drag;
 		}
-		for (const list of [this.rings, this.flashes, this.decals, this.slashes] as Array<
+		for (const list of [this.rings, this.flashes, this.decals, this.bossBursts] as Array<
 			Array<{ life: number }>
 		>) {
 			for (let i = list.length - 1; i >= 0; i -= 1) {
@@ -257,7 +263,7 @@ export class DoomFxView {
 	}
 
 	/** Scorch marks on the floor, drawn under everything else. */
-	drawGround(ctx: CanvasRenderingContext2D, layout: GridLayout): void {
+	drawGround(ctx: CanvasRenderingContext2D, layout: GridLayout, clip?: Path2D): void {
 		const S = layout.tileSize;
 		ctx.save();
 		for (const d of this.decals) {
@@ -285,6 +291,19 @@ export class DoomFxView {
 			ctx.fill();
 		}
 		ctx.restore();
+		for (const burst of this.bossBursts) {
+			if (burst.kind === 'split-burst') {
+				drawSplitBurst(
+					ctx,
+					layout.offsetX + burst.x * S,
+					layout.offsetY + burst.y * S,
+					S,
+					burst.max - burst.life,
+					'floor',
+					clip
+				);
+			}
+		}
 	}
 
 	/** Projectiles, lightning and every burst, drawn over the actors. */
@@ -292,7 +311,8 @@ export class DoomFxView {
 		ctx: CanvasRenderingContext2D,
 		layout: GridLayout,
 		shots: readonly DoomBfgShot[],
-		tracers: readonly DoomBfgTracer[]
+		tracers: readonly DoomBfgTracer[],
+		clip?: Path2D
 	): void {
 		const S = layout.tileSize;
 		const X = (x: number) => layout.offsetX + x * S;
@@ -357,22 +377,6 @@ export class DoomFxView {
 			ctx.stroke();
 		}
 
-		for (const slash of this.slashes) {
-			const k = slash.life / slash.max;
-			const r = S * (0.7 + 0.3 * (1 - k));
-			ctx.globalAlpha = k;
-			for (const [color, width] of [
-				[rgba(0xff8228, 0.8), 0.22],
-				[rgba(0xffffff, 1), 0.07]
-			] as const) {
-				ctx.strokeStyle = color;
-				ctx.lineWidth = S * width * k;
-				ctx.beginPath();
-				ctx.arc(X(slash.x), Y(slash.y), r, slash.angle, slash.angle + 1.6);
-				ctx.stroke();
-			}
-		}
-
 		for (const p of this.particles) {
 			if (!p.active) {
 				continue;
@@ -409,6 +413,29 @@ export class DoomFxView {
 			}
 		}
 		ctx.restore();
+		for (const burst of this.bossBursts) {
+			const x = X(burst.x);
+			const y = Y(burst.y);
+			const age = burst.max - burst.life;
+			if (burst.kind === 'split-burst') {
+				drawSplitBurst(ctx, x, y, S, age, 'air', clip);
+			} else if (burst.kind === 'bite') {
+				drawBite(ctx, x, y, S, age, burst.heading, clip);
+			} else {
+				drawBossHit(ctx, x, y, S, age, burst.strength, clip);
+			}
+		}
+	}
+
+	private bossBurst(
+		kind: BossBurstKind,
+		x: number,
+		y: number,
+		life: number,
+		strength = 1,
+		heading = 0
+	): void {
+		this.bossBursts.push({ kind, x, y, life, max: life, heading, strength });
 	}
 
 	/** Red pulse around the screen edges after taking damage. */

@@ -427,7 +427,13 @@ export class DoomAbilityService {
 		if (this.playerDeadValue || player.isInvulnerable) {
 			return;
 		}
-		this.weapons.pushFx({ kind: 'player-hit', x: player.position.x, y: player.position.y });
+		const { x, y } = player.position;
+		if (source === 'boss contact') {
+			const boss = this.boss.position;
+			this.weapons.pushFx({ kind: 'bite', x, y, dx: boss.x - x, dy: boss.y - y });
+		} else {
+			this.weapons.pushFx({ kind: 'player-hit', x, y });
+		}
 		this.weapons.cancelBfgCharge();
 		this.playerHpValue = Math.max(0, this.playerHpValue - amount);
 		this.debug('damage', `player −${amount} (${source})`, this.playerHpValue);

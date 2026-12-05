@@ -86,6 +86,8 @@ render/
                    painters (toothBoss, fangImp, splitShard) to the boss, imp and split views.
                    doomAttackEffects draws the rift, cross and two eruption waves from live tiles
                    and timers; DoomAttackView retains their short cooling effects.
+                   doomBossVfxArt draws stun, split, contact bites, boss hits and the death
+                   sequence. DoomFxView ages the transient combat effects from the existing events.
                    attackArt animates void hatches and seal pylons from arena timers;
                    DoomPullView draws the chain and the two halves of its collar around the hero.
                    DoomCorruptionView draws connected pools under the food and clips the reactive
@@ -110,15 +112,10 @@ render/
                    counter's gold ready ring, the Maw's charge and its two hits, a weapon arriving
                    and spent (tossed away); WeaponFxView plays the weapons' fx events
                    (`sting-hit`, `rush-hit`, `maw-hit`, `spent`, `ghost-eaten`,
-                   `split-form`) with them; bossArt (the boss and split pass): the stun's
-                   skulls and timer, the split's window as amber corridor light (the renderer
-                   bounds it by the walkable lane), hit chips by strength (the
-                   renderer adds his recoil), the omen's cracks, the core (a beating heart
-                   cradled by two pale ribs), his
-                   forming, a ghost eaten; finaleArt (the finale pass): the boss's death
-                   (the renderer plays it where he fell, then keeps his pool), the hell's heart
-                   and exit (`SharedLayers` draws them in the hell), the phase-3 slow as hands
-                   of the damned (`handPoints`, tested)
+                   `split-form`) with them. bossArt draws hit chips by strength, the ribbed
+                   heart core, the boss forming, and the eaten shard's lilac burst. finaleArt
+                   draws the hell's heart and exit in SharedLayers and keeps the original
+                   death and slow effects for art comparisons.
   station/         the station in the game: StationLevelRenderer over b7/ (b7Scene: the owner's
                    mock-up Station_Level_v2 carried over as drawn on the game's maze; B7World:
                    the hull and baked architecture as one screen layer per resize, the phase's

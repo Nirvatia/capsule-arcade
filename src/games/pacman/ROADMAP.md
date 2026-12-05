@@ -150,11 +150,8 @@ last (see Later).
      forms on it; a ghost
      eaten bursts into flesh, its eyes fly and its score rises. Left: his look in play (seen in the
      browser: the omen); the four running back are the merge as before;
-   - **the finale: done** (2026-11-28, same page, in the game as `render/doom/finaleArt`):
-     his death (he swells under turning beams, bursts white with two shock rings, flesh flung far, his
-     horns thrown high, blood rain; the pool with his horns stays), the hell's heart (+1 life, a red
-     heart in a white bone frame) and exit (an iron hatch open on gold light) in place of the shared
-     ones. The phase-3 slow uses the owner's `HELL_BOSS_ATTACK_1.html` (2026-12-06):
+   - **the rewards** (`render/doom/finaleArt`): the hell's heart (+1 life, a red heart in a
+     white bone frame) and exit (an iron hatch open on gold light). The phase-3 slow uses the owner's `HELL_BOSS_ATTACK_1.html` (2026-12-06):
      connected dark blood with bubbles, hands and sticky strands that react to the approaching hero.
      The rift, cross and eruption use the owner's `HELL_BOSS_ATTACK_2.html` (2026-12-06).
      From his play (2026-11-28): all four eaten gives his last
@@ -164,6 +161,7 @@ last (see Later).
      Horned Tooth across three phases, three Fanged Imps and the split's four Core Shards.
      The lava dash and spectral double use the owner's `HELL_BOSS_ATTACK_3.html` (2026-12-06).
      The pull, void trail and seal use the owner's `HELL_BOSS_ATTACK_4.html` (2026-12-06).
+     Stun, split, bite, hit and death use the owner's `HELL_BOSS_VFX.html` (2026-12-06).
      Left: the owner's look at their poses in play.
      **Earlier mock-ups** (`prototypes/pacman/hell-phase`, built from the game's own hell):
      (1) **food** for the empty maze. Round one (souls, bones, eyes): the souls' glow hurt the eyes, the
