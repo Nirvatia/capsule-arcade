@@ -2,9 +2,9 @@ import type { GridService } from '../maze/GridService';
 import type { GridPoint } from '../maze/GridModel';
 import type { PlayerService } from '../actors/PlayerService';
 import type { DoomDirection } from './DoomGraph';
-import { adjacentTile, isCorridorTile } from './DoomGraph';
 import { chooseChaseDirection } from './DoomMovement';
 import { DoomBossModel } from './DoomBossModel';
+import { DoomBossDash } from './DoomBossDash';
 import type { DoomAttackKind } from './DoomAttackCore';
 import { DOOM_ATTACK_KINDS, tileDistance } from './DoomAttackCore';
 import type { DoomHazard, DoomSegment } from './DoomHazards';
@@ -91,6 +91,7 @@ export class DoomBossService {
 	private personalCooldowns: Record<DoomAttackKind, number> = noCooldowns();
 	private splitSegment: DoomSegment | null = null;
 	private readonly blink: DoomBlink;
+	private readonly dash: DoomBossDash;
 	/** The board was cleared after the boss fell (once). */
 	private defeatCleared = false;
 	private lastAttackKind: DoomAttackKind | null = null;
@@ -113,6 +114,7 @@ export class DoomBossService {
 		this.arena = new DoomArena(grid);
 		this.swarm = new DoomMinionSwarm(grid);
 		this.blink = new DoomBlink(grid, this.model);
+		this.dash = new DoomBossDash(grid, this.model);
 	}
 
 	get hp(): number {
@@ -493,10 +495,7 @@ export class DoomBossService {
 		const kind = this.model.attackKind;
 		const pi = phaseIndex(this.model.phase);
 		if (kind === 'dash') {
-			this.model.beginActive(999);
-			this.model.dashDirection = this.model.facing;
-			this.model.dashTilesRemaining = DASH_MAX_TILES;
-			this.model.dashCompleted = false;
+			this.dash.start(DASH_MAX_TILES);
 		} else if (kind === 'cross') {
 			this.model.beginActive(CROSS_ACTIVE);
 		} else if (kind === 'voidTrail') {
@@ -509,11 +508,7 @@ export class DoomBossService {
 			this.model.beginActive(0.1);
 			this.swarm.spawn(this.model.tile, this.model.hp);
 		} else if (kind === 'split') {
-			const segment = this.splitSegment;
-			this.model.beginActive(999);
-			this.model.dashDirection = this.model.facing;
-			this.model.dashTilesRemaining = segment ? segment.tiles.length : DASH_MAX_TILES;
-			this.model.dashCompleted = false;
+			this.dash.start(this.splitSegment?.tiles.length ?? DASH_MAX_TILES);
 			this.arena.runEcho();
 			this.arena.addShake(SHAKE_SPLIT);
 		} else {
@@ -534,26 +529,9 @@ export class DoomBossService {
 		}
 		if (kind === 'dash' || kind === 'split') {
 			const recover = kind === 'split' ? SPLIT_RECOVER : DASH_RECOVER[pi];
-			const direction = this.model.dashDirection;
-			if (!direction) {
-				this.finishAttack(recover, RECOVER_DAMAGE_MUL);
-				return;
-			}
-			if (!this.model.isMoving) {
-				const next = adjacentTile(this.model.tile, direction);
-				if (
-					!this.grid.isInside(next.x, next.y) ||
-					!isCorridorTile(this.grid, next.x, next.y) ||
-					this.model.dashTilesRemaining <= 0
-				) {
-					this.finishAttack(recover, RECOVER_DAMAGE_MUL);
-					return;
-				}
-				this.model.beginMove(direction);
-			}
-			this.model.updateMovement(dt, bossDashSpeed(this.playerBaseSpeed, this.model.phase));
-			this.checkPlayerContact(player);
-			if (this.model.consumeDashCompleted()) {
+			const result = this.dash.step(dt, bossDashSpeed(this.playerBaseSpeed, this.model.phase));
+			if (result !== 'blocked') this.checkPlayerContact(player);
+			if (result !== 'moving') {
 				this.finishAttack(recover, RECOVER_DAMAGE_MUL);
 			}
 		} else if (kind === 'cross') {
