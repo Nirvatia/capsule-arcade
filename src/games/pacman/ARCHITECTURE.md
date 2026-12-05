@@ -32,7 +32,7 @@ Use state transitions in `Director` for changes of flow. Put timed state phases 
 | Station B-7 | `logic/station/` with squad, acts, infection and escape                           | `render/station/`, including `b7/` for the station scene |
 | Arcade      | `config/arcadeConfig.ts`, routing and session state in `logic/level/`             | `render/arcade/` and the separate arcade HUD             |
 
-The Zone and Net renderer are outside the live routing. Hell imports `DronePack` from `logic/net/`; check its callers before pruning that folder.
+Zone and Net are standalone prototypes. Hell and Net share [DronePack](logic/actors/DronePack.ts) and its [tuning](config/droneConfig.ts). Both prototypes and Hell use the [seeded generator](engine/seededRandom.ts).
 
 ## Rendering and assets
 

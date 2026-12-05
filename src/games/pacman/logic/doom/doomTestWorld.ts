@@ -1,3 +1,4 @@
+import { DRONE } from '../../config/droneConfig';
 import { GRID_DOOM } from '../../config/mazes/doom';
 import type { PacmanEventMap } from '../../core/Events';
 import { EventBus } from '../../engine/EventBus';
@@ -211,8 +212,9 @@ export function eatGhosts(f: Fight, count: number): void {
 				.find(
 					({ x, y }) =>
 						f.grid.isPlayerWalkable(x, y) &&
-						ghosts.filter(({ drone }) => Math.hypot(drone.x - x - 0.5, drone.y - y - 0.5) < 0.6)
-							.length === 1
+						ghosts.filter(
+							({ drone }) => Math.hypot(drone.x - x - 0.5, drone.y - y - 0.5) < DRONE.bite
+						).length === 1
 				);
 		};
 		let tile = isolatedTile();

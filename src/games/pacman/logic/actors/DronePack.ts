@@ -1,4 +1,4 @@
-import { NET } from '../../config/netConfig';
+import { DRONE } from '../../config/droneConfig';
 import type { GridPoint } from '../maze/GridModel';
 import type { GridService } from '../maze/GridService';
 import type { RandomSource } from '../../engine/seededRandom';
@@ -35,7 +35,7 @@ export interface DroneWorld {
 }
 
 /**
- * The security drones: four, hunting like the four ghosts of Pac-Man (a chaser, an ambusher, a
+ * A pack of maze pursuers using the four Pac-Man ghost roles (a chaser, an ambusher, a
  * flanker that aims past the hero from the chaser's side, a shy one that retreats to its corner when
  * near). They glide at a steady speed a little under the hero's, choose their way tile by tile on
  * distance maps that know the doors, flee when hacked and come back after being eaten.
@@ -61,7 +61,7 @@ export class DronePack {
 		private readonly grid: GridService,
 		homes: readonly GridPoint[],
 		private readonly rng: RandomSource,
-		count: number = NET.drone.count,
+		count: number = DRONE.count,
 		/** How many are on the field at the start; the rest sleep at home until `callExtra`. */
 		active: number = count
 	) {
@@ -81,8 +81,8 @@ export class DronePack {
 				p: 0,
 				dx: 1,
 				dy: 0,
-				state: i < active && NET.drone.release[i % NET.drone.release.length] <= 0 ? 'hunt' : 'wait',
-				timer: i < active ? NET.drone.release[i % NET.drone.release.length] : Infinity,
+				state: i < active && DRONE.release[i % DRONE.release.length] <= 0 ? 'hunt' : 'wait',
+				timer: i < active ? DRONE.release[i % DRONE.release.length] : Infinity,
 				role: i % 4,
 				home
 			});
@@ -97,7 +97,7 @@ export class DronePack {
 		this.fear = Math.max(0, this.fear - dt);
 		this.refresh -= dt;
 		if (this.refresh <= 0) {
-			this.refresh = NET.drone.refresh;
+			this.refresh = DRONE.refresh;
 			this.fill(this.heroMap, w.hero, w.shut);
 			this.fill(this.aheadMap, w.ahead4, w.shut);
 			const chaser = this.list[0] ? { x: this.list[0].fx, y: this.list[0].fy } : w.hero;
@@ -165,7 +165,7 @@ export class DronePack {
 	/** Eaten: it is gone for a while, then returns at its home. */
 	eat(d: Drone): void {
 		d.state = 'dead';
-		d.timer = NET.drone.respawn;
+		d.timer = DRONE.respawn;
 		d.fx = d.home.x;
 		d.fy = d.home.y;
 		d.tx = d.home.x;
@@ -189,8 +189,7 @@ export class DronePack {
 	}
 
 	private move(d: Drone, dt: number, w: DroneWorld): void {
-		const speed =
-			(d.state === 'fright' ? NET.drone.frightSpeed : NET.drone.speed * w.speedMul) * dt;
+		const speed = (d.state === 'fright' ? DRONE.frightSpeed : DRONE.speed * w.speedMul) * dt;
 		d.p += speed;
 		while (d.p >= 1) {
 			d.p -= 1;
@@ -256,7 +255,7 @@ export class DronePack {
 			return this.flankMap;
 		}
 		if (d.role === 3 && !this.classic) {
-			return this.heroMap[here.y * this.grid.width + here.x] > NET.drone.shy
+			return this.heroMap[here.y * this.grid.width + here.x] > DRONE.shy
 				? this.heroMap
 				: (this.homeMaps[this.list.indexOf(d)] ?? this.heroMap);
 		}

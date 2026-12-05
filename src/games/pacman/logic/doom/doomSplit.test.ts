@@ -1,7 +1,7 @@
 import { GRID_DOOM } from '../../config/mazes/doom';
 import { GridModel } from '../maze/GridModel';
 import { GridService } from '../maze/GridService';
-import { DronePack } from '../net/DronePack';
+import { DronePack } from '../actors/DronePack';
 import { seededRandom } from '../../engine/seededRandom';
 import {
 	INTRO_DURATION,

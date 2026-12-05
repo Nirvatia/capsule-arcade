@@ -23,7 +23,7 @@
 
 ## Repository cleanup
 
-- [ ] Inventory the unwired Zone and Net code before pruning. Keep track of shared callers, including Hell's split ghosts.
+- [ ] Decide whether to keep the standalone Zone and Net prototypes.
 
 ## Later
 

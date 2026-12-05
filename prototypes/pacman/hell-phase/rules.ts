@@ -17,8 +17,8 @@ import { ScoreModel } from '../../../src/games/pacman/logic/level/ScoreModel';
 import type { GridPoint } from '../../../src/games/pacman/logic/maze/GridModel';
 import { GridModel } from '../../../src/games/pacman/logic/maze/GridModel';
 import { GridService } from '../../../src/games/pacman/logic/maze/GridService';
-import type { Drone } from '../../../src/games/pacman/logic/net/DronePack';
-import { DronePack } from '../../../src/games/pacman/logic/net/DronePack';
+import type { Drone } from '../../../src/games/pacman/logic/actors/DronePack';
+import { DronePack } from '../../../src/games/pacman/logic/actors/DronePack';
 import { seededRandom } from '../../../src/games/pacman/engine/seededRandom';
 
 /** Every number of the new rules, in one place for tuning. */

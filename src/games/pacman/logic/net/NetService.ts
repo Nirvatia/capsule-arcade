@@ -12,7 +12,7 @@ import { GridService } from '../maze/GridService';
 import { readZoneMap } from '../zone/ZoneMap';
 import type { ZoneMap } from '../zone/ZoneMap';
 import { seededRandom } from '../../engine/seededRandom';
-import { DronePack } from './DronePack';
+import { DronePack } from '../actors/DronePack';
 import { NetDoors } from './NetDoors';
 
 export type NetState = 'play' | 'won' | 'dead';

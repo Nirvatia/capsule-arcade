@@ -1,4 +1,4 @@
-import { NET } from '../../config/netConfig';
+import { DRONE } from '../../config/droneConfig';
 import type { PacmanEventMap } from '../../core/Events';
 import type { EventBus } from '../../engine/EventBus';
 import type { PlayerService } from '../actors/PlayerService';
@@ -7,8 +7,8 @@ import type { ScoreModel } from '../level/ScoreModel';
 import type { GridPoint } from '../maze/GridModel';
 import type { GhostKind } from '../maze/GridModel';
 import type { GridService } from '../maze/GridService';
-import type { Drone } from '../net/DronePack';
-import { DronePack } from '../net/DronePack';
+import type { Drone } from '../actors/DronePack';
+import { DronePack } from '../actors/DronePack';
 import { seededRandom } from '../../engine/seededRandom';
 import type { DoomBossService } from './DoomBossService';
 import {
@@ -284,7 +284,7 @@ export class DoomSplitService {
 			if (d.state !== 'hunt' && d.state !== 'fright') {
 				return;
 			}
-			if (Math.hypot(d.x - p.x, d.y - p.y) >= NET.drone.bite) {
+			if (Math.hypot(d.x - p.x, d.y - p.y) >= DRONE.bite) {
 				return;
 			}
 			if (d.state === 'fright') {
