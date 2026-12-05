@@ -91,6 +91,8 @@ render/
                    DoomCombatView plays the imp poses from live brood data and retains removed
                    imps for their death animation. LavaDash handles the dash. Combat and
                    weapon FX;
+                   doomPhantomFx clips the dash to the corridors and draws the double's tinted
+                   body, rift, convergence flash and shard burst;
                    the boss's dash (doomDashFx: LavaDash, the body turned into a rolling lava
                    ball that lays a cooling track, its timing read from the telegraph's run);
                    crystalEnergizer draws the split's sockets under night shading and the crystals

@@ -867,16 +867,13 @@ The four seasons alternate two short FM-synth tones with a rising pitch when the
 - **The split's Core Shards** are four hovering coral-and-bone spheres: Cyclops, Slit, Three-Eye
   and Maw. Magenta crystal seals their jaws while they are vulnerable. They stretch toward
   the core during the merge, and a caught shard bursts into bone and crystal.
-- **The boss's dash (in the game, the owner's pick B1 of the `hell-dash` prototype)**: not a
-  trail behind the body but a transformation. Over the telegraph's last 0.25 s (the crouch, its
-  floor glowing and cracking, comes first) the body shrinks into a red-hot lava ball with a net of
-  glowing cracks that roll with it; his eyes sit upright on its front, looking where it rolls; the
-  phase's iron stays as the axle studs (bone horns, long iron ones in phase 3) and, from phase 2,
-  an iron hoop round it like a tyre. It lays a lava track that cools white, orange, red, a dark
-  crust breaking into irregular plates (never even hatching: that is the warnings' language), and
-  is gone; the track tapers to nothing at both ends and goes on fading after the stop. At the stop
-  he turns back into the body over 0.28 s and pants steam that spreads flat over the floor. The
-  echo is the same in violet. Everything stays within the corridor's width; nothing flashes.
+- **The boss's dash and double (in the game)**: the crouch cracks the floor and sends chevrons
+  down the launch corridor. The ball's basalt plates roll over an incandescent core. It keeps
+  the horns and the riveted band from phase 2, with a bright bow wave and a wake that cools into
+  dark crust. The boss throws magma forward and lets off steam as he brakes and reforms.
+  The double opens a vertical rift, appears translucent and rolls with cyan afterimages through
+  a violet wake. A warm and cold flash marks the two dashes meeting, and the echo breaks into
+  mirror shards when its run ends. Only the soft glow reaches outside the corridors.
 - **The boss's attacks (in the game)**: the rift opens a jagged fault along the targeted corridor
   and sends magma down it. The cross draws heat into a fire node under the boss, then sends it
   out along the corridor arms. The eruption lights connected volcanic zones around its target:

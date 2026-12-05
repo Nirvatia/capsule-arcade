@@ -162,7 +162,8 @@ last (see Later).
      tossed back and sinks into the floor; a refused press draws nothing on the field (the click and
      the dial's red flash only). **The v3 cast is in the game** (`render/doom/hellActors`): the
      Horned Tooth across three phases, three Fanged Imps and the split's four Core Shards.
-     The boss still dashes as the lava ball. Left: the owner's look at their poses in play.
+     The lava dash and spectral double use the owner's `HELL_BOSS_ATTACK_3.html` (2026-12-06).
+     Left: the owner's look at their poses in play.
      **Earlier mock-ups** (`prototypes/pacman/hell-phase`, built from the game's own hell):
      (1) **food** for the empty maze. Round one (souls, bones, eyes): the souls' glow hurt the eyes, the
      bones read but were noisy, the eyes were too faint. Round two (bone, fang, bigger plain eye, each on a

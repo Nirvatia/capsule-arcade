@@ -16,6 +16,7 @@ import {
 	type BloodBlinkScene
 } from './BloodBlinkView';
 import { HellBlinkyView } from './HellBlinkyView';
+import { DashCorridor, drawDashMeeting } from './doomPhantomFx';
 import type { BossSnapshot } from './HellBlinkyView';
 import { DoomWorld } from './DoomWorld';
 import type { DoomLight } from './DoomWorld';
@@ -85,6 +86,10 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	private death: { start: number; x: number; y: number } | null = null;
 	private readonly bossView = new HellBlinkyView();
 	private readonly echoBossView = new HellBlinkyView();
+	private readonly dashCorridor = new DashCorridor();
+	private dashBoss: DoomBossService | null = null;
+	private echoBeforeMeeting: NonNullable<DoomBossService['echo']> | null = null;
+	private dashMeeting: { x: number; y: number; time: number } | null = null;
 	private readonly combatView = new DoomCombatView();
 	private readonly corruptionView = new DoomCorruptionView();
 	private bossHitFlash = 0;
@@ -109,6 +114,13 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 		const world = this.worldFor(frame);
 		world.resize(frame.width, frame.height, frame.pixelRatio);
 		const boss = level.doomBoss;
+		if (this.dashBoss !== boss) {
+			this.dashBoss = boss;
+			this.bossView.reset();
+			this.echoBossView.reset();
+			this.echoBeforeMeeting = null;
+			this.dashMeeting = null;
+		}
 		const doom = level.doom;
 		const phase = boss ? boss.phase : 1;
 		world.setMood(phase >= 2, phase >= 3);
@@ -234,15 +246,29 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			if (boss && doom && fighting && !split) {
 				this.combatView.hero = level.player ? level.player.position : null;
 				this.combatView.drawGround(ctx, boss, grid, layout, time);
+				const clip = this.dashCorridor.get(grid, layout);
 				const echo = boss.echo;
 				const echoPos = boss.echoPosition();
 				if (echo && echoPos) {
+					const base = this.bossSnapshot(level, boss, echoPos, true, echo.presence);
 					this.echoBossView.draw(
 						ctx,
-						this.bossSnapshot(level, boss, echoPos, true, echo.presence),
+						{
+							...base,
+							dir: echo.dir,
+							shape: 'wedge',
+							state: echo.done ? 'RECOVER' : echo.running ? 'ACTIVE' : 'TELEGRAPH',
+							echoMotion: echo.done ? 'shattering' : echo.running ? 'running' : 'appearing'
+						},
 						layout,
-						time
+						time,
+						clip,
+						grid
 					);
+					if (echo.running) this.trackDashMeeting(boss, echo, echoPos, time);
+				} else {
+					this.echoBossView.drawEchoWake(ctx, layout, time, clip);
+					this.echoBeforeMeeting = null;
 				}
 				const r = this.recoil;
 				const kick = r ? Math.sin((r.t / RECOIL_TIME) * Math.PI) * r.amount : 0;
@@ -256,7 +282,27 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 					drawBlinkBoss(ctx, blink, layout, player, time);
 					drawBlinkPools(ctx, blink, layout, grid, time, 'front');
 				} else if (!introDrawn) {
-					this.bossView.draw(ctx, this.bossSnapshot(level, boss, at, false, 1), layout, time);
+					this.bossView.draw(
+						ctx,
+						this.bossSnapshot(level, boss, at, false, 1),
+						layout,
+						time,
+						clip,
+						grid
+					);
+				}
+				const meeting = this.dashMeeting;
+				if (meeting) {
+					const progress = (time - meeting.time) / 0.34;
+					if (progress >= 1) this.dashMeeting = null;
+					else
+						drawDashMeeting(
+							ctx,
+							layout.offsetX + meeting.x * tileSize,
+							layout.offsetY + meeting.y * tileSize,
+							tileSize,
+							progress
+						);
 				}
 				const S = layout.tileSize;
 				const bx = layout.offsetX + at.x * S;
@@ -667,6 +713,29 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			}
 		}
 		return lights;
+	}
+
+	private trackDashMeeting(
+		boss: DoomBossService,
+		echo: NonNullable<DoomBossService['echo']>,
+		at: { x: number; y: number },
+		time: number
+	): void {
+		const pos = boss.position;
+		const passed =
+			echo.dir === 'LEFT'
+				? at.x <= pos.x
+				: echo.dir === 'RIGHT'
+					? at.x >= pos.x
+					: echo.dir === 'UP'
+						? at.y <= pos.y
+						: at.y >= pos.y;
+		if (!passed) {
+			this.echoBeforeMeeting = echo;
+		} else if (this.echoBeforeMeeting === echo) {
+			this.echoBeforeMeeting = null;
+			this.dashMeeting = { x: (at.x + pos.x) / 2, y: (at.y + pos.y) / 2, time };
+		}
 	}
 
 	private bossSnapshot(

@@ -1,8 +1,10 @@
+import type { GridService } from '../../logic/maze/GridService';
 import type { DoomDirection } from '../../logic/doom/DoomGraph';
 import type { DoomShape, DoomStateName } from '../../logic/doom/DoomBossModel';
 import type { GridLayout } from '../maze/GridView';
 import { dirAngle, lightGlow } from './hellGhost';
 import { LavaDash } from './doomDashFx';
+import { drawPhantomRift, drawPhantomShatter, PhantomBody } from './doomPhantomFx';
 import { drawBoss } from './hellActors';
 import type { BossMode, BossState } from './hellActors';
 
@@ -27,6 +29,7 @@ export interface BossSnapshot {
 	readonly hit: number;
 	/** The phase-3 decoy: same body, cold violet and translucent. */
 	readonly echo: boolean;
+	readonly echoMotion?: 'appearing' | 'running' | 'shattering';
 	/** He has just hit the hero: he gloats. */
 	readonly gloat?: boolean;
 }
@@ -53,18 +56,55 @@ function modeOf(snap: BossSnapshot, tele: number): { mode: BossMode; k: number }
 	}
 }
 
-/**
- * The Horned Tooth tracks the hero and changes its expression with the fight. The third phase
- * has an ivory face and charcoal horns. The boss rolls as the lava ball during a dash, and the
- * echo uses the same body in violet.
- */
+/** The Horned Tooth tracks the hero and changes its expression with the fight. The third phase has an ivory face and charcoal horns. */
 export class HellBlinkyView {
-	private readonly lava = new LavaDash();
+	private lava = new LavaDash();
+	private readonly phantom = new PhantomBody();
+	private layout: GridLayout | null = null;
+	private heading = 0;
+	private dashHeading = 0;
 
-	draw(ctx: CanvasRenderingContext2D, snap: BossSnapshot, layout: GridLayout, time: number): void {
-		if (snap.alpha <= 0.01) {
-			return;
-		}
+	reset(): void {
+		this.lava = new LavaDash();
+		this.layout = null;
+	}
+
+	private checkLayout(layout: GridLayout): void {
+		const previous = this.layout;
+		if (
+			previous &&
+			(previous.tileSize !== layout.tileSize ||
+				previous.offsetX !== layout.offsetX ||
+				previous.offsetY !== layout.offsetY)
+		)
+			this.reset();
+		this.layout = layout;
+	}
+
+	drawEchoWake(
+		ctx: CanvasRenderingContext2D,
+		layout: GridLayout,
+		time: number,
+		clip?: Path2D
+	): void {
+		this.checkLayout(layout);
+		ctx.save();
+		if (clip) ctx.clip(clip);
+		ctx.globalAlpha *= 0.85;
+		this.lava.drawFloor(ctx, layout.tileSize, time, true);
+		this.lava.drawAir(ctx, layout.tileSize, time, true, this.heading);
+		ctx.restore();
+	}
+
+	draw(
+		ctx: CanvasRenderingContext2D,
+		snap: BossSnapshot,
+		layout: GridLayout,
+		time: number,
+		clip?: Path2D,
+		grid?: GridService
+	): void {
+		this.checkLayout(layout);
 		const S = layout.tileSize;
 		const phase = Math.min(3, Math.max(1, Math.floor(snap.phase))) as 1 | 2 | 3;
 		const intro = Math.min(1, Math.max(0, snap.intro));
@@ -74,12 +114,13 @@ export class HellBlinkyView {
 		const dash = snap.state === 'ACTIVE' && snap.shape === 'wedge';
 		const dashTele = snap.state === 'TELEGRAPH' && snap.shape === 'wedge';
 		const heading = dirAngle(snap.dir);
+		this.heading = heading;
+		if (dash || dashTele) this.dashHeading = heading;
 		const cx = layout.offsetX + snap.x * S;
 		const cy = layout.offsetY + snap.y * S;
 		let x = cx;
 		let y = cy;
 		if (dashTele) {
-			// he crouches and rocks back before the dash
 			const back = S * 0.2 * Math.min(1, tele * 2);
 			x -= Math.cos(heading) * back;
 			y -= Math.sin(heading) * back;
@@ -87,11 +128,38 @@ export class HellBlinkyView {
 		const lava = this.lava;
 		lava.update(cx, cy, dashTele, dash, snap.progress, time, S);
 		const morph = lava.morph;
+
 		ctx.save();
-		ctx.globalAlpha = snap.alpha * (snap.echo ? 0.72 : 1);
+		if (clip) ctx.clip(clip);
+		if (snap.echo) ctx.globalAlpha *= 0.85;
 		lava.drawFloor(ctx, S, time, snap.echo);
-		lava.drawCrouch(ctx, x, y, S, snap.echo);
+		ctx.globalAlpha *= snap.alpha;
+		if (dashTele) {
+			const dx = Math.round(Math.cos(heading));
+			const dy = Math.round(Math.sin(heading));
+			const col = Math.floor(snap.x);
+			const row = Math.floor(snap.y);
+			let reach = 0.55;
+			for (let step = 1; step <= 3; step++) {
+				if (grid && !grid.isWalkable(col + step * dx, row + step * dy)) break;
+				reach += 1;
+			}
+			lava.drawCrouch(ctx, x, y, S, snap.echo, heading, time, reach);
+		}
+		if (!snap.echo) lava.drawBrake(ctx, S, time, this.dashHeading);
 		ctx.restore();
+
+		if (snap.echoMotion === 'shattering') {
+			drawPhantomShatter(ctx, cx, cy, S, 1 - snap.alpha, heading, clip);
+			ctx.save();
+			if (clip) ctx.clip(clip);
+			lava.drawAir(ctx, S, time, true, heading);
+			ctx.restore();
+			return;
+		}
+		if (snap.echoMotion === 'appearing') drawPhantomRift(ctx, cx, cy, S, snap.alpha, clip);
+		if (snap.alpha <= 0.01) return;
+
 		const shiver = (transition ? 0.08 : 0) + (stunned ? 0.03 : 0);
 		if (shiver > 0) {
 			x += Math.sin(time * 90) * S * 0.5 * shiver;
@@ -99,43 +167,36 @@ export class HellBlinkyView {
 		}
 
 		ctx.save();
-		ctx.globalAlpha = snap.alpha * (snap.echo ? 0.72 : 1) * (0.3 + 0.7 * intro);
-		lightGlow(
-			ctx,
-			x,
-			y,
-			S * 0.53,
-			snap.echo ? '150,90,255' : '255,70,30',
-			snap.echo ? 0.3 : tele * 0.3
-		);
+		ctx.globalAlpha *= snap.alpha * (snap.echo ? 0.88 : 1) * (0.3 + 0.7 * intro);
+		if (!snap.echo) lightGlow(ctx, x, y, S * 0.53, '255,70,30', tele * 0.3);
 
-		// the body, unless the turn into the ball is over: smaller and fading as it turns
+		// The body shrinks as it turns into the ball.
 		if (morph < 0.999) {
 			const { mode, k } = modeOf(snap, tele);
 			const state: BossState = {
 				dir: snap.dir,
 				phase,
 				mode,
+				...(snap.echo && { echo: true }),
 				k,
 				look: { x: Math.cos(snap.look), y: Math.sin(snap.look) }
 			};
 			const size = (0.3 + 0.7 * intro) * (1 - 0.4 * morph);
+			const bodyTime = time * (stunned ? 0.35 : 1);
 			ctx.save();
 			ctx.globalAlpha *= Math.pow(1 - morph, 0.7);
+			if (clip && (snap.echo || dashTele || morph > 0)) ctx.clip(clip);
 			ctx.translate(x, y);
 			ctx.scale(size, size);
 			ctx.translate(-x, -y);
-			if (snap.echo) {
-				ctx.filter = 'hue-rotate(250deg) saturate(0.7) brightness(1.1)';
-			}
-			drawBoss(ctx, x, y, S, time * (stunned ? 0.35 : 1), state);
+			if (snap.echo) this.phantom.draw(ctx, x, y, S, bodyTime, state, heading);
+			else drawBoss(ctx, x, y, S, bodyTime, state);
 			ctx.restore();
 		}
-		if (morph > 0.001) {
-			lava.drawBall(ctx, x, y, S, heading, phase, time, snap.echo, snap.hit);
-		}
-		lava.drawAir(ctx, S, time, snap.echo);
-		lava.drawSteam(ctx, x, y, S, time, 0.7);
+		if (morph > 0.005) lava.drawBall(ctx, x, y, S, heading, phase, time, snap.echo, snap.hit, clip);
+		if (clip) ctx.clip(clip);
+		lava.drawAir(ctx, S, time, snap.echo, this.dashHeading);
+		if (!snap.echo) lava.drawSteam(ctx, S, time, 0.7);
 		ctx.restore();
 	}
 }

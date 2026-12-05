@@ -1,31 +1,21 @@
-// The boss's dash as a transformation (the owner's pick of the `hell-dash` prototype, B1 "lava
-// ball"): over the telegraph's last 0.25 s the body shrinks into a red-hot ball with a net of
-// glowing cracks; the ball rolls down the line (its cracks roll with it) and lays a lava track
-// that cools white, orange, red, a dark crust breaking into plates, and is gone; at the stop it
-// turns back into the body over 0.28 s and pants steam that spreads flat over the floor (seen
-// from above, nothing rises). The crouch before it lights the floor under him and cracks it.
-// The phases' iron stays on the ball: its axle studs are bone horns (long iron ones in phase 3),
-// and from phase 2 an iron hoop runs round it like a tyre. The echo (phase 3) is the same in
-// violet. Every track is `ribbon` (common/trailRibbon): width and alpha go to 0 at both ends in
-// every frame, and after the stop it fades by itself. Nothing flashes, the effects stay inside
-// the corridor's width (measured in the prototype: 0.48 of a tile at most across the line).
+// The lava ball and spectral echo share their live dash kinematics and tapered wake.
 import type { RibbonPoint, Sample, TrailSpec } from '../common/trailRibbon';
 import { hash, motes, ribbon, smoothstep } from '../common/trailRibbon';
 import { INK, drawEyes, lightGlow } from './hellGhost';
+import { inkDroplet } from './doomPhantomFx';
 
 const TAU = Math.PI * 2;
 /** The turn into the ball, s before the dash; the return into the body, s after the stop. */
 export const MORPH_IN = 0.25;
 export const MORPH_OUT = 0.28;
-/** The ball's radius, tiles. */
-const BALL = 0.32;
+const ROLL_RADIUS = 0.32;
 type RGB = readonly [number, number, number];
 
 /** The colours of the ball and its track: the boss's lava, or the echo's violet. */
 interface LavaLook {
 	readonly ramp: ReadonlyArray<readonly [number, RGB]>;
 	readonly glow: RGB;
-	readonly crust: readonly [string, string, string];
+	readonly core: readonly [string, string, string];
 	readonly cracks: readonly [string, string, string];
 	readonly seam: RGB;
 	readonly embers: ReadonlyArray<readonly [number, RGB]>;
@@ -34,44 +24,40 @@ interface LavaLook {
 // white only at the very head, orange within a tile or two, then a long red and the dark crust
 const LAVA: LavaLook = {
 	ramp: [
-		[0, [255, 236, 180]],
-		[0.05, [246, 150, 56]],
-		[0.16, [214, 76, 22]],
-		[0.55, [140, 32, 14]],
-		[1.0, [86, 26, 16]],
-		[1.6, [46, 20, 16]],
-		[3, [36, 16, 14]]
+		[0, [255, 250, 212]],
+		[0.08, [255, 178, 60]],
+		[0.24, [236, 76, 22]],
+		[0.65, [146, 26, 16]],
+		[1.2, [74, 18, 16]],
+		[2.2, [34, 12, 14]]
 	],
-	glow: [255, 100, 30],
-	crust: ['#8a2a10', '#4a160c', '#260806'],
-	cracks: ['rgba(255,90,24,0.55)', 'rgba(255,176,70,0.95)', 'rgba(255,240,200,0.95)'],
-	seam: [255, 140, 46],
+	glow: [255, 128, 38],
+	core: ['#fffce0', '#ffba42', '#e43814'],
+	seam: [255, 188, 72],
+	cracks: ['rgba(255,112,26,0.78)', 'rgba(255,204,84,0.96)', 'rgba(255,254,226,1)'],
 	embers: [
-		[0, [255, 214, 120]],
-		[0.3, [240, 90, 30]],
-		[0.6, [90, 26, 16]],
-		[1, [40, 16, 14]]
+		[0, [255, 246, 189]],
+		[0.35, [255, 140, 44]],
+		[1, [80, 21, 12]]
 	]
 };
 const ECHO: LavaLook = {
 	ramp: [
-		[0, [244, 236, 255]],
-		[0.05, [200, 168, 255]],
-		[0.16, [150, 110, 240]],
-		[0.55, [96, 64, 180]],
-		[1.0, [60, 40, 110]],
-		[1.6, [36, 26, 60]],
-		[3, [30, 22, 48]]
+		[0, [212, 252, 255]],
+		[0.1, [148, 222, 255]],
+		[0.28, [164, 108, 255]],
+		[0.75, [94, 42, 182]],
+		[1.4, [42, 18, 94]],
+		[2.2, [22, 10, 52]]
 	],
-	glow: [170, 120, 255],
-	crust: ['#5a3a9a', '#2e1e56', '#160c2c'],
-	cracks: ['rgba(170,120,255,0.55)', 'rgba(210,180,255,0.95)', 'rgba(246,240,255,0.95)'],
-	seam: [190, 150, 255],
+	glow: [148, 118, 255],
+	core: ['#f0feff', '#84ecff', '#8446f0'],
+	seam: [148, 244, 255],
+	cracks: ['rgba(166,112,255,0.85)', 'rgba(126,246,255,0.96)', 'rgba(244,254,255,1)'],
 	embers: [
-		[0, [230, 210, 255]],
-		[0.3, [160, 110, 250]],
-		[0.6, [70, 44, 120]],
-		[1, [34, 24, 52]]
+		[0, [168, 248, 255]],
+		[0.35, [198, 156, 255]],
+		[1, [54, 25, 90]]
 	]
 };
 
@@ -172,7 +158,7 @@ function fillRibbon(
 }
 
 /** The crack net on the ball: points on a sphere, each tied to its two nearest, arcs of 6 steps. */
-function crackNet(n: number, seed: number): Array<Array<[number, number, number]>> {
+function crackNet(n: number, seed: number) {
 	const pts: Array<[number, number, number]> = [];
 	for (let i = 0; i < n; i += 1) {
 		const z = 1 - (2 * (i + 0.5)) / n;
@@ -208,7 +194,7 @@ function crackNet(n: number, seed: number): Array<Array<[number, number, number]
 			arcs.push(arc);
 		}
 	});
-	return arcs;
+	return { points: pts, arcs };
 }
 const NET = crackNet(30, 1);
 
@@ -232,7 +218,7 @@ function rollPt(
 }
 
 /** The bone (phases 1-2) and the iron (phase 3) of the axle studs, lit. */
-const STUD = ['#f1e4cc', '#f1e4cc', '#9a8f94'];
+const STUD = ['#f1e4cc', '#f1e4cc', '#ffd88a'];
 
 /**
  * One body's dash: where the turn into the ball is, the track it lays, the ball's roll. Call
@@ -240,11 +226,16 @@ const STUD = ['#f1e4cc', '#f1e4cc', '#9a8f94'];
  * (`drawFloor`, `drawCrouch`), the body or the ball, the air (`drawAir`, `drawSteam`).
  */
 export class LavaDash {
-	private samples: Sample[] = [];
+	private tracks: Sample[][] = [];
 	private teleT0 = -1;
 	private dashing = false;
 	private stopT = -1;
 	private stopFrom = 0;
+	private stopX = 0;
+	private stopY = 0;
+	private wakeX = Number.NaN;
+	private wakeY = Number.NaN;
+	private wakeTime = -1;
 	private rollV = 0;
 	private lastX = Number.NaN;
 	private lastY = Number.NaN;
@@ -278,25 +269,32 @@ export class LavaDash {
 			if (this.stopT < 0 && (this.dashing || this.teleT0 >= 0)) {
 				this.stopT = time;
 				this.stopFrom = this.morph;
+				this.stopX = x;
+				this.stopY = y;
 			}
 			this.teleT0 = -1;
 			this.crouch = 0;
 			this.morph = this.stopT >= 0 ? stopMorph(this.stopFrom, time - this.stopT) : 0;
 		}
-		this.dashing = dash;
-		if (dash && !Number.isNaN(this.lastX)) {
-			this.rollV += Math.hypot(x - this.lastX, y - this.lastY) / (S * BALL);
+		if (dash && !Number.isNaN(this.lastX) && this.dashing) {
+			this.rollV += Math.hypot(x - this.lastX, y - this.lastY) / (S * ROLL_RADIUS);
 		}
+		if (dash && !this.dashing) {
+			this.tracks.push([{ x, y, t: time, emit: 1 }]);
+			this.wakeX = x;
+			this.wakeY = y;
+			this.wakeTime = time;
+		} else if (dash && time > this.wakeTime && (x !== this.wakeX || y !== this.wakeY)) {
+			this.tracks.at(-1)?.push({ x, y, t: time, emit: 1 });
+			this.wakeX = x;
+			this.wakeY = y;
+			this.wakeTime = time;
+		}
+		this.dashing = dash;
 		this.lastX = x;
 		this.lastY = y;
-		this.samples.push({ x, y, t: time, emit: this.morph });
-		const old = time - 3.2;
-		let cut = 0;
-		while (cut < this.samples.length && this.samples[cut].t < old) {
-			cut += 1;
-		}
-		if (cut > 0) {
-			this.samples.splice(0, cut);
+		while (this.tracks.length && time - (this.tracks[0].at(-1)?.t ?? 0) > LAVA_TRACK.life) {
+			this.tracks.shift();
 		}
 	}
 
@@ -310,112 +308,193 @@ export class LavaDash {
 		const look = echo ? ECHO : LAVA;
 		const spec = {
 			...LAVA_TRACK,
+			life: echo ? 1.55 : LAVA_TRACK.life,
 			width: LAVA_TRACK.width * S,
 			capHead: LAVA_TRACK.capHead * S,
 			capTail: LAVA_TRACK.capTail * S
 		};
-		const lava = ribbon(this.samples, time, spec);
-		if (lava.length < 2) {
-			return;
+		for (const samples of this.tracks) {
+			const lava = ribbon(samples, time, spec);
+			if (lava.length < 2) {
+				continue;
+			}
+			c.save();
+			const edge = (p: RibbonPoint) => melt(p) * (0.88 + 0.22 * smoothstep(0, 1.1, p.age));
+			fillRibbon(
+				c,
+				lava,
+				(p) => (echo ? rgba([22, 8, 52], 0.75 * p.a) : rgba([17, 2, 6], 0.92 * p.a)),
+				1.22,
+				edge
+			);
+			fillRibbon(c, lava, (p) => rgba(ramp(look.ramp, p.age), p.a), 1, edge);
+			c.globalCompositeOperation = 'lighter';
+			fillRibbon(
+				c,
+				lava,
+				(p) => rgba(look.seam, 0.58 * p.a * (1 - smoothstep(0.05, 0.9, p.age))),
+				0.52,
+				edge
+			);
+			c.globalCompositeOperation = 'source-over';
+			crustSeams(c, lava, S, look);
+			c.restore();
 		}
-		c.save();
-		fillRibbon(
-			c,
-			lava,
-			(p) => rgba(ramp(look.ramp, p.age), p.a),
-			1,
-			(p) => melt(p) * (0.85 + 0.25 * smoothstep(0, 1.2, p.age))
-		);
-		c.globalCompositeOperation = 'lighter';
-		fillRibbon(
-			c,
-			lava,
-			(p) => rgba(look.glow, 0.2 * p.a * (1 - smoothstep(0.05, 0.6, p.age))),
-			1.6
-		);
-		c.globalCompositeOperation = 'source-over';
-		crustSeams(c, lava, S, look);
-		c.restore();
 	}
 
 	/** Embers thrown off the track and the smoke the cooling lava gives off, flat. */
-	drawAir(c: CanvasRenderingContext2D, S: number, time: number, echo: boolean): void {
+	drawAir(c: CanvasRenderingContext2D, S: number, time: number, echo: boolean, heading = 0): void {
 		const look = echo ? ECHO : LAVA;
 		const step = 1 / 60;
 		c.save();
-		for (const m of motes(this.samples, time, {
-			life: 0.95,
-			per: 1,
-			speed: S * 1.6,
-			drag: 2.2,
-			spread: 0.95,
-			seed: 13,
-			step,
-			every: 2,
-			back: S * 0.3,
-			across: S * 0.42
-		})) {
-			c.fillStyle = rgba(ramp(look.embers, m.k), m.a * 0.9);
-			c.beginPath();
-			c.arc(m.x, m.y, S * (0.0275 - 0.0125 * m.k), 0, TAU);
-			c.fill();
-		}
-		for (const m of motes(this.samples, time, {
-			life: 1.6,
-			per: 1,
-			speed: S * 0.5,
-			drag: 1.5,
-			spread: 1.4,
-			seed: 23,
-			step,
-			every: 4,
-			back: S * 0.35,
-			across: S * 0.3
-		})) {
-			const r = S * (0.1 + 0.2 * m.k);
-			const g = c.createRadialGradient(m.x, m.y, 0, m.x, m.y, r);
-			g.addColorStop(0, `rgba(58,48,46,${(0.22 * m.a).toFixed(3)})`);
-			g.addColorStop(1, 'rgba(58,48,46,0)');
-			c.fillStyle = g;
-			c.fillRect(m.x - r, m.y - r, r * 2, r * 2);
+		for (const samples of this.tracks) {
+			for (const m of motes(samples, time, {
+				life: echo ? 0.62 : 0.95,
+				per: 1,
+				speed: S * 1.6,
+				drag: 2.2,
+				spread: 0.95,
+				seed: 13,
+				step,
+				every: 2,
+				back: S * 0.3,
+				across: S * 0.42
+			})) {
+				inkDroplet(
+					c,
+					m.x,
+					m.y,
+					heading + Math.PI + 0.42 * Math.sin(m.x + m.y),
+					S * (0.105 - 0.044 * m.k),
+					S * 0.036,
+					rgba(ramp(look.embers, m.k), 1),
+					echo ? '#180832' : INK,
+					m.a * 0.85
+				);
+			}
+			for (const m of echo
+				? []
+				: motes(samples, time, {
+						life: 1.6,
+						per: 1,
+						speed: S * 0.5,
+						drag: 1.5,
+						spread: 1.4,
+						seed: 23,
+						step,
+						every: 4,
+						back: S * 0.35,
+						across: S * 0.3
+					})) {
+				const r = S * (0.1 + 0.2 * m.k);
+				const g = c.createRadialGradient(m.x, m.y, 0, m.x, m.y, r);
+				g.addColorStop(0, `rgba(58,48,46,${(0.22 * m.a).toFixed(3)})`);
+				g.addColorStop(1, 'rgba(58,48,46,0)');
+				c.fillStyle = g;
+				c.fillRect(m.x - r, m.y - r, r * 2, r * 2);
+			}
 		}
 		c.restore();
 	}
 
 	/** The crouch: the floor under him glows and cracks as the heat gathers. */
-	drawCrouch(c: CanvasRenderingContext2D, x: number, y: number, S: number, echo: boolean): void {
-		const k = this.crouch * (1 - this.morph);
-		if (k <= 0.01) {
-			return;
-		}
+	drawCrouch(
+		c: CanvasRenderingContext2D,
+		x: number,
+		y: number,
+		S: number,
+		echo: boolean,
+		heading = 0,
+		time = 0,
+		reach = 3
+	): void {
+		const p = this.crouch;
+		if (p <= 0.01) return;
 		const look = echo ? ECHO : LAVA;
-		lightGlow(c, x, y, S * 0.55, look.glow.join(','), 0.28 * k);
+		const pr = S * (0.28 + 0.16 * p);
 		c.save();
+		c.globalAlpha *= 1 - this.morph * 0.65;
+		c.fillStyle = echo ? 'rgba(24,8,56,0.72)' : 'rgba(20,4,6,0.72)';
+		c.beginPath();
+		c.ellipse(x, y + S * 0.06, pr, pr * 0.72, 0, 0, TAU);
+		c.fill();
 		c.lineCap = 'round';
-		c.strokeStyle = rgba(look.seam, 0.75 * k);
-		c.lineWidth = Math.max(0.8, S * 0.03);
-		for (let i = 0; i < 5; i += 1) {
-			const a = hash(i, 5) * TAU;
-			const len = S * (0.22 + 0.22 * hash(i, 6)) * smoothstep(0, 0.8, k);
+		for (let i = 0; i < 6; i++) {
+			const a = (i * TAU) / 6 + hash(i, 5) * 0.4;
+			const len = S * (0.18 + 0.22 * p);
 			c.beginPath();
-			c.moveTo(x + Math.cos(a) * S * 0.15, y + Math.sin(a) * S * 0.15);
-			c.lineTo(
-				x + Math.cos(a + 0.2) * (S * 0.15 + len * 0.6),
-				y + Math.sin(a + 0.2) * (S * 0.15 + len * 0.6)
+			c.moveTo(x, y);
+			c.lineTo(x + Math.cos(a + 0.18) * len * 0.55, y + Math.sin(a + 0.18) * len * 0.55);
+			c.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+			c.strokeStyle = echo ? '#14062c' : INK;
+			c.lineWidth = Math.max(1.8, S * 0.062);
+			c.stroke();
+			c.strokeStyle = rgba(look.seam, 0.9 * p);
+			c.lineWidth = Math.max(1, S * 0.026);
+			c.stroke();
+		}
+		c.translate(x, y);
+		c.rotate(heading);
+		c.globalCompositeOperation = 'lighter';
+		c.lineWidth = Math.max(1.4, S * 0.042);
+		c.lineJoin = 'round';
+		for (let i = 0; i < 3; i++) {
+			const flow = (time * 2.6 + i / 3) % 1;
+			const span = Math.min(2.4, reach - 0.65);
+			if (span <= 0) break;
+			const offset = S * (0.55 + flow * span);
+			c.strokeStyle = rgba(
+				echo ? [138, 244, 255] : [255, 212, 110],
+				Math.sin(flow * Math.PI) * (0.45 + 0.45 * p)
 			);
-			c.lineTo(
-				x + Math.cos(a - 0.05) * (S * 0.15 + len),
-				y + Math.sin(a - 0.05) * (S * 0.15 + len)
-			);
+			c.beginPath();
+			c.moveTo(offset - S * 0.16, -S * 0.2);
+			c.lineTo(offset + S * 0.06, 0);
+			c.lineTo(offset - S * 0.16, S * 0.2);
 			c.stroke();
 		}
 		c.restore();
 	}
 
-	/**
-	 * The ball at (x, y): dark crust warmer on its front, the crack net rolling with it (the near
-	 * half only, fading at the limb), the phase's iron, a thick ink line, his eyes on its front.
-	 */
+	drawBrake(c: CanvasRenderingContext2D, S: number, time: number, heading: number): void {
+		if (this.stopT < 0 || this.stopFrom < 0.98) return;
+		const u = (time - this.stopT) / 0.65;
+		if (u < 0 || u >= 1) return;
+		const x = this.stopX;
+		const y = this.stopY;
+		c.save();
+		c.fillStyle = rgba([16, 2, 5], 0.58 * (1 - u));
+		c.beginPath();
+		c.ellipse(
+			x + Math.cos(heading) * S * 0.24,
+			y + Math.sin(heading) * S * 0.24,
+			S * 0.34,
+			S * 0.22,
+			heading,
+			0,
+			TAU
+		);
+		c.fill();
+		const out = 1 - (1 - u) ** 3;
+		for (let i = 0; i < 10; i++) {
+			const a = heading + (hash(i, 4) - 0.5) * 1.15;
+			const d = S * (0.12 + (0.35 + hash(i, 8) * 0.35) * out);
+			inkDroplet(
+				c,
+				x + Math.cos(a) * d,
+				y + Math.sin(a) * d,
+				a,
+				S * 0.13 * (1 - u),
+				S * 0.068 * (1 - u),
+				i % 3 === 0 ? '#fff6bd' : '#ff7a26',
+				INK,
+				1 - u
+			);
+		}
+		c.restore();
+	}
+
+	/** Roll the plates and incandescent seams over the core of each ball. */
 	drawBall(
 		c: CanvasRenderingContext2D,
 		x: number,
@@ -425,65 +504,86 @@ export class LavaDash {
 		phase: number,
 		time: number,
 		echo: boolean,
-		hit: number
+		hit: number,
+		clip?: Path2D
 	): void {
 		const m = this.morph;
-		if (m <= 0.001) {
-			return;
-		}
+		if (m <= 0.005) return;
 		const look = echo ? ECHO : LAVA;
-		const r = S * BALL * (0.6 + 0.4 * m);
+		const r = S * (echo ? 0.35 : 0.37) * (0.62 + 0.38 * m);
 		const hx = Math.cos(heading);
 		const hy = Math.sin(heading);
 		const roll = this.roll;
+		const outline = echo ? '#180832' : '#110206';
+		lightGlow(c, x, y, S * 0.88, look.glow.join(','), 0.52 * m);
+		lightGlow(
+			c,
+			x + hx * r * 0.25,
+			y + hy * r * 0.25,
+			S * 0.52,
+			echo ? '120,244,255' : '255,232,138',
+			0.4 * m
+		);
 		c.save();
-		c.globalAlpha *= smoothstep(0, 0.55, m);
-		const g = c.createRadialGradient(x + hx * r * 0.35, y + hy * r * 0.35, r * 0.1, x, y, r);
-		g.addColorStop(0, look.crust[0]);
-		g.addColorStop(0.6, look.crust[1]);
-		g.addColorStop(1, look.crust[2]);
-		c.fillStyle = g;
+		if (clip) c.clip(clip);
+		if (echo && this.dashing) {
+			c.save();
+			c.globalCompositeOperation = 'lighter';
+			for (let i = 3; i >= 1; i--) {
+				const gx = x - hx * S * 0.28 * i;
+				const gy = y - hy * S * 0.28 * i;
+				c.beginPath();
+				c.arc(gx, gy, r * (1 - i * 0.12), 0, TAU);
+				c.strokeStyle = rgba([130, 242, 255], 0.34 - i * 0.08);
+				c.lineWidth = Math.max(1.2, S * 0.036);
+				c.stroke();
+				c.fillStyle = rgba([148, 92, 255], (0.34 - i * 0.08) * 0.55);
+				c.fill();
+			}
+			c.restore();
+		}
+		c.globalAlpha *= smoothstep(0, 0.45, m);
+		const base = c.globalAlpha;
+		const core = c.createRadialGradient(x + hx * r * 0.22, y + hy * r * 0.22, r * 0.06, x, y, r);
+		core.addColorStop(0, look.core[0]);
+		core.addColorStop(0.52, look.core[1]);
+		core.addColorStop(1, look.core[2]);
+		c.fillStyle = core;
 		c.beginPath();
 		c.arc(x, y, r, 0, TAU);
 		c.fill();
+
 		c.save();
 		c.beginPath();
-		c.arc(x, y, r * 0.98, 0, TAU);
+		c.arc(x, y, r * 0.96, 0, TAU);
 		c.clip();
-		c.lineCap = 'round';
-		const base = c.globalAlpha;
-		const widths = [0.1, 0.045, 0.018];
-		look.cracks.forEach((col, wi) => {
-			c.strokeStyle = col;
-			c.lineWidth = Math.max(0.8, S * widths[wi] * (0.5 + 0.5 * m));
-			for (const arc of NET) {
-				for (let s = 1; s < arc.length; s += 1) {
-					const p = rollPt(arc[s - 1], heading, roll);
-					const q = rollPt(arc[s], heading, roll);
-					const z = (p[2] + q[2]) / 2;
-					if (z <= 0) {
-						continue;
-					}
-					const front =
-						0.65 + 0.35 * Math.max(0, ((p[0] + q[0]) / 2) * hx + ((p[1] + q[1]) / 2) * hy);
-					c.globalAlpha = base * smoothstep(0, 0.35, z) * front;
-					c.beginPath();
-					c.moveTo(x + p[0] * r, y + p[1] * r);
-					c.lineTo(x + q[0] * r, y + q[1] * r);
-					c.stroke();
-				}
+		if (echo) {
+			const veil = c.createRadialGradient(x, y, r * 0.18, x, y, r);
+			veil.addColorStop(0, 'rgba(20,8,48,0.22)');
+			veil.addColorStop(0.55, 'rgba(64,28,142,0.58)');
+			veil.addColorStop(1, 'rgba(24,10,64,0.82)');
+			c.fillStyle = veil;
+			c.fillRect(x - r, y - r, r * 2, r * 2);
+		} else {
+			drawBasalt(c, x, y, S, r, heading, roll);
+		}
+		drawSphereSeams(c, x, y, S, r, heading, roll, look, echo);
+		if (echo) {
+			c.fillStyle = 'rgba(180,252,255,0.26)';
+			for (let i = 0; i < 3; i++) {
+				const lineY = y - r + ((time * 90 + i * r * 0.72) % (2 * r));
+				c.fillRect(x - r, lineY, 2 * r, Math.max(1.2, S * 0.032));
 			}
-		});
-		c.globalAlpha = base;
+		}
 		// from phase 2 an iron hoop runs round the ball along its roll, its rivets rolling on it
 		if (phase >= 2 && !echo) {
 			c.save();
 			c.translate(x, y);
 			c.rotate(heading);
-			const hw = r * 0.2;
+			const hw = r * 0.19;
 			const ig = c.createLinearGradient(0, -hw, 0, hw);
-			ig.addColorStop(0, '#9a8f94');
-			ig.addColorStop(1, '#3a3236');
+			ig.addColorStop(0, '#c0b2b8');
+			ig.addColorStop(1, '#2e262c');
 			c.fillStyle = ig;
 			c.fillRect(-r, -hw, r * 2, hw * 2);
 			c.strokeStyle = INK;
@@ -505,56 +605,47 @@ export class LavaDash {
 			c.globalAlpha = base;
 		}
 		if (hit > 0) {
-			c.fillStyle = `rgba(255,255,255,${0.85 * hit})`;
-			c.fillRect(x - r, y - r, r * 2, r * 2);
+			c.fillStyle = rgba([255, 255, 255], 0.85 * hit);
+			c.fillRect(x - r, y - r, 2 * r, 2 * r);
 		}
+		c.strokeStyle = echo ? 'rgba(176,252,255,0.92)' : 'rgba(255,224,122,0.88)';
+		c.lineWidth = Math.max(1.6, S * 0.052);
+		c.beginPath();
+		c.arc(x, y, r * 0.9, 0, TAU);
+		c.stroke();
 		c.restore();
-		// the outline, thick and dark: the ball must part from the red floor
-		c.strokeStyle = INK;
-		c.lineWidth = Math.max(1.6, S * 0.06);
+		c.strokeStyle = outline;
+		c.lineWidth = Math.max(2, S * 0.062);
 		c.beginPath();
 		c.arc(x, y, r, 0, TAU);
 		c.stroke();
-		// the axle studs at the ends of the roll's axis: bone horns, long iron ones in phase 3
-		for (const side of [-1, 1]) {
-			const ax = -Math.sin(heading) * side;
-			const ay = Math.cos(heading) * side;
-			const len = S * [0.1, 0.12, 0.17][Math.min(3, Math.max(1, phase)) - 1];
-			const bx = x + ax * r * 0.92;
-			const by = y + ay * r * 0.92;
-			const tx = bx + ax * len - hx * len * 0.5;
-			const ty = by + ay * len - hy * len * 0.5;
-			const th = S * (phase >= 3 ? 0.06 : 0.05);
+
+		drawBallHorns(c, x, y, S, r, heading, phase, echo, outline);
+		if (this.dashing) {
+			c.save();
+			c.globalCompositeOperation = 'lighter';
+			c.strokeStyle = echo ? 'rgba(148,248,255,0.82)' : 'rgba(255,226,134,0.82)';
+			c.lineWidth = Math.max(1.5, S * 0.044);
+			c.lineCap = 'round';
 			c.beginPath();
-			c.moveTo(bx - hx * th, by - hy * th);
-			c.quadraticCurveTo(
-				bx + ax * len * 0.6 + hx * th * 0.3,
-				by + ay * len * 0.6 + hy * th * 0.3,
-				tx,
-				ty
+			c.arc(
+				x - hx * r * 0.06,
+				y - hy * r * 0.06,
+				Math.min(S * 0.445, r * 1.16),
+				heading - 0.85,
+				heading + 0.85
 			);
-			c.quadraticCurveTo(
-				bx + ax * len * 0.4 - hx * th * 0.6,
-				by + ay * len * 0.4 - hy * th * 0.6,
-				bx + hx * th,
-				by + hy * th
-			);
-			c.closePath();
-			c.fillStyle = echo ? '#e8dcff' : STUD[Math.min(3, Math.max(1, phase)) - 1];
-			c.fill();
-			c.lineWidth = Math.max(1, S * 0.03);
-			c.strokeStyle = INK;
 			c.stroke();
+			c.restore();
 		}
-		// his eyes on the ball's front, upright, looking where it rolls
 		drawEyes(
 			c,
-			x + hx * r * 0.18,
-			y + hy * r * 0.18 - r * 0.02,
-			r * 0.78,
+			x + hx * r * 0.2,
+			y + hy * r * 0.2 - r * 0.02,
+			r * 0.82,
 			heading,
-			{ sclera: echo ? '#f4eeff' : '#fff4d8', glow: look.glow.join(',') },
-			0.9,
+			{ sclera: echo ? '#e6feff' : '#fffce8', glow: echo ? '110,242,255' : '255,176,56' },
+			0.92,
 			false,
 			time
 		);
@@ -562,15 +653,8 @@ export class LavaDash {
 	}
 
 	/** Steam the spent body pants out after the stop, spreading flat round him and thinning. */
-	drawSteam(
-		c: CanvasRenderingContext2D,
-		x: number,
-		y: number,
-		S: number,
-		time: number,
-		recover: number
-	): void {
-		if (this.stopT < 0) {
+	drawSteam(c: CanvasRenderingContext2D, S: number, time: number, recover: number): void {
+		if (this.stopT < 0 || this.stopFrom < 0.98) {
 			return;
 		}
 		const since = time - this.stopT;
@@ -586,8 +670,8 @@ export class LavaDash {
 			const k = age / life;
 			const ang = hash(i, 1) * TAU;
 			const d = S * (0.18 + 0.28 * Math.sqrt(k));
-			const px = x + Math.cos(ang) * d + S * 0.12 * k;
-			const py = y + Math.sin(ang) * d - S * 0.06 * k;
+			const px = this.stopX + Math.cos(ang) * d + S * 0.12 * k;
+			const py = this.stopY + Math.sin(ang) * d - S * 0.06 * k;
 			const r = S * (0.08 + 0.16 * k);
 			const a = smoothstep(0, 0.15, k) * (1 - smoothstep(0.4, 1, k)) * 0.5;
 			const g = c.createRadialGradient(px, py, 0, px, py, r);
@@ -709,4 +793,125 @@ function crustSeams(
 		}
 	}
 	c.restore();
+}
+
+function drawBasalt(
+	c: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	S: number,
+	r: number,
+	heading: number,
+	roll: number
+): void {
+	c.strokeStyle = '#120206';
+	c.lineWidth = Math.max(1.1, S * 0.028);
+	for (const [i, point] of NET.points.entries()) {
+		const [u, v, z] = rollPt(point, heading, roll);
+		if (z <= 0.16) continue;
+		const radius = r * (0.23 + 0.07 * hash(i, 4)) * Math.sqrt(z);
+		const px = x + u * r * 0.92;
+		const py = y + v * r * 0.92;
+		const rotation = hash(i, 8) * TAU + roll * 0.25;
+		const cos = Math.cos(rotation);
+		const sin = Math.sin(rotation);
+		c.beginPath();
+		for (let j = 0; j < 6; j++) {
+			const a = (j * TAU) / 6;
+			const size = radius * (0.82 + 0.26 * hash(i * 7 + j, 2));
+			const lx = Math.cos(a) * size;
+			const ly = Math.sin(a) * size * Math.max(0.55, z);
+			const wx = px + lx * cos - ly * sin;
+			const wy = py + lx * sin + ly * cos;
+			if (j === 0) c.moveTo(wx, wy);
+			else c.lineTo(wx, wy);
+		}
+		c.closePath();
+		c.fillStyle = z > 0.62 ? '#6b2414' : '#380e0a';
+		c.fill();
+		c.stroke();
+	}
+}
+
+function drawSphereSeams(
+	c: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	S: number,
+	r: number,
+	heading: number,
+	roll: number,
+	look: LavaLook,
+	echo: boolean
+): void {
+	const edge = new Path2D();
+	const face = new Path2D();
+	for (const arc of NET.arcs) {
+		let p = rollPt(arc[0], heading, roll);
+		for (let i = 1; i < arc.length; i++) {
+			const q = rollPt(arc[i], heading, roll);
+			const z = (p[2] + q[2]) / 2;
+			if (z > 0.025) {
+				const path = z > 0.28 ? face : edge;
+				path.moveTo(x + p[0] * r, y + p[1] * r);
+				path.lineTo(x + q[0] * r, y + q[1] * r);
+			}
+			p = q;
+		}
+	}
+	const widths = echo ? [0.095, 0.042, 0.018] : [0.115, 0.052, 0.022];
+	const alpha = c.globalAlpha;
+	c.lineCap = 'round';
+	for (const [i, color] of look.cracks.entries()) {
+		c.strokeStyle = color;
+		c.lineWidth = Math.max(0.85, S * widths[i]);
+		c.globalAlpha = alpha * 0.38;
+		c.stroke(edge);
+		c.globalAlpha = alpha;
+		c.stroke(face);
+	}
+}
+
+function drawBallHorns(
+	c: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	S: number,
+	r: number,
+	heading: number,
+	phase: number,
+	echo: boolean,
+	outline: string
+): void {
+	const hx = Math.cos(heading);
+	const hy = Math.sin(heading);
+	const index = Math.min(3, Math.max(1, phase)) - 1;
+	const len = Math.min(Math.max(S * 0.05, S * 0.455 - r * 0.88), S * [0.095, 0.11, 0.135][index]);
+	const hw = S * (phase >= 3 ? 0.06 : 0.05);
+	for (const side of [-1, 1]) {
+		const nx = -hy * side;
+		const ny = hx * side;
+		const bx = x + nx * r * 0.86;
+		const by = y + ny * r * 0.86;
+		c.beginPath();
+		c.moveTo(bx - hx * hw, by - hy * hw);
+		c.quadraticCurveTo(
+			bx + nx * len * 0.58 + hx * hw * 0.25,
+			by + ny * len * 0.58 + hy * hw * 0.25,
+			bx + nx * len - hx * len * 0.82,
+			by + ny * len - hy * len * 0.82
+		);
+		c.quadraticCurveTo(
+			bx + nx * len * 0.36 - hx * hw * 0.62,
+			by + ny * len * 0.36 - hy * hw * 0.62,
+			bx + hx * hw,
+			by + hy * hw
+		);
+		c.closePath();
+		c.fillStyle = echo ? '#d4f6ff' : STUD[index];
+		c.fill();
+		c.lineWidth = Math.max(1.2, S * 0.032);
+		c.strokeStyle = outline;
+		c.stroke();
+	}
 }
