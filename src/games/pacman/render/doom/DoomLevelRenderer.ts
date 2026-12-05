@@ -19,18 +19,14 @@ import type { BossSnapshot } from './HellBlinkyView';
 import { DoomWorld } from './DoomWorld';
 import type { DoomLight } from './DoomWorld';
 import { drawCrystalCore, drawCrystalSocket } from './crystalEnergizer';
-import { SPLIT_FEAR, SPLIT_MERGE } from '../../logic/doom/DoomBalance';
+import { collectSplitCrystals, drawDoomSplit, splitLightLane } from './doomSplitView';
 import { drawFuelField } from './doomFuelView';
 import { DoomHeroView } from './DoomHeroView';
 import { WeaponFxView, hitStrength } from './WeaponFxView';
-import { core as drawCore } from './bossArt';
 import { BOSS_NIGHT_TINT } from './bossVisibility';
-import { drawBoss, drawGhost } from './hellActors';
+import { drawBoss } from './hellActors';
 import { drawBossDeath, drawSplitOmen, drawStunFloor, drawStunOverlay } from './doomBossVfxArt';
-import type { DoomAbilityService } from '../../logic/doom/DoomAbilityService';
 import { DOOM_DIRECTION_STEP } from '../../logic/doom/DoomGraph';
-import type { DoomDirection } from '../../logic/doom/DoomGraph';
-import type { LevelProgress } from '../../logic/level/LevelProgress';
 import { easeGate, gateTiles, gateWanted, lairSide } from './doomGate';
 import type { Point } from './doomGate';
 import type { SharedLayers } from '../SharedLayers';
@@ -51,25 +47,6 @@ const GLOAT_TIME = 1.2;
 const RECOIL_TIME = 0.22;
 /** The omen's cracks open fully over this long (the old transition's length). */
 const OMEN_LOOK = 2.5;
-
-function splitLightLane(grid: GridService, x: number, y: number) {
-	const col = Math.floor(x);
-	const row = Math.floor(y);
-	const count = (dx: number, dy: number) => {
-		let tiles = 0;
-		while (tiles < 2 && grid.isWalkable(col + dx * (tiles + 1), row + dy * (tiles + 1))) {
-			tiles++;
-		}
-		return tiles;
-	};
-	const left = count(-1, 0);
-	const right = count(1, 0);
-	const up = count(0, -1);
-	const down = count(0, 1);
-	return up + down > left + right
-		? { vertical: true, before: y - row + up, after: row + 1 - y + down }
-		: { vertical: false, before: x - col + left, after: col + 1 - x + right };
-}
 
 export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 	private readonly shared: SharedLayers;
@@ -132,7 +109,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 		const split = doom?.split.active ?? false;
 		const crystals =
 			state !== 'level-clear' && split && level.progress
-				? this.crystalLights(grid, level.progress)
+				? collectSplitCrystals(grid, level.progress)
 				: [];
 		this.combatView.preparePickups(state !== 'level-clear' && fighting ? doom : null, layout, time);
 		const spawning = fighting && boss?.state === 'INTRO';
@@ -257,7 +234,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			}
 			if (doom && split) {
 				this.combatView.clearMinions();
-				this.drawSplit(ctx, doom, layout, time);
+				drawDoomSplit(ctx, doom.split, layout, time);
 			}
 			if (boss && doom && fighting && !split) {
 				this.combatView.hero = level.player ? level.player.position : null;
@@ -368,66 +345,6 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 		return layout;
 	}
 
-	private crystalLights(grid: GridService, progress: LevelProgress): DoomLight[] {
-		const crystals: DoomLight[] = [];
-		for (let y = 0; y < grid.height; y++) {
-			for (let x = 0; x < grid.width; x++) {
-				if (grid.isEnergizer(x, y) && !progress.isCollected(x, y)) {
-					crystals.push({ x: x + 0.5, y: y + 0.5, r: 3.4, tint: 0xf05ae8, a: 0.86 });
-				}
-			}
-		}
-		return crystals;
-	}
-
-	/** The split: the core where he burst and the four ghosts (or their way back to it). */
-	private drawSplit(
-		ctx: CanvasRenderingContext2D,
-		doom: DoomAbilityService,
-		layout: GridLayout,
-		time: number
-	): void {
-		const split = doom.split;
-		const core = split.core;
-		const S = layout.tileSize;
-		const X = (x: number) => layout.offsetX + x * S;
-		const Y = (y: number) => layout.offsetY + y * S;
-		if (core) {
-			drawCore(ctx, X(core.x + 0.5), Y(core.y + 0.5), S, time);
-		}
-		if (split.stage === 'merge' && core) {
-			const u = Math.min(1, split.stageElapsed / SPLIT_MERGE);
-			const e = u * u * (3 - 2 * u);
-			for (const m of split.mergeFrom) {
-				const x = m.x + (core.x + 0.5 - m.x) * e;
-				const y = m.y + (core.y + 0.5 - m.y) * e;
-				const dx = core.x + 0.5 - m.x;
-				const dy = core.y + 0.5 - m.y;
-				drawGhost(ctx, X(x), Y(y), S, time, {
-					dir: headingOf(dx, dy),
-					kind: (m.ghost % 4) as 0 | 1 | 2 | 3,
-					mode: 'merge',
-					k: u,
-					mergeAngle: Math.atan2(dy, dx)
-				});
-			}
-			return;
-		}
-		const drainProgress = Math.min(1, (SPLIT_FEAR - split.fear) / 0.18);
-		const drain = drainProgress * drainProgress * (3 - 2 * drainProgress);
-		for (const { drone, index } of split.ghosts) {
-			const fright = drone.state === 'fright' ? split.fear : 0;
-			drawGhost(ctx, X(drone.x), Y(drone.y), S, time, {
-				dir: headingOf(drone.dx, drone.dy),
-				kind: (index % 4) as 0 | 1 | 2 | 3,
-				mode: fright <= 0 ? 'walk' : fright < 2 ? 'blink' : 'fright',
-				drain: fright > 0 ? drain : 0,
-				k: 0
-			});
-		}
-	}
-
-	/** The Sting's bolts. */
 	/** The boss's death plays where he fell; the pool stays on the floor. */
 	private drawDeath(
 		ctx: CanvasRenderingContext2D,
@@ -662,8 +579,4 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			gloat: !echo && this.now < this.gloatUntil
 		};
 	}
-}
-
-function headingOf(dx: number, dy: number): DoomDirection {
-	return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'RIGHT' : 'LEFT') : dy > 0 ? 'DOWN' : 'UP';
 }
