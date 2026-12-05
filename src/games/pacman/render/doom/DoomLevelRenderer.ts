@@ -30,6 +30,7 @@ import { BOSS_NIGHT_TINT } from './bossVisibility';
 import { drawBoss, drawGhost } from './hellActors';
 import { drawBossDeath, drawSplitOmen, drawStunFloor, drawStunOverlay } from './doomBossVfxArt';
 import type { DoomAbilityService } from '../../logic/doom/DoomAbilityService';
+import { DOOM_DIRECTION_STEP } from '../../logic/doom/DoomGraph';
 import type { DoomDirection } from '../../logic/doom/DoomGraph';
 import type { LevelProgress } from '../../logic/level/LevelProgress';
 import { easeGate, gateTiles, gateWanted, lairSide } from './doomGate';
@@ -52,7 +53,6 @@ const GLOAT_TIME = 1.2;
 const RECOIL_TIME = 0.22;
 /** The omen's cracks open fully over this long (the old transition's length). */
 const OMEN_LOOK = 2.5;
-const FACING_VECTOR = { UP: [0, -1], DOWN: [0, 1], LEFT: [-1, 0], RIGHT: [1, 0] } as const;
 
 function splitLightLane(grid: GridService, x: number, y: number) {
 	const col = Math.floor(x);
@@ -443,7 +443,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			}
 		}
 		if (!canEat || !player?.facing) return;
-		const [dx, dy] = FACING_VECTOR[player.facing];
+		const [dx, dy] = DOOM_DIRECTION_STEP[player.facing];
 		const position = player.position;
 		let x = Math.floor(position.x);
 		let y = Math.floor(position.y);
@@ -638,7 +638,7 @@ export class DoomLevelRenderer implements LevelRenderer, WorldPreview {
 			lights.push({ x: p.x, y: p.y, r: 6.5, tint: 0xffe2b0, a: 1 });
 			if (ahead > 0 && player.facing) {
 				// a second light thrown along his heading, as far as the corridor goes
-				const v = FACING_VECTOR[player.facing];
+				const v = DOOM_DIRECTION_STEP[player.facing];
 				for (let d = ahead; d >= 0.5; d -= 0.25) {
 					const x = p.x + v[0] * d;
 					const y = p.y + v[1] * d;

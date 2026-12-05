@@ -1,7 +1,7 @@
 import type { GridService } from '../maze/GridService';
 import type { GridPoint } from '../maze/GridModel';
 import type { PlayerService } from '../actors/PlayerService';
-import { isCorridorTile } from './DoomGraph';
+import { DOOM_DIRECTION_STEP, isCorridorTile } from './DoomGraph';
 import { DoomEchoActor } from './DoomEchoActor';
 import type { DoomEcho } from './DoomEchoActor';
 import { tileDistance } from './DoomAttackCore';
@@ -182,8 +182,7 @@ export class DoomArena {
 			factor *= CORRUPTION_SLOW;
 		}
 		if (this.pullTimer > 0 && player.facing) {
-			const fx = player.facing === 'LEFT' ? -1 : player.facing === 'RIGHT' ? 1 : 0;
-			const fy = player.facing === 'UP' ? -1 : player.facing === 'DOWN' ? 1 : 0;
+			const [fx, fy] = DOOM_DIRECTION_STEP[player.facing];
 			if (fx * (boss.x - pos.x) + fy * (boss.y - pos.y) < 0) {
 				factor *= PULL_SLOW;
 			}

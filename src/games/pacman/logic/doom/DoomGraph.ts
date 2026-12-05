@@ -8,6 +8,13 @@ export interface DoomTile {
 
 export type DoomDirection = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
 
+export const DOOM_DIRECTION_STEP = {
+	UP: [0, -1],
+	DOWN: [0, 1],
+	LEFT: [-1, 0],
+	RIGHT: [1, 0]
+} as const satisfies Record<DoomDirection, readonly [number, number]>;
+
 /** The lair's tiles, the boss's birth tile `DB` included. */
 export function isLairSpace(grid: GridService, x: number, y: number): boolean {
 	if (!grid.isInside(x, y)) {
@@ -31,16 +38,8 @@ export function doomTileKey(tile: DoomTile): string {
 }
 
 export function adjacentTile(from: DoomTile, direction: DoomDirection): DoomTile {
-	switch (direction) {
-		case 'UP':
-			return { x: from.x, y: from.y - 1 };
-		case 'DOWN':
-			return { x: from.x, y: from.y + 1 };
-		case 'LEFT':
-			return { x: from.x - 1, y: from.y };
-		case 'RIGHT':
-			return { x: from.x + 1, y: from.y };
-	}
+	const [dx, dy] = DOOM_DIRECTION_STEP[direction];
+	return { x: from.x + dx, y: from.y + dy };
 }
 
 export function oppositeDirection(direction: DoomDirection): DoomDirection {

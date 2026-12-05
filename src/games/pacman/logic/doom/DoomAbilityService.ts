@@ -13,6 +13,7 @@ import { DoomWeaponService } from './DoomWeaponService';
 import type { DoomBfgShot, DoomBfgTracer, DoomFxEvent, DoomStingBolt } from './DoomWeaponService';
 import type { DoomSlotItem } from './DoomWeaponModel';
 import type { DoomBossService } from './DoomBossService';
+import { DOOM_DIRECTION_STEP } from './DoomGraph';
 import { DoomSplitService } from './DoomSplitService';
 import { DoomFoodRegrowth } from './DoomFoodRegrowth';
 import { DoomProjectileHits } from './DoomProjectileHits';
@@ -36,16 +37,6 @@ import { NO_DEBUG } from '../debug/debugLog';
 
 const RUSH_REACH_SQ = 0.9;
 const RECOIL_LOCK = 0.3;
-/** The unit step of a heading (none: to the right). */
-function headingVector(facing: string | null | undefined): [number, number] {
-	return facing === 'LEFT'
-		? [-1, 0]
-		: facing === 'UP'
-			? [0, -1]
-			: facing === 'DOWN'
-				? [0, 1]
-				: [1, 0];
-}
 
 /** The counter rush's cover: `PlayerService`'s dash runs 10 tiles a second. */
 const RUSH_COVER = RUSH_TILES / 10 + 0.15;
@@ -340,7 +331,7 @@ export class DoomAbilityService {
 		const spent = this.weapons.consumeSpent();
 		if (spent) {
 			const p = player.position;
-			const [dx, dy] = headingVector(player.facing);
+			const [dx, dy] = DOOM_DIRECTION_STEP[player.facing ?? 'RIGHT'];
 			this.weapons.pushFx({ kind: 'spent', x: p.x, y: p.y, dx, dy, detail: spent });
 		}
 		const collected = this.pickups.update(dt, player, this.needs());
@@ -388,7 +379,7 @@ export class DoomAbilityService {
 			this.rushCounter = this.counterWindow;
 			player.startDash(RUSH_TILES, this.rushCounter ? RUSH_COVER : 0);
 			const p = player.position;
-			const [dx, dy] = headingVector(player.facing);
+			const [dx, dy] = DOOM_DIRECTION_STEP[player.facing ?? 'RIGHT'];
 			this.weapons.pushFx({
 				kind: 'rush',
 				x: p.x,
@@ -562,7 +553,7 @@ export class DoomAbilityService {
 			if (!player.isInvulnerable) {
 				player.grantInvulnerability(RUSH_HIT_GRACE);
 			}
-			const [headingX, headingY] = headingVector(player.facing);
+			const [headingX, headingY] = DOOM_DIRECTION_STEP[player.facing ?? 'RIGHT'];
 			this.weapons.pushFx({
 				kind: 'rush-hit',
 				x: b.x,

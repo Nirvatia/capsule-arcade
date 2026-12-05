@@ -1,5 +1,6 @@
 import type { GridService } from '../maze/GridService';
 import type { PlayerService } from '../actors/PlayerService';
+import { DOOM_DIRECTION_STEP } from './DoomGraph';
 import { DoomWeaponModel } from './DoomWeaponModel';
 import type { DoomSlotItem } from './DoomWeaponModel';
 import { STING_RATE, STING_SPEED } from './DoomBalance';
@@ -69,13 +70,6 @@ export interface DoomBfgTracer {
 }
 
 export type MawImpact = 'full' | 'glance' | 'wall';
-
-const STEP: Record<string, readonly [number, number]> = {
-	UP: [0, -1],
-	DOWN: [0, 1],
-	LEFT: [-1, 0],
-	RIGHT: [1, 0]
-};
 
 /** The hell's weapons in the world: the Maw's orbs and tracers, the Sting's bolts, the meter. */
 export class DoomWeaponService {
@@ -308,7 +302,7 @@ export class DoomWeaponService {
 			console.error('DoomWeaponService.launch', 'player has no facing direction');
 			return;
 		}
-		const [dx, dy] = STEP[facing];
+		const [dx, dy] = DOOM_DIRECTION_STEP[facing];
 		const pos = player.position;
 		const shot = { x: pos.x, y: pos.y, vx: dx * speed, vy: dy * speed, life };
 		const origin = { x: pos.x, y: pos.y, dx, dy };
